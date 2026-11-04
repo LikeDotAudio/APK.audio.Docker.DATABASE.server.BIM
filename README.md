@@ -1,0 +1,69 @@
+# 🏗️ DATABASE.server.BIM — the device library
+
+**One place a device type lives.** Every tool that used to keep its own device list — PanelBuddy's and
+PatchPanel's patch-panel vendors (two identical copies), the Device editor's built-in five, BlockBuddy's
+catalogue, `OS/BIM/parts.json` (and Acoustic's copy of it), the microphone brands, the Symbols seed corpus —
+now reads one library of **parts**, one file per model, from this container.
+
+| | |
+|---|---|
+| Parts | 18,413 from 1,184 makers — 7,164 fully described, 11,249 stubs (make/model/description only) |
+| Format | `apk.bim.part/1` JSON, one file per model, `SRC/library/<maker>/<model>.bim.json` |
+| Views built on request | IFC4 (`.ifc`, schema-valid), front panel in mm (`.svg`), OcaBin for the OS BIM window (`.oca`) |
+| Served at | `/api/bim/*` through the gateway (WEB.Traffic-Router) → `bim:8150`; no host port |
+| Browsed with | the **BIM Store** softapp (`Softapps/DATABASE/DATABASE.BIM.Store`) — departments, catalogue, product pages |
+| Edited with | the **Device editor** (`Save to Library`) or the store's JSON editor — `PUT /api/bim/parts/<id>` |
+
+## Layout
+
+```
+Docker/            Dockerfile + docker-compose.yml (service `bim`, container Storage-BIM)
+SRC/bim/           the server — standard library only
+    part.py        the part shape, slugs, normalise/validate/merge
+    store.py       the library on disk + the in-memory index (search, facets, save, delete)
+    ifc.py         IFC4 writer (deterministic GlobalIds)
+    render.py      front-panel SVG, OcaBin view
+    server.py      HTTP routes
+SRC/importers/     import_all.py — folds every source into the library (allowlist + audit)
+SRC/library/       THE DATA — its own git repository (one part per file)
+SRC/tests/         python3 -m unittest discover -s SRC/tests
+```
+
+## Run it
+
+```bash
+# with the portal (the gateway routes /api/bim/* here)
+docker compose -f 'PODS/POD.databus/DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.yml' up -d bim gateway
+# alone
+docker compose -f 'PODS/POD.database/DATABASE.server.BIM/Docker/docker-compose.yml' up -d --build
+# by hand
+cd PODS/POD.database/DATABASE.server.BIM/SRC && python3 -m bim.server --library library --port 8150
+```
+
+## The API
+
+| Route | |
+|---|---|
+| `GET /api/bim/parts?q=&maker=&category=&class=&stage=&connector=&ru=&has_image=1&has_ports=1&sort=&offset=&limit=` | search (summaries; `full=1` for whole parts) |
+| `GET /api/bim/facets?<same filters>[&facet_limit=0]` | left-rail counts; each facet ignores its own filter |
+| `GET /api/bim/parts/<maker>/<model>` · `.ifc` · `.svg` · `.oca` | one part, and its derived views |
+| `GET /api/bim/makers[?q=&sort=parts&limit=]` · `/makers/<maker>` | makers |
+| `GET /api/bim/stats` · `/schema` · `/health` | census, vocabularies, liveness |
+| `PUT` / `DELETE /api/bim/parts/<maker>/<model>` | save / remove — the gateway asks for the bench credential |
+
+## The rules
+
+- **The path is the id.** `qsc/core-110f` is `SRC/library/qsc/core-110f.bim.json`; a PUT whose body id
+  is not its path is a 409.
+- **Unknown is absent.** No field is ever 0 or null for "nobody knows". Millimetres, kilograms, watts.
+- **Derived things are never stored**: stage, height from RU, BTU from watts, IFC, SVG, OcaBin.
+- **Saved edits win.** A part saved through the server carries `edited` in `sources`; the importer
+  never overwrites it.
+- **The library is its own last source.** Lists that moved here were deleted where they lived, so a
+  re-import reads the existing library as its lowest layer and never drops a part (`--fresh` is the
+  exception, and says so).
+- **No prices, no internal or vendor ids, no project/customer/location data, no internal hosts.** The
+  Symbols seeds are read through an allowlist; project builds, quote lines and charges are skipped;
+  `audit()` fails the import if anything of that kind is found in any part.
+
+MIT Licence. Free, for everyone, for ever.

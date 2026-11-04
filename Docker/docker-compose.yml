@@ -1,0 +1,32 @@
+# DATABASE.server.BIM — the one place a device type lives.
+#     docker compose -f 'PODS/POD.database/DATABASE.server.BIM/Docker/docker-compose.yml' up -d --build
+# Normally started WITH the portal, which includes this file:
+#     docker compose -f 'PODS/POD.databus/DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.yml' up -d
+#
+# ⚠️ NO PORTS. The gateway (WEB.Traffic-Router) routes /api/bim/* here as
+#    `bim:8150` on the shared apk-audio network, and it is what puts the bench
+#    credential in front of every PUT and DELETE — the server has no auth of
+#    its own. Publishing 8150 would be a second, open door.
+# ⚠️ THE LIBRARY IS THE CHECKOUT'S. SRC/library (its own git repo) is mounted
+#    read-write, so a save lands as a diff there; the container runs as the
+#    checkout's owner (APK_UID/APK_GID, default 1000) so it never leaves a
+#    root-owned file in the tree.
+
+name: apk-audio
+
+services:
+  bim:
+    build:
+      context: ".."
+      dockerfile: "Docker/Dockerfile"
+    image: database-bim:local
+    container_name: Storage-BIM
+    restart: unless-stopped
+    user: "${APK_UID:-1000}:${APK_GID:-1000}"
+    environment:
+      - APK_BIM_LIBRARY=/srv/bim/library
+      - APK_BIM_PORT=8150
+    volumes:
+      - type: bind
+        source: ../SRC/library
+        target: /srv/bim/library

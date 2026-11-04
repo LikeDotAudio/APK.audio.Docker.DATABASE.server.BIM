@@ -1,0 +1,3 @@
+[submodule "SRC/library"]
+	path = SRC/library
+	url = https://github.com/LikeDotAudio/APK.audio.DATA.BIM.Library.git

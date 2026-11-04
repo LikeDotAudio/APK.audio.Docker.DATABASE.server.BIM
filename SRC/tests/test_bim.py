@@ -1,0 +1,139 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+"""python3 -m unittest discover -s SRC/tests   (from the stack root)"""
+import json
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from bim import ifc, part as P, render  # noqa: E402
+from bim.server import Handler  # noqa: E402
+from bim.store import Library  # noqa: E402
+
+CORE = {
+    "maker": "qsc", "manufacturer": "QSC", "model": "Core 110f", "id": "qsc/core-110f",
+    "category": "Audio", "physical": {"rack_units": 1, "depth_mm": 350},
+    "power": {"watts": 40},
+    "ports": [{"group": "Mic/Line In", "side": "input", "connector": "Phoenix 3-pin", "domain": "audio", "count": 8},
+              {"group": "LAN A", "side": "connection", "connector": "RJ45", "domain": "network", "count": 1}],
+}
+
+
+class PartRules(unittest.TestCase):
+    def test_slug_is_portable(self):
+        self.assertEqual(P.slug("Core 110f DSP"), "core-110f-dsp")
+        self.assertEqual(P.slug("Bowers & Wilkins"), "bowers-and-wilkins")
+        self.assertEqual(P.slug("Ünïcødé: a|b"), "unicode-a-b")
+
+    def test_normalise_derives_and_drops_unknowns(self):
+        p = P.normalise({**CORE, "description": "", "media": {"images": []}})
+        self.assertEqual(p["physical"]["height_mm"], 44.45)
+        self.assertEqual(p["power"]["btu_hr"], 136)
+        self.assertNotIn("description", p)
+        self.assertNotIn("media", p)
+        self.assertEqual(p["stage"], "declared")
+        self.assertEqual(P.problems(p), [])
+
+    def test_stub_and_problems(self):
+        self.assertEqual(P.normalise({"maker": "x", "manufacturer": "X", "model": "Y", "id": "x/y"})["stage"], "stub")
+        bad = P.problems({"maker": "x", "manufacturer": "X", "model": "Y", "id": "x/z",
+                          "ports": [{"side": "sideways", "count": 0}]})
+        self.assertTrue(any("id must be" in b for b in bad))
+        self.assertTrue(any("side" in b for b in bad))
+        self.assertTrue(any("count" in b for b in bad))
+
+    def test_merge_prefers_base_fills_holes(self):
+        m = P.merge({"model": "A", "physical": {"rack_units": 1}, "sources": ["a"]},
+                    {"model": "B", "physical": {"rack_units": 2, "depth_mm": 9}, "sources": ["b"], "note": "n"})
+        self.assertEqual(m["model"], "A")
+        self.assertEqual(m["physical"], {"rack_units": 1, "depth_mm": 9})
+        self.assertEqual(m["sources"], ["a", "b"])
+        self.assertEqual(m["note"], "n")
+
+
+class Views(unittest.TestCase):
+    def test_ifc_is_deterministic_and_complete(self):
+        p = P.normalise({**CORE, "physical": {**CORE["physical"], "width_mm": 482.6}})
+        text = ifc.build(p)
+        self.assertEqual(text, ifc.build(p))
+        self.assertTrue(text.startswith("ISO-10303-21;"))
+        self.assertEqual(text.count("IFCDISTRIBUTIONPORT("), 2)
+        self.assertIn("IFCEXTRUDEDAREASOLID", text)
+        self.assertIn("IFCAUDIOVISUALAPPLIANCE", text)
+
+    def test_panel_svg_draws_every_port(self):
+        svg = render.panel_svg(P.normalise(CORE))
+        self.assertTrue(svg.startswith("<svg"))
+        self.assertEqual(svg.count("<title>"), 9)
+
+    def test_oca_ports_text(self):
+        oca = render.oca_bin(P.normalise(CORE))
+        row = next(iter(oca.values()))["blocks"]["BIMS"]["data"][0]
+        self.assertEqual(row["ports"], "in:Mic/Line In:audio:8; conn:LAN A:network:1")
+
+
+class StoreAndServer(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.lib = Library(self.tmp.name)
+        self.lib.save(dict(CORE))
+        self.lib.save({"maker": "shure", "manufacturer": "Shure", "model": "SM58", "id": "shure/sm58",
+                       "category": "Microphones",
+                       "ports": [{"group": "Out", "side": "output", "connector": "XLR-3 M", "count": 1}]})
+        Handler.library = self.lib
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.httpd.server_port}/api/bim"
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        self.tmp.cleanup()
+
+    def call(self, path, method="GET", body=None):
+        req = urllib.request.Request(self.base + path, method=method,
+                                     data=json.dumps(body).encode() if body is not None else None,
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, r.read().decode()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode()
+
+    def test_files_on_disk(self):
+        root = Path(self.tmp.name)
+        self.assertTrue((root / "qsc" / "core-110f.bim.json").is_file())
+        self.assertTrue((root / "qsc" / "_maker.json").is_file())
+
+    def test_search_filters_and_facets(self):
+        self.assertEqual(self.lib.search({"q": "xlr"})["total"], 1)
+        self.assertEqual(self.lib.search({"category": {"Audio"}})["items"][0]["id"], "qsc/core-110f")
+        cats = {r["value"] for r in self.lib.facets({"category": {"Audio"}})["category"]}
+        self.assertEqual(cats, {"Audio", "Microphones"})   # a facet ignores its own filter
+
+    def test_http_round_trip(self):
+        code, body = self.call("/parts?q=core")
+        self.assertEqual((code, json.loads(body)["total"]), (200, 1))
+        self.assertEqual(self.call("/parts/qsc/core-110f.ifc")[0], 200)
+        self.assertEqual(self.call("/parts/qsc/core-110f.svg")[0], 200)
+        self.assertEqual(self.call("/parts/nope/nope")[0], 404)
+        part = json.loads(self.call("/parts/qsc/core-110f")[1])
+        part["power"]["watts"] = 60
+        code, body = self.call("/parts/qsc/core-110f", "PUT", part)
+        saved = json.loads(body)
+        self.assertEqual(code, 200)
+        self.assertEqual(saved["power"]["btu_hr"], 136)        # an explicit value is kept, not re-derived
+        self.assertIn("edited", saved["sources"])
+        self.assertEqual(self.call("/parts/qsc/other", "PUT", part)[0], 409)
+        self.assertEqual(self.call("/parts/qsc/core-110f", "PUT", {**part, "ports": [{"side": "x"}]})[0], 422)
+        self.assertEqual(self.call("/parts/shure/sm58", "DELETE")[0], 200)
+        self.assertEqual(self.call("/parts/shure/sm58")[0], 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

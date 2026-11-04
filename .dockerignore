@@ -1,0 +1,8 @@
+# The build context is this stack; only SRC/bim and SRC/library are COPYed.
+**/.git
+Documentation
+SRC/tests
+SRC/importers
+**/__pycache__
+**/*.pyc
+library.new

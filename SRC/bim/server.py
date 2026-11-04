@@ -1,0 +1,201 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+"""DATABASE.server.BIM — the one place a device type lives.
+
+    python3 -m bim.server --library ../library --port 8150
+
+Standard library only. Every route sits under /api/bim/ (the gateway forwards
+the path whole); the same routes answer without the prefix for a hand run.
+
+  GET    /api/bim/health                         liveness + part count
+  GET    /api/bim/stats                          the census
+  GET    /api/bim/facets?<filters>[&facet_limit=N] left-rail counts (0 = every value)
+  GET    /api/bim/parts?<filters>&sort&offset&limit[&full=1]
+  GET    /api/bim/makers[?q=&sort=name|parts&limit=N] every maker with its part count
+  GET    /api/bim/makers/<maker>                 one maker record
+  GET    /api/bim/parts/<maker>/<model>          the part (apk.bim.part/1)
+  GET    /api/bim/parts/<maker>/<model>.ifc      IFC4, built on request
+  GET    /api/bim/parts/<maker>/<model>.svg      the front panel, mm
+  GET    /api/bim/parts/<maker>/<model>.oca      the OcaBin the OS BIM window reads
+  GET    /api/bim/schema                         categories, sides, domains
+  PUT    /api/bim/parts/<maker>/<model>          save (validated; id must match the path)
+  DELETE /api/bim/parts/<maker>/<model>          remove
+
+  filters: q, maker, category, class, stage, connector, ru (each repeatable or
+  comma-separated), has_image=1, has_ports=1.
+
+WRITES HAVE NO AUTH HERE, on purpose and like every service behind it: the
+gateway (WEB.Traffic-Router) refuses any non-GET without the bench credential.
+This port is never published to the host.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, unquote, urlsplit
+
+from . import ifc, part as P, render
+from .store import Library
+
+PREFIX = "/api/bim"
+MAX_BODY = 4 * 1024 * 1024
+PART_RE = re.compile(r"^/parts/([a-z0-9-]+)/([a-z0-9-]+)(\.ifc|\.svg|\.oca|\.json)?$")
+MULTI = ("maker", "category", "class", "stage", "connector", "ru")
+
+
+def filters(qs):
+    f = {}
+    if qs.get("q"):
+        f["q"] = qs["q"][0].strip()
+    for key in MULTI:
+        values = [v for raw in qs.get(key, []) for v in raw.split(",") if v]
+        if values:
+            f[key] = set(values)
+    for key in ("has_image", "has_ports"):
+        if qs.get(key, ["0"])[0] in ("1", "true", "yes"):
+            f[key] = True
+    return f
+
+
+class Handler(BaseHTTPRequestHandler):
+    library = None
+    server_version = "APK-BIM/1"
+
+    def log_message(self, fmt, *args):
+        if os.environ.get("APK_BIM_LOG"):
+            sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
+
+    # ---- plumbing --------------------------------------------------------
+    def _send(self, code, body, ctype="application/json; charset=utf-8", cache="no-cache"):
+        if not isinstance(body, (bytes, str)):
+            body = json.dumps(body, ensure_ascii=False)
+        if isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", cache)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _error(self, code, message):
+        self._send(code, {"error": message})
+
+    def _route(self):
+        url = urlsplit(self.path)
+        path = unquote(url.path)
+        if path.startswith(PREFIX):
+            path = path[len(PREFIX):]
+        return (path.rstrip("/") or "/"), parse_qs(url.query)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, PUT, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.end_headers()
+
+    # ---- reads -----------------------------------------------------------
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        lib = self.library
+        lib.maybe_reload()
+        path, qs = self._route()
+        if path in ("/", "/health"):
+            return self._send(200, {"ok": True, "parts": len(lib.parts), "library": str(lib.root)})
+        if path == "/stats":
+            return self._send(200, lib.stats())
+        if path == "/schema":
+            return self._send(200, {"schema": P.SCHEMA, "categories": P.CATEGORIES, "sides": P.SIDES,
+                                    "domains": P.DOMAINS, "stages": P.STAGES})
+        if path == "/facets":
+            raw = qs.get("facet_limit", [""])[0]
+            return self._send(200, lib.facets(filters(qs), int(raw) if raw.isdigit() else None))
+        if path == "/parts":
+            try:
+                offset = max(0, int(qs.get("offset", ["0"])[0]))
+                limit = max(1, min(int(qs.get("limit", ["60"])[0]), 1000))
+            except ValueError:
+                return self._error(400, "offset and limit are whole numbers")
+            full = qs.get("full", ["0"])[0] in ("1", "true")
+            return self._send(200, lib.search(filters(qs), offset, limit, qs.get("sort", ["featured"])[0], full))
+        if path == "/makers":
+            raw = qs.get("limit", ["0"])[0]
+            return self._send(200, lib.makers_list(qs.get("q", [""])[0], qs.get("sort", ["name"])[0], int(raw) if raw.isdigit() else 0))
+        m = re.match(r"^/makers/([a-z0-9-]+)$", path)
+        if m:
+            maker = lib.maker(m.group(1))
+            return self._send(200, maker) if maker else self._error(404, "no such maker")
+        m = PART_RE.match(path)
+        if m:
+            pid = f"{m.group(1)}/{m.group(2)}"
+            part = lib.get(pid)
+            if not part:
+                return self._error(404, f"no part {pid}")
+            kind = m.group(3) or ".json"
+            if kind == ".ifc":
+                return self._send(200, ifc.build(part), "application/x-step; charset=utf-8")
+            if kind == ".svg":
+                return self._send(200, render.panel_svg(part), "image/svg+xml; charset=utf-8", "max-age=300")
+            if kind == ".oca":
+                return self._send(200, render.oca_bin(part))
+            return self._send(200, part)
+        return self._error(404, "no such route")
+
+    # ---- writes ----------------------------------------------------------
+    def do_PUT(self):
+        path, _ = self._route()
+        m = PART_RE.match(path)
+        if not m or m.group(3):
+            return self._error(404, "PUT /api/bim/parts/<maker>/<model>")
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0 or length > MAX_BODY:
+            return self._error(413 if length else 400, "a part is a JSON body of at most 4 MB")
+        try:
+            body = json.loads(self.rfile.read(length))
+        except ValueError:
+            return self._error(400, "the body is not JSON")
+        if not isinstance(body, dict):
+            return self._error(400, "a part is a JSON object")
+        maker, model_slug = m.group(1), m.group(2)
+        body.setdefault("maker", maker)
+        body.setdefault("id", f"{maker}/{model_slug}")
+        if body["id"] != f"{maker}/{model_slug}":
+            return self._error(409, f"the body's id {body['id']!r} is not the path's {maker}/{model_slug}")
+        sources = list(body.get("sources") or [])
+        if "edited" not in sources:
+            body["sources"] = sources + ["edited"]
+        try:
+            saved = self.library.save(body)
+        except ValueError as exc:
+            return self._error(422, str(exc))
+        return self._send(200, saved)
+
+    def do_DELETE(self):
+        path, _ = self._route()
+        m = PART_RE.match(path)
+        if not m or m.group(3):
+            return self._error(404, "DELETE /api/bim/parts/<maker>/<model>")
+        pid = f"{m.group(1)}/{m.group(2)}"
+        return self._send(200, {"deleted": pid}) if self.library.delete(pid) else self._error(404, f"no part {pid}")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--library", default=os.environ.get("APK_BIM_LIBRARY", "library"))
+    ap.add_argument("--host", default=os.environ.get("APK_BIM_HOST", "0.0.0.0"))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("APK_BIM_PORT", "8150")))
+    args = ap.parse_args(argv)
+    Handler.library = Library(args.library)
+    print(f"BIM library: {len(Handler.library.parts)} parts from {args.library} on :{args.port}", flush=True)
+    ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

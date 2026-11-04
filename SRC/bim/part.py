@@ -1,0 +1,198 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+"""THE PART — what a device IS, as a matter of the metal. One shape for all of them.
+
+Every tool that used to keep its own device list (PanelBuddy's vendors, the
+Device editor's five, BlockBuddy's catalogue, OS/BIM/parts.json, the mic
+brands, the Symbols seeds) now reads parts of this one shape from one place.
+
+A part is a plain JSON document, `apk.bim.part/1`, stored one file per model at
+`library/<maker>/<model>.bim.json`. Its id is `<maker>/<model>`, both slugs, so
+the path IS the id and no index can disagree with the disk.
+
+    {
+      "schema": "apk.bim.part/1",
+      "id": "q-sys/core-110f-dsp",
+      "manufacturer": "Q-SYS", "maker": "q-sys",
+      "model": "Core 110f DSP", "part_number": "CORE-110F",
+      "name": "Q-SYS Core 110f DSP", "description": "...",
+      "category": "Audio", "class": "DSP", "symbol": "🎛️",
+      "stage": "declared" | "stub",
+      "physical": {"rack_units", "width_mm", "height_mm", "depth_mm", "weight_kg", "mount"},
+      "power": {"watts", "btu_hr", "voltage_v", "current_a"},
+      "ports": [{"group", "side", "terminal", "domain", "connector", "signal", "count", "labels", "face",
+                 "block", "card"}],   # block: the panel section a port sits in; card: the option card carrying it
+      "slots": [...],
+      "media": {"images": [{"view", "url"}], "manuals": [{"type", "url"}], "product_page"},
+      "ext": {"patch_panel": {...}, "microphone": {...}, "ifc": {...}},
+      "aka": [...], "sources": [...], "note": "..."
+    }
+
+Every dimension is millimetres (the CAD rule), weight kilograms, power watts.
+A field nobody knows is ABSENT, never null and never 0 — "unknown" and "zero"
+are different answers and the store must not blur them.
+"""
+import json
+import re
+import unicodedata
+
+SCHEMA = "apk.bim.part/1"
+
+SIDES = ("input", "output", "connection", "supply")
+DOMAINS = ("audio", "video", "midi", "signal", "network", "control", "clock", "power", "rf", "usb", "mechanical")
+STAGES = ("declared", "stub")
+
+# The store's departments — what the catalogue's left rail lists. A source's
+# own category words map onto these in the importers; `class` keeps the finer word.
+CATEGORIES = (
+    "Audio", "Microphones", "Video", "Network", "Control", "Power",
+    "Infrastructure", "Test & Measurement", "Computing", "Accessories", "Other",
+)
+
+RU_MM = 44.45
+RACK_WIDTH_MM = 482.6
+
+TOP_KEYS = (
+    "schema", "id", "manufacturer", "maker", "model", "part_number", "name",
+    "description", "category", "class", "symbol", "stage", "physical", "power",
+    "ports", "slots", "media", "ext", "aka", "sources", "note", "updated_at",
+)
+
+
+_FOLD = str.maketrans({"ø": "o", "Ø": "O", "æ": "ae", "Æ": "AE", "ß": "ss", "ł": "l", "Ł": "L",
+                       "đ": "d", "Đ": "D", "œ": "oe", "Œ": "OE", "þ": "th", "Þ": "TH"})
+
+
+def slug(text):
+    """A portable, case-free path segment: a-z, 0-9 and single dashes."""
+    text = str(text or "").translate(_FOLD)  # letters NFKD does not decompose
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    text = text.replace("&", " and ").replace("+", " plus ")
+    text = re.sub(r"[^A-Za-z0-9]+", "-", text).strip("-").lower()
+    return re.sub(r"-{2,}", "-", text)[:80].strip("-") or "unnamed"
+
+
+def part_id(maker_slug, model):
+    return f"{maker_slug}/{slug(model)}"
+
+
+def _num(value):
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return value if value == value else None  # NaN is unknown
+    if isinstance(value, str):
+        match = re.search(r"-?\d+(?:\.\d+)?", value.replace(",", ""))
+        return float(match.group()) if match else None
+    return None
+
+
+def num(value, positive=True):
+    n = _num(value)
+    if n is None or (positive and n <= 0):
+        return None
+    return int(n) if float(n).is_integer() else round(float(n), 3)
+
+
+def prune(obj):
+    """Drop unknowns: None, "", [] and {} vanish, recursively."""
+    if isinstance(obj, dict):
+        out = {k: prune(v) for k, v in obj.items()}
+        return {k: v for k, v in out.items() if v not in (None, "", [], {})}
+    if isinstance(obj, list):
+        out = [prune(v) for v in obj]
+        return [v for v in out if v not in (None, "", [], {})]
+    return obj
+
+
+def stage_of(part):
+    if part.get("ports") or (part.get("physical") or {}).get("rack_units") or \
+       len(part.get("physical") or {}) >= 2 or part.get("ext"):
+        return "declared"
+    return "stub"
+
+
+def normalise(part):
+    """Order the keys, fill the derived ones, drop the unknowns."""
+    part = dict(part)
+    part["schema"] = SCHEMA
+    phys = part.get("physical") or {}
+    ru = phys.get("rack_units")
+    if ru and not phys.get("height_mm"):
+        phys["height_mm"] = round(ru * RU_MM, 2)
+    part["physical"] = phys
+    power = part.get("power") or {}
+    if power.get("watts") and not power.get("btu_hr"):
+        power["btu_hr"] = round(power["watts"] * 3.412)
+    part["power"] = power
+    if not part.get("name"):
+        part["name"] = f"{part.get('manufacturer', '')} {part.get('model', '')}".strip()
+    part = prune(part)
+    part["stage"] = stage_of(part)  # derived, never trusted from the input
+    ordered = {k: part[k] for k in TOP_KEYS if k in part}
+    ordered.update({k: v for k, v in part.items() if k not in ordered})
+    return ordered
+
+
+def problems(part):
+    """Why a part may not be saved — empty when it may."""
+    out = []
+    if not isinstance(part, dict):
+        return ["a part is a JSON object"]
+    for key in ("manufacturer", "model", "maker", "id"):
+        if not str(part.get(key) or "").strip():
+            out.append(f"{key} is required")
+    if part.get("maker") and part.get("model") and part.get("id") != part_id(part["maker"], part["model"]):
+        out.append(f"id must be {part_id(part.get('maker'), part.get('model'))!r}")
+    if part.get("category") and part["category"] not in CATEGORIES:
+        out.append(f"category must be one of {', '.join(CATEGORIES)}")
+    for i, port in enumerate(part.get("ports") or []):
+        if port.get("side") not in SIDES:
+            out.append(f"ports[{i}].side must be one of {', '.join(SIDES)}")
+        if port.get("domain") and port["domain"] not in DOMAINS:
+            out.append(f"ports[{i}].domain must be one of {', '.join(DOMAINS)}")
+        if not isinstance(port.get("count", 1), int) or port.get("count", 1) < 1:
+            out.append(f"ports[{i}].count must be a positive whole number")
+    return out
+
+
+def merge(base, extra):
+    """Fold a lower-precedence description into a higher one: base wins every
+    field it has; extra only fills holes. Lists of sources/aka are unioned."""
+    out = dict(base)
+    for key, value in extra.items():
+        if key in ("sources", "aka"):
+            seen = list(out.get(key) or [])
+            out[key] = seen + [v for v in value if v not in seen]
+        elif key not in out or out[key] in (None, "", [], {}):
+            out[key] = value
+        elif isinstance(out[key], dict) and isinstance(value, dict):
+            out[key] = merge(out[key], value)
+    return out
+
+
+def dumps(part):
+    return json.dumps(part, indent=1, ensure_ascii=False) + "\n"
+
+
+def summary(part):
+    """What a catalogue card needs — and nothing more, so a page of 60 stays small."""
+    phys = part.get("physical") or {}
+    images = (part.get("media") or {}).get("images") or []
+    ports = part.get("ports") or []
+    return {
+        "id": part["id"],
+        "manufacturer": part.get("manufacturer"),
+        "maker": part.get("maker"),
+        "model": part.get("model"),
+        "name": part.get("name"),
+        "description": (part.get("description") or "")[:240],
+        "category": part.get("category"),
+        "class": part.get("class"),
+        "symbol": part.get("symbol"),
+        "stage": part.get("stage"),
+        "rack_units": phys.get("rack_units"),
+        "image": images[0]["url"] if images else None,
+        "port_count": sum(p.get("count", 1) for p in ports),
+        "connectors": sorted({p["connector"] for p in ports if p.get("connector")}),
+    }
