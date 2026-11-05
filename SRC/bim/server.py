@@ -98,8 +98,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    # Every error names its code in contracts/problems/problems.json, so a page
+    # shows the same title, cause and fix every other part of the bench does.
+    PROBLEM = {400: "bad_input", 404: "http_not_found", 409: "bad_input", 413: "bad_input",
+               422: "bad_input", 500: "http_server_error"}
+
     def _error(self, code, message):
-        self._send(code, {"error": message})
+        self._send(code, {"error": message, "code": self.PROBLEM.get(code, "http_server_error"), "status": code})
 
     def _route(self):
         url = urlsplit(self.path)

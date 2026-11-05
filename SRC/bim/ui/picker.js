@@ -80,10 +80,42 @@ function el(tag, attrs = {}, ...kids) {
   return e;
 }
 
+/* A failure is a PROBLEM CARD (APKSoftapp.showProblem, the catalogue in
+   contracts/problems/problems.json): what happened, why, what to do, Retry.
+   A page without apk-softapp still gets one plain line. */
+class LibraryError extends Error {
+  constructor(code, detail) { super(detail); this.code = code; this.detail = detail; }
+}
+
 async function getJson(path) {
-  const r = await fetch(API + path);
-  if (!r.ok) throw new Error(`the BIM library answered ${r.status}`);
-  return r.json();
+  let r;
+  try {
+    r = await fetch(API + path);
+  } catch (e) {
+    throw new LibraryError('fetch_failed', `${API}${path} — ${e.message}`);
+  }
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    const code = body.code || (r.status === 404 ? 'http_not_found' : r.status === 401 || r.status === 403 ? 'permission_denied' : 'http_server_error');
+    throw new LibraryError(code, `${API}${path} answered ${r.status}${body.error ? ` — ${body.error}` : ''}`);
+  }
+  try {
+    return await r.json();
+  } catch (_) {
+    throw new LibraryError('bad_json', `${API}${path} did not answer JSON (an error page?)`);
+  }
+}
+
+/** Show a library failure the bench's way: into `slot` when given, else the corner stack. */
+export function reportProblem(err, { slot = null, onRetry = null, subject = '📚 BIM library' } = {}) {
+  const S = globalThis.APKSoftapp;
+  const code = err?.code || 'fetch_failed';
+  const detail = err?.detail || err?.message || String(err);
+  if (S?.showProblem) return S.showProblem(code, { detail, subject, into: slot || undefined, onRetry: onRetry || undefined });
+  const line = `${subject}: ${detail}`;
+  if (slot) slot.textContent = line;
+  else console.error(line);
+  return null;
 }
 
 function query(filter, q, category, offset, limit) {
@@ -145,7 +177,10 @@ export function pickPart({ title = 'Add from the device library', filter = {}, m
           close(part);
         }
       } catch (e) {
-        count.textContent = e.message;
+        count.textContent = '';
+        const slot = el('div', { class: 'msg' });
+        grid.prepend(slot);
+        reportProblem(e, { slot, onRetry: () => choose(summary), subject: `📚 ${summary.manufacturer || ''} ${summary.model}`.trim() });
       }
     }
 
@@ -173,8 +208,10 @@ export function pickPart({ title = 'Add from the device library', filter = {}, m
         count.textContent = `${total.toLocaleString()} part${total === 1 ? '' : 's'}${added ? ` · ${added} added` : ''}`;
         more.disabled = offset >= total;
       } catch (e) {
-        grid.replaceChildren(el('div', { class: 'msg', text: `${e.message}. The library lives at ${API}.` }));
+        const slot = el('div', { class: 'msg' });
+        grid.replaceChildren(slot);
         count.textContent = '';
+        reportProblem(e, { slot, onRetry: () => refresh() });
       }
     }
 
