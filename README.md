@@ -103,3 +103,7 @@ cd PODS/POD.database/DATABASE.server.BIM/SRC && python3 -m bim.server --library 
   `audit()` fails the import if anything of that kind is found in any part.
 
 MIT Licence. Free, for everyone, for ever.
+
+<!-- wiki:smoke -->
+**Smoke test** — ✅ PASS 2/2 since 2026-11-04 21:31 EST — [results](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)
+<!-- /wiki:smoke -->

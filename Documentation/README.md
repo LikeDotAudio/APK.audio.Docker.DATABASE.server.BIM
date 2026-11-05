@@ -13,3 +13,7 @@ The documentation for `DATABASE.server.BIM`, in the same lanes as the APK.audio 
 | [💡Notes and Ideas](%F0%9F%92%A1Notes%20and%20Ideas/INDEX.md) | 0 | Loose notes and ideas not yet filed. |
 | [🗄Data](%F0%9F%97%84Data/INDEX.md) | 1 | Schema, storage, pipeline. |
 <!-- /wiki:lanes -->
+
+<!-- wiki:smoke -->
+**Smoke test** — ✅ PASS 2/2 since 2026-11-04 21:31 EST — [results](%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)
+<!-- /wiki:smoke -->
