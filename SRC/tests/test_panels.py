@@ -27,6 +27,7 @@ class Panels(unittest.TestCase):
         self.assertEqual(rec["at"], ["Device_Consoles", "Instruments/4_DMM"])
         self.assertNotIn("frames", json.dumps(rec))
         self.assertNotIn("Discovered-0_All", self.p.by_key)   # a view, not a device
+        self.assertEqual(rec["prefix"], "APK.audio/System/Protocols/visa/Device/DMM/34401A/DevttyUSB3")
 
     def test_matches_by_resource_then_serial(self):
         self.assertEqual(self.p.for_instance({"resource": "ASRL/dev/ttyUSB3::INSTR", "model": "34401A"})["key"], DMM["key"])

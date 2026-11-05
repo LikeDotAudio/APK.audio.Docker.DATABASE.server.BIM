@@ -97,6 +97,10 @@ class BusPanels:
             "serial": dev.get("serial") or None, "write_topic": dev.get("write_topic"),
             "at": [p.get("at") for p in doc.get("placements") or [] if p.get("at")],
         }
+        # The device's topic root — what the OS shell's open-console message names
+        # (OS/Apps/Frames/go-to-device): the write topic without its verb.
+        wt = str(rec["write_topic"] or "")
+        rec["prefix"] = re.sub(r"/(Write|Control)$", "", wt) if wt else (dev.get("resource") if str(dev.get("resource") or "").startswith("APK.audio/") else None)
         with self.lock:
             self.by_key[rec["key"]] = rec
 

@@ -218,3 +218,32 @@ export function portSummary(part) {
   for (const p of part.ports || []) by[p.side] = (by[p.side] || 0) + (p.count || 1);
   return by;
 }
+
+/* ---------------------------------------------------------------- default GUI
+   Connected + discovered + known + presenting a panel: GO FOR IT. A device's
+   default GUI is the panel it publishes on the bus; the OS shell opens it on
+   {apkos:'device', action:'open-console', prefix} (OS/Apps/Frames/go-to-device). */
+
+/** The bench's devices of a part, online first, each with `panel` (its default GUI) or null. */
+export async function liveDevices(partId) {
+  try {
+    return (await getJson(`/parts/${partId}/live`)).items || [];
+  } catch (_) {
+    return [];
+  }
+}
+
+/** The first ONLINE device of a part that presents a panel, or null. */
+export async function defaultGuiFor(partId) {
+  return (await liveDevices(partId)).find(d => d.state === 'online' && d.panel?.prefix) || null;
+}
+
+/** Open a device's own panel in the OS shell. False when this page is not inside the shell. */
+export function openDefaultGui(device, label) {
+  const panel = device?.panel || device;
+  if (!panel?.prefix) return false;
+  const shell = window.top !== window ? window.top : (window.opener || null);
+  if (!shell) return false;
+  shell.postMessage({ apkos: 'device', action: 'open-console', prefix: panel.prefix, label: label || device?.name || panel.model }, '*');
+  return true;
+}
