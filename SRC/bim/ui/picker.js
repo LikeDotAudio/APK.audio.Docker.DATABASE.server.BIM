@@ -23,6 +23,9 @@ const CATEGORIES = ['Audio', 'Microphones', 'Video', 'Network', 'Control', 'Powe
   'Infrastructure', 'Test & Measurement', 'Computing', 'Accessories', 'Other'];
 
 const CSS = `
+:host{all:initial}
+*{box-sizing:border-box}
+button{all:unset;box-sizing:border-box;cursor:pointer}
 .bimpk-back{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:2147483000;display:flex;align-items:center;justify-content:center;font:13px/1.35 Inter,system-ui,sans-serif}
 .bimpk{width:min(1100px,96vw);height:min(760px,92vh);background:#16181d;color:#e5e7eb;border:1px solid #2c3038;border-radius:10px;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .bimpk header{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid #2c3038}
@@ -34,10 +37,10 @@ const CSS = `
 .bimpk .chip{border:1px solid #2c3038;background:#1d2027;color:#cbd5e1;border-radius:999px;padding:3px 10px;cursor:pointer;font-size:12px}
 .bimpk .chip[aria-pressed=true]{border-color:#F4902C;color:#F4902C}
 .bimpk .chip small{color:#6b7280;margin-left:4px}
-.bimpk .grid{flex:1;overflow:auto;padding:12px 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;align-content:start}
+.bimpk .grid{flex:1;overflow:auto;padding:12px 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));grid-auto-rows:max-content;gap:10px;align-content:start}
 .bimpk .card{background:#1d2027;border:1px solid #2c3038;border-radius:8px;cursor:pointer;display:flex;flex-direction:column;overflow:hidden;text-align:left;color:inherit;font:inherit;padding:0}
 .bimpk .card:hover,.bimpk .card:focus{border-color:#F4902C;outline:none}
-.bimpk .card .pic{height:88px;background:#0f1115;display:flex;align-items:center;justify-content:center}
+.bimpk .card .pic{flex:none;height:88px;background:#0f1115;display:flex;align-items:center;justify-content:center}
 .bimpk .card .pic img{max-width:94%;max-height:80px}
 .bimpk .card .t{padding:7px 9px 9px}
 .bimpk .card .mk{color:#F4902C;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
@@ -48,6 +51,10 @@ const CSS = `
 .bimpk footer button{background:#F4902C;color:#111;border:0;border-radius:6px;padding:6px 12px;font-weight:600;cursor:pointer}
 .bimpk footer button[disabled]{opacity:.4;cursor:default}
 .bimpk .msg{grid-column:1/-1;color:#9ca3af;padding:30px;text-align:center}
+`;
+
+// Only the button lives in the page's DOM, so only its rule enters the page's CSS.
+const BUTTON_CSS = `
 .bimpk-btn{display:inline-flex;align-items:center;gap:6px;background:#1d2027;color:#e5e7eb;border:1px solid #F4902C;border-radius:6px;padding:5px 11px;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
 .bimpk-btn:hover{background:#F4902C;color:#111}
 `;
@@ -56,7 +63,7 @@ function ensureCss() {
   if (document.getElementById('bimpk-css')) return;
   const st = document.createElement('style');
   st.id = 'bimpk-css';
-  st.textContent = CSS;
+  st.textContent = BUTTON_CSS;
   document.head.append(st);
 }
 
@@ -91,7 +98,6 @@ function query(filter, q, category, offset, limit) {
 
 /** Open the library; resolve with the chosen FULL part, or null when closed. */
 export function pickPart({ title = 'Add from the device library', filter = {}, multi = false, onPick = null } = {}) {
-  ensureCss();
   return new Promise((resolve) => {
     let q = filter.q || '';
     let category = filter.category || '';
@@ -110,7 +116,7 @@ export function pickPart({ title = 'Add from the device library', filter = {}, m
     const count = el('span', { text: 'Loading…' });
     const more = el('button', { type: 'button', text: 'More', disabled: true });
     const close = (part = null) => {
-      back.remove();
+      back.getRootNode().host?.remove();
       document.removeEventListener('keydown', onKey, true);
       resolve(part);
     };
@@ -119,7 +125,11 @@ export function pickPart({ title = 'Add from the device library', filter = {}, m
         el('header', {}, el('b', { text: `📚 ${title}` }), search, el('button', { class: 'x', title: 'Close (Esc)', text: '✕', onclick: () => close() })),
         cats, grid,
         el('footer', {}, count, more)));
-    document.body.append(back);
+    // A shadow root: the page's own CSS (every softapp styles <button>) cannot reach the picker.
+    const host = el('div', { 'data-bim-picker': '' });
+    const root = host.attachShadow({ mode: 'open' });
+    root.append(el('style', { text: CSS }), back);
+    document.body.append(host);
     setTimeout(() => search.focus(), 0);
 
     async function choose(summary) {
@@ -184,7 +194,7 @@ export function pickPart({ title = 'Add from the device library', filter = {}, m
     grid.addEventListener('scroll', () => { if (!more.disabled && grid.scrollTop + grid.clientHeight > grid.scrollHeight - 200) { more.disabled = true; load(false); } });
     function onKey(e) {
       if (e.key === 'Escape') { e.stopPropagation(); close(); }
-      if (e.key === 'Enter' && document.activeElement === search) {
+      if (e.key === 'Enter' && back.getRootNode().activeElement === search) {
         e.preventDefault();
         grid.querySelector('.card')?.click();
       }
