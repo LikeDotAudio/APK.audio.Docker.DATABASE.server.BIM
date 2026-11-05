@@ -663,15 +663,30 @@ def fold_spellings(parts, counts):
     return out
 
 
+DEPARTMENT_ICON = {
+    "Audio": "🎚️", "Microphones": "🎙️", "Video": "🎬", "Network": "🌐", "Control": "🕹️", "Power": "🔌",
+    "Infrastructure": "🗄️", "Test & Measurement": "📈", "Computing": "💻", "Accessories": "🧰", "Other": "📦",
+}
+
+
 def write(parts, makers):
     keep = {p["maker"] for p in parts}
     tmp = LIBRARY.with_name("library.new")
     if tmp.exists():
         shutil.rmtree(tmp)
     tmp.mkdir()
+    # A maker the census never described still gets a face on the shelf: the
+    # department most of its parts sit in, as its sector and that department's icon.
+    by_maker = defaultdict(Counter)
+    for p in parts:
+        by_maker[p["maker"]][p.get("category") or "Other"] += 1
     for slug in keep:
         (tmp / slug).mkdir()
-        rec = makers.records.get(slug) or {"id": slug, "name": slug}
+        rec = dict(makers.records.get(slug) or {"id": slug, "name": slug})
+        top, n = by_maker[slug].most_common(1)[0]
+        total = sum(by_maker[slug].values())
+        rec.setdefault("icon", DEPARTMENT_ICON.get(top, "📦"))
+        rec.setdefault("sector", f"{top} — {n} of its {total} part{'s' if total != 1 else ''} in the library")
         (tmp / slug / "_maker.json").write_text(json.dumps(P.prune(rec), indent=1, ensure_ascii=False) + "\n", "utf-8")
     for p in parts:
         (tmp / p["maker"] / (p["id"].split("/", 1)[1] + ".bim.json")).write_text(P.dumps(p), "utf-8")
