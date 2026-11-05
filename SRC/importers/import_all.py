@@ -129,6 +129,18 @@ class Makers:
 
 # ------------------------------------------------------ classification ----
 CLASS_RULES = [  # (regex over class/description words, category, class) — first hit wins
+    (r"\bcatalyst\b|\bnexus\b|\bmeraki\b|\bfirepower\b|\bfirewall|\bmgig\b|\b\d+\s?-?\s?p(or)?t\b.*\b(ge|poe|gigabit|switch)|\bpoe\+?\b.*\bport|\bnetwork module|\bline card|wireless controller|access point|\bsfp(28|\+)?\b|\bqsfp|\b(10|25|40|100|400)g(be)?\b|\bgateway\b|\brouter\b", "Network", "Network"),
+    (r"\bbodypack|\btransmitter|\breceiver|\bin-?ear\b|\biem\b|\bpsm\d|\bearphone|\bcartridge|\bwireless (mic|system|kit)|\bbeltpack", "Audio", "Wireless"),
+    (r"\bmaster station|\bdoor station|\bintercom\b|\bpaging\b|\bhelp point", "Audio", "Communications"),
+    (r"\bhandheld instrument|\banaly[sz]er\b|\bwaveform monitor|\btest set\b|\bmeter\b", "Test & Measurement", "Instrument"),
+    (r"\bh\.?26[45]\b|\bdecode\b|\bsignage player|\bbrightsign\b|\bmedia player", "Video", "Player / Recorder"),
+    (r"\bups\b|\boutlets?\b|\bpower (reboot|distribution|strip|module)|\bsurge\b", "Power", "Power"),
+    (r"\bpatch cord|\bpatch cable|\bcable\b|\bcord\b|\bfiber\b|\bfibre\b|\bkeystone\b|\braceway|\bjumper\b|\bpigtail", "Accessories", "Cable"),
+    (r"\bdesignation panel|\bconnector panel|\b\d+\s?ru\b.*\b(bnc|mtp|lc|sc|xlr|rj45|cat6)|\bsplitter\b|\bturret\b|\bwall ?plate|\bfloor ?box|\btrim plate", "Infrastructure", "Panel & Plate"),
+    (r"\bcaster|\brods?\b|\badaptor|\bhandgrip|\bcart\b|\bmount(ing)? (kit|plate|arm)|\bmenu board|\bassembly\b", "Accessories", "Mount & Hardware"),
+    (r"\bucs\b|\bserver\b|\briser\b|\bnvme\b|\bssd\b|\bsata\b|\bm\.2\b|\btpm\b|\bappliance\b|\bmlom\b|\bvic\b|\bcpu\b|\bdimm\b|\bram\b", "Computing", "Server & Parts"),
+    (r"\b\d{2,5}\s?w\b.*\b(ac|dc|power)\b|\bpower (supply|module|cord|cable)|\bstack power|\bpsu\b|\bcharg(er|ing)\b|\bbatter(y|ies)\b", "Power", "Power"),
+    (r"\bcabinet\b|\bdoor\b|\bracks?\b|\bshelf\b|\bblank(ing)? (panel|filler|module)|\bfiller\b", "Infrastructure", "Rack & Enclosure"),
     (r"\bpatch ?(panel|bay)\b|\bjackfield\b", "Infrastructure", "Patch Panel"),
     (r"\bmicrophone|\blavalier|\bmic\b|\bheadset mic", "Microphones", "Microphone"),
     (r"wireless (mic|receiver|system)|\breceiver\b.*wireless|\bantenna", "Audio", "Wireless"),
@@ -609,7 +621,12 @@ def build(seeds=None, fresh=False):
     parts = []
     names = {slug: rec["name"] for slug, rec in makers.records.items()}
     for pid, by_source in found.items():
-        order = sorted(by_source, key=PRECEDENCE.index)
+        # The library layer ranks as the BEST source it was built from (a part the
+        # retired Device editor declared keeps that rank over a live seed); on a
+        # tie a live source goes first, so an improved mapping still lands.
+        lib_rank = min((PRECEDENCE.index(x) for x in by_source.get("library", {}).get("sources", []) if x in PRECEDENCE),
+                       default=PRECEDENCE.index("library"))
+        order = sorted(by_source, key=lambda src: (lib_rank, 1) if src == "library" else (PRECEDENCE.index(src), 0))
         merged = by_source[order[0]]
         for source in order[1:]:
             merged = P.merge(merged, by_source[source])
@@ -663,6 +680,7 @@ def fold_spellings(parts, counts):
     return out
 
 
+DERIVED_SECTOR = re.compile(r"^.+ — \d+ of its \d+ parts? in the library$")
 DEPARTMENT_ICON = {
     "Audio": "🎚️", "Microphones": "🎙️", "Video": "🎬", "Network": "🌐", "Control": "🕹️", "Power": "🔌",
     "Infrastructure": "🗄️", "Test & Measurement": "📈", "Computing": "💻", "Accessories": "🧰", "Other": "📦",
@@ -685,8 +703,12 @@ def write(parts, makers):
         rec = dict(makers.records.get(slug) or {"id": slug, "name": slug})
         top, n = by_maker[slug].most_common(1)[0]
         total = sum(by_maker[slug].values())
-        rec.setdefault("icon", DEPARTMENT_ICON.get(top, "📦"))
-        rec.setdefault("sector", f"{top} — {n} of its {total} part{'s' if total != 1 else ''} in the library")
+        # A derived face is recomputed every run (its sector says "… in the library");
+        # a curated one (makers.world) is never touched.
+        if DERIVED_SECTOR.match(rec.get("sector") or "") or not rec.get("sector"):
+            if not rec.get("sector") or rec.get("icon") in DEPARTMENT_ICON.values() or not rec.get("icon"):
+                rec["icon"] = DEPARTMENT_ICON.get(top, "📦")
+            rec["sector"] = f"{top} — {n} of its {total} part{'s' if total != 1 else ''} in the library"
         (tmp / slug / "_maker.json").write_text(json.dumps(P.prune(rec), indent=1, ensure_ascii=False) + "\n", "utf-8")
     for p in parts:
         (tmp / p["maker"] / (p["id"].split("/", 1)[1] + ".bim.json")).write_text(P.dumps(p), "utf-8")
