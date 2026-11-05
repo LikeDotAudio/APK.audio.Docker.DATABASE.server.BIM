@@ -130,6 +130,12 @@ class Makers:
 # ------------------------------------------------------ classification ----
 CLASS_RULES = [  # (regex over class/description words, category, class) — first hit wins
     (r"\bcatalyst\b|\bnexus\b|\bmeraki\b|\bfirepower\b|\bfirewall|\bmgig\b|\b\d+\s?-?\s?p(or)?t\b.*\b(ge|poe|gigabit|switch)|\bpoe\+?\b.*\bport|\bnetwork module|\bline card|wireless controller|access point|\bsfp(28|\+)?\b|\bqsfp|\b(10|25|40|100|400)g(be)?\b|\bgateway\b|\brouter\b", "Network", "Network"),
+    (r"\bled\b.*\b(wall|cabinet|tile|panel|display)|\buhd\b|\b\d{3,4}\s?nits?\b|\bdiagonal\b|\bbrightness\b|\blandscape\b|\bportrait\b|\bvideo wall", "Video", "Display"),
+    (r"\bheadset|\bspeakers?\b|\bearpiece|\bin-?ear|\bxlr\b|\baes(3|67|/ebu)?\b|\banalog audio|\baudio (interface|card|module|i/o)|\bmic(rophone)? (preamp|input)", "Audio", "Audio"),
+    (r"\bsync\b|\bsmpte\b|\bgenlock|\btri-?level|\bblack ?burst|\btest ?signal generator|\bmaster clock|\btimecode", "Video", "Sync & Timing"),
+    (r"\bpoe\b|\bethernet\b|\bwi-?fi\b|\bwireless lan|\bmesh\b|\bnetwork (switch|adapter|card)", "Network", "Network"),
+    (r"\busb\b|\bdock(ing)?\b|\blaptop|\bdesktop\b|\bworkstation|\bmonitor arm|\bwebcam", "Computing", "Peripheral"),
+    (r"\btouch ?(screen|panel)|\bremote control|\bcontrol (surface|panel|module|system)|\bbutton panel|\bkeypad", "Control", "Control"),
     (r"\bbodypack|\btransmitter|\breceiver|\bin-?ear\b|\biem\b|\bpsm\d|\bearphone|\bcartridge|\bwireless (mic|system|kit)|\bbeltpack", "Audio", "Wireless"),
     (r"\bmaster station|\bdoor station|\bintercom\b|\bpaging\b|\bhelp point", "Audio", "Communications"),
     (r"\bhandheld instrument|\banaly[sz]er\b|\bwaveform monitor|\btest set\b|\bmeter\b", "Test & Measurement", "Instrument"),
@@ -643,7 +649,30 @@ def build(seeds=None, fresh=False):
             merged["aka"] = sorted(set(merged["aka"]))
         parts.append(P.normalise(merged))
     parts = fold_spellings(parts, counts)
+    by_maker_fallback(parts, counts)
     return parts, makers, counts
+
+
+def by_maker_fallback(parts, counts, min_known=5, min_share=0.4):
+    """A part no word classifies goes in the department most of its MAKER's
+    classified parts sit in — when the maker has enough of them and one
+    department clearly leads. Its class says so ("… (by maker)"): a guess from
+    the maker, labelled as one, never a word the part itself said."""
+    by = defaultdict(Counter)
+    for p in parts:
+        if p.get("category") and p["category"] != "Other":
+            by[p["maker"]][p["category"]] += 1
+    for p in parts:
+        if p.get("category") != "Other" or "edited" in (p.get("sources") or []):
+            continue
+        c = by.get(p["maker"])
+        if not c or sum(c.values()) < min_known:
+            continue
+        top, n = c.most_common(1)[0]
+        if n / sum(c.values()) >= min_share:
+            p["category"] = top
+            p["class"] = f"{top} (by maker)"
+            counts["classified by maker"] += 1
 
 
 def _fold(model):
