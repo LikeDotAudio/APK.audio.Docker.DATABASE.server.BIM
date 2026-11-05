@@ -631,7 +631,9 @@ def build(seeds=None, fresh=False):
         for source in order[1:]:
             merged = P.merge(merged, by_source[source])
         kept = [x for x in by_source.get("library", {}).get("sources", []) if x not in order]
-        merged["sources"] = [x for x in order if x != "library"] + kept
+        # canonical order (precedence), so a run with or without a source writes the same file
+        rank = lambda x: PRECEDENCE.index(x) if x in PRECEDENCE else len(PRECEDENCE)
+        merged["sources"] = sorted({x for x in order if x != "library"} | set(kept), key=lambda x: (rank(x), x))
         if "edited" not in order and merged.get("maker") in names:
             old_name = merged.get("manufacturer")
             merged["manufacturer"] = names[merged["maker"]]
