@@ -7,12 +7,14 @@ now reads one library of **parts**, one file per model, from this container.
 
 | | |
 |---|---|
-| Parts | 18,413 from 1,184 makers — 7,164 fully described, 11,249 stubs (make/model/description only) |
+| Parts | 18,383 from 1,184 makers — 7,155 fully described, 11,228 stubs (make/model/description only) |
 | Format | `apk.bim.part/1` JSON, one file per model, `SRC/library/<maker>/<model>.bim.json` |
 | Views built on request | IFC4 (`.ifc`, schema-valid), front panel in mm (`.svg`), OcaBin for the OS BIM window (`.oca`) |
 | Served at | `/api/bim/*` through the gateway (WEB.Traffic-Router) → `bim:8150`; no host port |
 | Browsed with | the **BIM Store** softapp (`Softapps/DATABASE/DATABASE.BIM.Store`) — departments, catalogue, product pages |
 | Edited with | the **Device editor** (`Save to Library`) or the store's JSON editor — `PUT /api/bim/parts/<id>` |
+| Added from | the 📚 **Library button** every editor imports: `/api/bim/ui/picker.js` (BOM, Block Buddy, Acoustic racks) |
+| Bench | `/api/bim/instances` — every discovered device tied to its part, its default GUI, kept after it dies |
 
 ## The bench's devices — kept after they die
 
@@ -39,6 +41,11 @@ only each panel's identity (key, topic, model, VISA resource, serial, write topi
 
 Connected + discovered + known + a panel ⇒ an editor goes straight to that panel. `APK_BIM_BROKER` (default
 `broker`) switches it on; `/api/bim/health` reports the connection and the panel count.
+
+## Errors
+
+Every error reply is `{"error", "code", "status"}`; `code` is a `contracts/problems` code (`http_not_found`,
+`bad_input`, `http_server_error`), so a page shows the bench's problem card. The picker does.
 
 ## Layout
 
