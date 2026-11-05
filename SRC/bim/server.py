@@ -26,7 +26,7 @@ the path whole); the same routes answer without the prefix for a hand run.
   PUT    /api/bim/parts/<maker>/<model>          save (validated; id must match the path)
   DELETE /api/bim/parts/<maker>/<model>          remove
 
-  filters: q, maker, category, class, stage, connector, ru (each repeatable or
+  filters: q, maker, category, class, stage, connector, ru, id, source (each repeatable or
   comma-separated), has_image=1, has_ports=1, rack=1 (has a rack height).
 
   GET    /api/bim/ui/picker.js                   THE LIBRARY BUTTON: one ES module any softapp imports —
@@ -56,7 +56,7 @@ PREFIX = "/api/bim"
 UI_DIR = Path(__file__).resolve().parent / "ui"
 MAX_BODY = 4 * 1024 * 1024
 PART_RE = re.compile(r"^/parts/([a-z0-9-]+)/([a-z0-9-]+)(\.ifc|\.svg|\.oca|\.json)?$")
-MULTI = ("maker", "category", "class", "stage", "connector", "ru")
+MULTI = ("maker", "category", "class", "stage", "connector", "ru", "id", "source")
 
 
 def filters(qs):

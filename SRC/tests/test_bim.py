@@ -112,6 +112,8 @@ class StoreAndServer(unittest.TestCase):
 
     def test_search_filters_and_facets(self):
         self.assertEqual(self.lib.search({"q": "xlr"})["total"], 1)
+        self.assertEqual(self.lib.search({"id": {"shure/sm58", "nope/nope"}})["total"], 1)
+        self.assertEqual(self.lib.search({"source": {"edited"}})["total"], 0)
         self.assertEqual(self.lib.search({"category": {"Audio"}})["items"][0]["id"], "qsc/core-110f")
         cats = {r["value"] for r in self.lib.facets({"category": {"Audio"}})["category"]}
         self.assertEqual(cats, {"Audio", "Microphones"})   # a facet ignores its own filter

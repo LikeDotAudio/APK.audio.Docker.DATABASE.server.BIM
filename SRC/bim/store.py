@@ -73,6 +73,7 @@ class Library:
     def _haystack(part):
         bits = [part.get(k) or "" for k in ("id", "manufacturer", "model", "part_number", "name", "description", "class", "category")]
         bits += part.get("aka") or []
+        bits += part.get("model_aka") or []
         bits += [f"{p.get('connector', '')} {p.get('signal', '')} {p.get('group', '')}" for p in part.get("ports") or []]
         return " ".join(str(b) for b in bits).lower()
 
@@ -88,6 +89,10 @@ class Library:
             hay = self.hay.get(pid, "")
             if not all(word in hay for word in f["q"].lower().split()):
                 return False
+        if f.get("id") and pid not in f["id"]:
+            return False
+        if f.get("source") and not set(f["source"]) & set(part.get("sources") or []):
+            return False
         for key in ("maker", "category", "class", "stage"):
             if f.get(key) and (part.get(key) or "") not in f[key]:
                 return False

@@ -55,7 +55,7 @@ RACK_WIDTH_MM = 482.6
 TOP_KEYS = (
     "schema", "id", "manufacturer", "maker", "model", "part_number", "name",
     "description", "category", "class", "symbol", "stage", "physical", "power",
-    "ports", "slots", "media", "ext", "aka", "sources", "note", "updated_at",
+    "ports", "slots", "media", "ext", "aka", "model_aka", "sources", "note", "updated_at",
 )
 
 

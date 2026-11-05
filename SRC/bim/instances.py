@@ -97,6 +97,10 @@ class Instances:
         if self.library.get(pid):
             return pid
         # "HP 34401A" vs "34401A": a model written with the maker's name in front
+        folded = re.sub(r"[^a-z0-9]", "", str(model).lower())   # a spelling folded into another part
+        for part in self.library.parts.values():
+            if part.get("maker") == maker and folded in {re.sub(r"[^a-z0-9]", "", str(m).lower()) for m in [part.get("model")] + list(part.get("model_aka") or [])}:
+                return part["id"]
         bare = re.sub(r"^" + re.escape(str(make or "")) + r"[\s_-]*", "", str(model), flags=re.I)
         if bare != model and self.library.get(P.part_id(maker, bare)):
             return P.part_id(maker, bare)
@@ -137,7 +141,7 @@ class Instances:
                     continue  # unidentified: nothing to tie to a part
                 seen.add(key)
                 rec = self.records.get(key) or {"key": key, "first_seen": ident.get("first_seen") or now}
-                if not rec.get("part"):
+                if not rec.get("part") or not self.library.get(rec["part"]):   # new, or its part was folded/renamed
                     rec["part"] = self.resolve(make, model, ident.get("family"), ident.get("protocol"))
                 last = int(ident.get("last_seen") or row.get("last_seen") or now)
                 online = bool(ident.get("is_online", True)) and now - last <= TRUST_SECS

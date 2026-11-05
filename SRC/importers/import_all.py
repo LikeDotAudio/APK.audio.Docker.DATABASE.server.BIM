@@ -13,11 +13,11 @@ the higher source wins every field it has, the lower only fills holes, and
 `sources` lists both.
 
     edited          a part saved through the server (sources has "edited") — never overwritten
-    os-bim          OS/BIM/parts.json — declared off the manual, the bench's own
-    device-editor   EDITORS.Device DEFAULT_DEVICE_LIBRARY
-    blockbuddy      EDITORS.BlockBuddy BUILTIN_DEVICES
+    os-bim          OS/BIM/parts.json — declared off the manual (RETIRED: deleted, lives in the library)
+    device-editor   EDITORS.Device DEFAULT_DEVICE_LIBRARY (RETIRED)
+    blockbuddy      EDITORS.BlockBuddy BUILTIN_DEVICES (RETIRED)
     symbols         the Symbols seed corpus, enriched records
-    patch-panels    EDITORS.PanelBuddy data/vendors (PatchPanel holds a byte-identical copy)
+    patch-panels    EDITORS.PanelBuddy data/vendors (RETIRED, with PatchPanel's identical copy)
     microphones     DATABASE.Microphones.Like.audio brand files
     symbols-stub    the Symbols seed corpus, records never enriched (make/model/description)
 
@@ -310,9 +310,13 @@ def device_editor(makers):
         }
 
 
+BLOCKBUDDY_LIST = None   # retired: Block Buddy's thirteen now live only in the library (--blockbuddy-list re-reads a copy)
+
+
 def blockbuddy(makers):
-    module = EDITORS / "EDITORS.BlockBuddy" / "js" / "deviceCatalog.js"
-    for d in node_export(module, "BUILTIN_DEVICES"):
+    if not BLOCKBUDDY_LIST or not Path(BLOCKBUDDY_LIST).is_file():
+        return
+    for d in node_export(Path(BLOCKBUDDY_LIST), "BUILTIN_DEVICES"):
         slug, name = makers.resolve(d.get("make"))
         cat, cls = DEVICE_KIND.get(str(d.get("kind") or "").lower(), classify(d.get("kind"), d.get("displayName")))
         ru = re.match(r"\s*(\d+)\s*U", str(d.get("ru") or ""))
@@ -619,7 +623,44 @@ def build(seeds=None, fresh=False):
         if "aka" in merged:
             merged["aka"] = sorted(set(merged["aka"]))
         parts.append(P.normalise(merged))
+    parts = fold_spellings(parts, counts)
     return parts, makers, counts
+
+
+def _fold(model):
+    return re.sub(r"[^a-z0-9]", "", str(model or "").lower())
+
+
+def fold_spellings(parts, counts):
+    """ONE MODEL, ONE PART. Within a maker, models that differ only by
+    punctuation or spacing ('Core 110f' / 'CORE110F', Cisco's ordering
+    suffixes 'CS-CAM-PTZ4K' / 'CS-CAM-PTZ4K=' / '++') are one product: they
+    fold into the best-described part, and the other spellings are kept as
+    `model_aka` so a search on any of them still finds it."""
+    groups = defaultdict(list)
+    for p in parts:
+        groups[(p["maker"], _fold(p["model"]))].append(p)
+    out = []
+    for group in groups.values():
+        if len(group) == 1:
+            out.append(group[0])
+            continue
+        group.sort(key=lambda p: (
+            "edited" not in (p.get("sources") or []),
+            p.get("stage") != "declared",
+            -sum(x.get("count", 1) for x in p.get("ports") or []),
+            -len(p.get("sources") or []),
+            len(re.sub(r"[A-Za-z0-9 ]", "", p["model"])),   # fewest stray symbols
+            len(p["model"]),
+            p["id"],
+        ))
+        best = group[0]
+        for other in group[1:]:
+            best = P.merge(best, {k: v for k, v in other.items() if k not in ("id", "model", "name", "schema", "stage")})
+            counts["folded spellings"] += 1
+        best["model_aka"] = sorted({o["model"] for o in group[1:] if o["model"] != best["model"]} | set(best.get("model_aka") or []))
+        out.append(P.normalise(best))
+    return out
 
 
 def write(parts, makers):
@@ -651,8 +692,11 @@ def main():
     ap.add_argument("--fresh", action="store_true", help="ignore the existing library (keeps only saved edits) — drops parts of retired sources")
     ap.add_argument("--panel-vendors", help="re-read a copy of the retired PanelBuddy data/vendors folder")
     ap.add_argument("--device-list", help="re-read a copy of the retired Device editor list (an ES module exporting DEFAULT_DEVICE_LIBRARY)")
+    ap.add_argument("--blockbuddy-list", help="re-read a copy of Block Buddy's retired BUILTIN_DEVICES module")
     args = ap.parse_args()
-    global PANEL_VENDORS, DEVICE_LIST
+    global PANEL_VENDORS, DEVICE_LIST, BLOCKBUDDY_LIST
+    if args.blockbuddy_list:
+        BLOCKBUDDY_LIST = str(Path(args.blockbuddy_list).resolve())
     if args.panel_vendors:
         PANEL_VENDORS = Path(args.panel_vendors).resolve()
     if args.device_list:
