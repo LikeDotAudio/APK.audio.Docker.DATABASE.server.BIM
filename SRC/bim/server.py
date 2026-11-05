@@ -20,7 +20,8 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/schema                         categories, sides, domains
   GET    /api/bim/instances[?state=online,graveyard,remembered]
                                                  the bench's devices, each tied to its part, kept after they die
-  GET    /api/bim/instance?key=<key>             one of them
+  GET    /api/bim/instance?key=<key>             one of them (each instance carries `panel`: its default GUI on the bus)
+  GET    /api/bim/parts/<maker>/<model>/live     the bench's devices of that part, each with its default GUI
   DELETE /api/bim/instance?key=<key>             forget one (its part stays)
   PUT    /api/bim/parts/<maker>/<model>          save (validated; id must match the path)
   DELETE /api/bim/parts/<maker>/<model>          remove
@@ -48,6 +49,7 @@ import threading
 
 from . import ifc, part as P, render
 from .instances import Instances
+from .panels import BusPanels, _key as fold
 from .store import Library
 
 PREFIX = "/api/bim"
@@ -74,6 +76,7 @@ def filters(qs):
 class Handler(BaseHTTPRequestHandler):
     library = None
     instances = None
+    panels = None
     server_version = "APK-BIM/1"
 
     def log_message(self, fmt, *args):
@@ -128,7 +131,8 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "text/javascript; charset=utf-8" if name.endswith(".js") else "text/css; charset=utf-8"
             return self._send(200, target.read_bytes(), ctype, "max-age=60")
         if path in ("/", "/health"):
-            return self._send(200, {"ok": True, "parts": len(lib.parts), "library": str(lib.root)})
+            return self._send(200, {"ok": True, "parts": len(lib.parts), "library": str(lib.root),
+                                    "panels": self.panels.status() if self.panels else None})
         if path == "/stats":
             return self._send(200, lib.stats())
         if path == "/schema":
@@ -152,7 +156,12 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self._error(400, "offset and limit are whole numbers")
             full = qs.get("full", ["0"])[0] in ("1", "true")
-            return self._send(200, lib.search(filters(qs), offset, limit, qs.get("sort", ["featured"])[0], full))
+            page = lib.search(filters(qs), offset, limit, qs.get("sort", ["featured"])[0], full)
+            if self.panels:   # a model some live device presents its own panel for
+                live = self.panels.models()
+                for item in page["items"]:
+                    item["gui"] = fold(item.get("model")) in live
+            return self._send(200, page)
         if path == "/makers":
             raw = qs.get("limit", ["0"])[0]
             return self._send(200, lib.makers_list(qs.get("q", [""])[0], qs.get("sort", ["name"])[0], int(raw) if raw.isdigit() else 0))
@@ -160,6 +169,13 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             maker = lib.maker(m.group(1))
             return self._send(200, maker) if maker else self._error(404, "no such maker")
+        m = re.match(r"^/parts/([a-z0-9-]+)/([a-z0-9-]+)/live$", path)
+        if m:
+            pid = f"{m.group(1)}/{m.group(2)}"
+            if not lib.get(pid):
+                return self._error(404, f"no part {pid}")
+            rows = self.instances.of_part(pid) if self.instances else []
+            return self._send(200, {"part": pid, "total": len(rows), "items": rows})
         m = PART_RE.match(path)
         if m:
             pid = f"{m.group(1)}/{m.group(2)}"
@@ -226,9 +242,14 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=int(os.environ.get("APK_BIM_PORT", "8150")))
     args = ap.parse_args(argv)
     Handler.library = Library(args.library)
+    broker = os.environ.get("APK_BIM_BROKER", "")
+    if broker:
+        Handler.panels = BusPanels(broker, os.environ.get("APK_BIM_BROKER_PORT", "1883"),
+                                   os.environ.get("APK_MQTT_USERNAME"), os.environ.get("APK_MQTT_PASSWORD"))
+        Handler.panels.start()
     source = os.environ.get("APK_BIM_DISCOVERY", "")
     if source:
-        Handler.instances = Instances(Handler.library, os.environ.get("APK_BIM_STATE", "state"), source)
+        Handler.instances = Instances(Handler.library, os.environ.get("APK_BIM_STATE", "state"), source, Handler.panels)
         threading.Thread(target=Handler.instances.run_forever, name="instances", daemon=True).start()
     print(f"BIM library: {len(Handler.library.parts)} parts from {args.library} on :{args.port}", flush=True)
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()

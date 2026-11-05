@@ -5,9 +5,8 @@
 # needs is in SRC/, so the stack's own .dockerignore is the ignore list and no
 # other repo's file decides what ships.
 #
-# STANDARD LIBRARY ONLY. No pip install: the server, the IFC4 writer and the
-# panel renderer are plain Python, so the image is the base image plus ~15 MB
-# of parts.
+# STANDARD LIBRARY, plus paho-mqtt for the bus (panels.py). The server, the
+# IFC4 writer and the panel renderer are plain Python.
 #
 # THE LIBRARY IS BAKED *AND* MOUNTED. The baked copy is what a node with no
 # checkout serves (saves then live only as long as the container). The compose
@@ -15,6 +14,10 @@
 # from the Device editor or the BIM Store is a git diff in the library repo.
 
 FROM python:3.12-slim
+
+# paho is the one import outside the standard library: panels.py reads each
+# device's default GUI (its retained panel) off the bus. Same pin as os-api.
+RUN pip install --no-cache-dir "paho-mqtt>=2,<3"
 
 WORKDIR /srv/bim
 COPY SRC/bim ./bim

@@ -64,8 +64,9 @@ def identity_key(row):
 
 
 class Instances:
-    def __init__(self, library, state_dir, source=None):
+    def __init__(self, library, state_dir, source=None, panels=None):
         self.library = library
+        self.panels = panels   # panels.BusPanels: each device's default GUI, from the bus
         self.source = (source or "").rstrip("/")
         self.path = Path(state_dir) / "instances.json"
         self.lock = threading.RLock()
@@ -189,6 +190,8 @@ class Instances:
             "part": {k: part.get(k) for k in ("id", "manufacturer", "model", "name", "category", "class", "symbol", "stage")
                      if part.get(k) is not None} if part else {"id": rec.get("part")},
             "icon": part.get("symbol") or (self.library.maker(part.get("maker") or "") or {}).get("icon"),
+            # connected, discovered, known — and presenting its own panel: that panel is its default GUI
+            "panel": self.panels.for_instance(rec) if self.panels else None,
         }
 
     def listing(self, states=("online", "graveyard")):
@@ -201,6 +204,14 @@ class Instances:
         return {"source": self.source or None, "source_ok": self.source_ok, "error": self.error,
                 "polled_at": self.polled_at, "trust_secs": TRUST_SECS, "recent_secs": RECENT_SECS,
                 "total": len(rows), "items": rows}
+
+    def of_part(self, pid):
+        """The bench's devices of one part — online first — each with its default GUI."""
+        now = int(time.time())
+        with self.lock:
+            rows = [self.view(r, now) for r in self.records.values() if r.get("part") == pid]
+        order = {"online": 0, "graveyard": 1, "remembered": 2}
+        return sorted(rows, key=lambda r: (order[r["state"]], r["key"]))
 
     def get(self, key):
         with self.lock:

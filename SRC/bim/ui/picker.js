@@ -47,6 +47,7 @@ button{all:unset;box-sizing:border-box;cursor:pointer}
 .bimpk .card .md{font-weight:600;margin:1px 0 3px;word-break:break-word}
 .bimpk .card .meta{color:#9ca3af;font-size:11px}
 .bimpk .card .stub{color:#fbbf24}
+.bimpk .card .gui{color:#34d399;font-weight:600}
 .bimpk footer{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;border-top:1px solid #2c3038;color:#9ca3af;font-size:12px}
 .bimpk footer button{background:#F4902C;color:#111;border:0;border-radius:6px;padding:6px 12px;font-weight:600;cursor:pointer}
 .bimpk footer button[disabled]{opacity:.4;cursor:default}
@@ -157,7 +158,8 @@ export function pickPart({ title = 'Add from the device library', filter = {}, m
         el('div', { class: 't' },
           el('div', { class: 'mk', text: `${p.symbol ? p.symbol + ' ' : ''}${p.manufacturer || ''}` }),
           el('div', { class: 'md', text: p.model }),
-          el('div', { class: 'meta' }, meta, p.stage === 'stub' ? el('span', { class: 'stub', text: ' · stub' }) : null)));
+          el('div', { class: 'meta' }, meta, p.stage === 'stub' ? el('span', { class: 'stub', text: ' · stub' }) : null,
+            p.gui ? el('span', { class: 'gui', title: 'A device of this model is on the bench and presents its own panel (its default GUI)', text: ' · ▶ GUI' }) : null)));
     }
 
     async function load(reset) {

@@ -25,6 +25,21 @@ roster and seen within 5 min; `graveyard` = gone within 7 days; `remembered` = g
 part gets a stub part (`sources: discovered`). State lives in the `apkaudio_bim-state` volume, not the
 library repo. `DELETE /api/bim/instance?key=` forgets one (gateway credential).
 
+## Each device's default GUI
+
+The node binds every discovered device to its family's template and publishes the panel retained at
+`APK.audio/System/Gui/Panels/<key>` ("the item itself presents the interface"). `panels.py` listens and keeps
+only each panel's identity (key, topic, model, VISA resource, serial, write topic, placements). So:
+
+- every instance in `/api/bim/instances` carries `panel` — its default GUI — matched by VISA resource
+  (`TCPIP0::` = `TCPIP::`), else serial + model;
+- every part in `/api/bim/parts` carries `gui: true` when a live device of that model presents a panel
+  (the picker shows `▶ GUI`);
+- `GET /api/bim/parts/<maker>/<model>/live` lists that part's bench devices, each with its panel.
+
+Connected + discovered + known + a panel ⇒ an editor goes straight to that panel. `APK_BIM_BROKER` (default
+`broker`) switches it on; `/api/bim/health` reports the connection and the panel count.
+
 ## Layout
 
 ```
@@ -35,6 +50,8 @@ SRC/bim/           the server — standard library only
     ifc.py         IFC4 writer (deterministic GlobalIds)
     render.py      front-panel SVG, OcaBin view
     instances.py   the bench's devices, tied to parts, remembered after they die
+    panels.py      each device's default GUI: its retained panel on the bus
+    ui/picker.js   the 📚 Library button every softapp imports
     server.py      HTTP routes
 SRC/importers/     import_all.py — folds every source into the library (allowlist + audit)
 SRC/library/       THE DATA — its own git repository (one part per file)

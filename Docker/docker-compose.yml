@@ -30,6 +30,10 @@ services:
       # The Discovery Engine's roster, through os-api's /discovery relay (instances.py).
       # Empty switches the instance registry off.
       - APK_BIM_DISCOVERY=${APK_BIM_DISCOVERY:-http://os-api:8080/discovery}
+      # The bus, for each device's default GUI (its retained panel, panels.py). Empty switches it off.
+      - APK_BIM_BROKER=${APK_BIM_BROKER:-broker}
+      - APK_MQTT_USERNAME
+      - APK_MQTT_PASSWORD
     volumes:
       - type: bind
         source: ../SRC/library
