@@ -26,7 +26,10 @@ the path whole); the same routes answer without the prefix for a hand run.
   DELETE /api/bim/parts/<maker>/<model>          remove
 
   filters: q, maker, category, class, stage, connector, ru (each repeatable or
-  comma-separated), has_image=1, has_ports=1.
+  comma-separated), has_image=1, has_ports=1, rack=1 (has a rack height).
+
+  GET    /api/bim/ui/picker.js                   THE LIBRARY BUTTON: one ES module any softapp imports —
+                                                 pickPart() opens the library as a modal and resolves with the part
 
 WRITES HAVE NO AUTH HERE, on purpose and like every service behind it: the
 gateway (WEB.Traffic-Router) refuses any non-GET without the bench credential.
@@ -37,6 +40,7 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -47,6 +51,7 @@ from .instances import Instances
 from .store import Library
 
 PREFIX = "/api/bim"
+UI_DIR = Path(__file__).resolve().parent / "ui"
 MAX_BODY = 4 * 1024 * 1024
 PART_RE = re.compile(r"^/parts/([a-z0-9-]+)/([a-z0-9-]+)(\.ifc|\.svg|\.oca|\.json)?$")
 MULTI = ("maker", "category", "class", "stage", "connector", "ru")
@@ -60,7 +65,7 @@ def filters(qs):
         values = [v for raw in qs.get(key, []) for v in raw.split(",") if v]
         if values:
             f[key] = set(values)
-    for key in ("has_image", "has_ports"):
+    for key in ("has_image", "has_ports", "rack"):
         if qs.get(key, ["0"])[0] in ("1", "true", "yes"):
             f[key] = True
     return f
@@ -115,6 +120,13 @@ class Handler(BaseHTTPRequestHandler):
         lib = self.library
         lib.maybe_reload()
         path, qs = self._route()
+        if path.startswith("/ui/"):
+            name = path[len("/ui/"):]
+            target = UI_DIR / name
+            if "/" in name or not target.is_file():
+                return self._error(404, "no such ui file")
+            ctype = "text/javascript; charset=utf-8" if name.endswith(".js") else "text/css; charset=utf-8"
+            return self._send(200, target.read_bytes(), ctype, "max-age=60")
         if path in ("/", "/health"):
             return self._send(200, {"ok": True, "parts": len(lib.parts), "library": str(lib.root)})
         if path == "/stats":

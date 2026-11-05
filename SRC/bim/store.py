@@ -103,6 +103,8 @@ class Library:
             return False
         if f.get("has_ports") and not part.get("ports"):
             return False
+        if f.get("rack") and not (part.get("physical") or {}).get("rack_units"):
+            return False
         return True
 
     SORTS = {
