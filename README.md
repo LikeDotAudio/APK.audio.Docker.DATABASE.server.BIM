@@ -14,6 +14,17 @@ now reads one library of **parts**, one file per model, from this container.
 | Browsed with | the **BIM Store** softapp (`Softapps/DATABASE/DATABASE.BIM.Store`) — departments, catalogue, product pages |
 | Edited with | the **Device editor** (`Save to Library`) or the store's JSON editor — `PUT /api/bim/parts/<id>` |
 
+## The bench's devices — kept after they die
+
+`GET /api/bim/instances?state=online,graveyard,remembered` lists every device the Discovery Engine has
+identified (read through os-api's `/discovery` relay), each tied to its part — make, model, icon, category.
+The engine erases a device's live rows when it buries it; this registry does not, so a touch-panel control,
+a wire or a binding that points at a device still has something to point at, and the same record comes
+back live when the device answers again (identity = serial / USB id / MAC, never the IP). `online` = in the
+roster and seen within 5 min; `graveyard` = gone within 7 days; `remembered` = gone longer. A model with no
+part gets a stub part (`sources: discovered`). State lives in the `apkaudio_bim-state` volume, not the
+library repo. `DELETE /api/bim/instance?key=` forgets one (gateway credential).
+
 ## Layout
 
 ```
@@ -23,6 +34,7 @@ SRC/bim/           the server — standard library only
     store.py       the library on disk + the in-memory index (search, facets, save, delete)
     ifc.py         IFC4 writer (deterministic GlobalIds)
     render.py      front-panel SVG, OcaBin view
+    instances.py   the bench's devices, tied to parts, remembered after they die
     server.py      HTTP routes
 SRC/importers/     import_all.py — folds every source into the library (allowlist + audit)
 SRC/library/       THE DATA — its own git repository (one part per file)

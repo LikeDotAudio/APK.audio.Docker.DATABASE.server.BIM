@@ -19,8 +19,11 @@ FROM python:3.12-slim
 WORKDIR /srv/bim
 COPY SRC/bim ./bim
 COPY SRC/library ./library
+# The bench's instance memory (instances.py) — a volume, owned by the runtime user.
+RUN mkdir -p /srv/bim/state && chown 1000:1000 /srv/bim/state
 
 ENV APK_BIM_LIBRARY=/srv/bim/library \
+    APK_BIM_STATE=/srv/bim/state \
     APK_BIM_PORT=8150 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1

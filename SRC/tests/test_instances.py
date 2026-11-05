@@ -1,0 +1,103 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+import json
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from bim import instances as I  # noqa: E402
+from bim.store import Library  # noqa: E402
+
+ROSTER = []
+
+
+class FakeEngine(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        body = json.dumps(ROSTER).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def row(make, model, iid, serial="", online=True, last_seen=None, ip="44.44.44.222"):
+    import time
+    return {"key": f"res:TCPIP::{ip}::INSTR", "address": ip, "mac": None, "name": f"{make} {model}",
+            "identity": {"id": iid, "ip": ip, "protocol": "visa", "family": "DMM", "make": make, "model": model,
+                         "serial": serial, "is_online": online, "last_seen": last_seen or int(time.time())}}
+
+
+class InstanceMemory(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.lib = Library(root / "library")
+        self.lib.save({"id": "keysight/34401a", "maker": "keysight", "manufacturer": "Keysight", "model": "34401A",
+                       "category": "Test & Measurement", "aka": ["HEWLETT-PACKARD", "AGILENT TECHNOLOGIES"],
+                       "ports": [{"group": "HI", "side": "input", "count": 1}]})
+        self.engine = ThreadingHTTPServer(("127.0.0.1", 0), FakeEngine)
+        threading.Thread(target=self.engine.serve_forever, daemon=True).start()
+        self.reg = I.Instances(self.lib, root / "state", f"http://127.0.0.1:{self.engine.server_port}")
+
+    def tearDown(self):
+        self.engine.shutdown()
+        self.tmp.cleanup()
+
+    def test_identity_is_never_an_ip(self):
+        self.assertEqual(I.identity_key(row("HP", "34401A", "44.44.44.222")), None)
+        self.assertTrue(I.identity_key(row("HP", "34401A", "usb:ABC")).startswith("usb:"))
+        self.assertTrue(I.identity_key(row("HP", "34401A", "usb:ABC", serial="MY123")).startswith("serial:"))
+
+    def test_links_by_aka_and_stubs_the_unknown(self):
+        ROSTER[:] = [row("HEWLETT-PACKARD", "34401A", "usb:A"), row("Rigol", "DS9999Z", "usb:B")]
+        self.reg.poll()
+        items = {r["key"]: r for r in self.reg.listing()["items"]}
+        self.assertEqual(items["usb:A"]["part"]["id"], "keysight/34401a")
+        self.assertEqual(items["usb:B"]["part"]["id"], "rigol/ds9999z")
+        self.assertEqual(self.lib.get("rigol/ds9999z")["sources"], ["discovered"])
+        self.assertEqual(self.lib.get("rigol/ds9999z")["stage"], "stub")
+
+    def test_dies_is_remembered_and_comes_back_the_same(self):
+        ROSTER[:] = [row("HEWLETT-PACKARD", "34401A", "usb:A")]
+        self.reg.poll()
+        first = self.reg.get("usb:A")
+        self.assertEqual(first["state"], "online")
+        ROSTER[:] = []
+        self.reg.poll()
+        self.assertEqual(self.reg.get("usb:A")["state"], "graveyard")
+        self.assertEqual(self.reg.listing(("online",))["total"], 0)
+        self.reg.records["usb:A"]["died_at"] -= I.RECENT_SECS + 10
+        self.assertEqual(self.reg.get("usb:A")["state"], "remembered")
+        ROSTER[:] = [row("HEWLETT-PACKARD", "34401A", "usb:A", ip="10.9.9.9")]   # back, at another address
+        self.reg.poll()
+        back = self.reg.get("usb:A")
+        self.assertEqual((back["state"], back["first_seen"], back["part"]["id"]), ("online", first["first_seen"], "keysight/34401a"))
+        self.assertEqual(back["address"], "10.9.9.9")
+
+    def test_stale_is_not_trusted_and_state_persists(self):
+        import time
+        ROSTER[:] = [row("HEWLETT-PACKARD", "34401A", "usb:A", last_seen=int(time.time()) - I.TRUST_SECS - 5)]
+        self.reg.poll()
+        self.assertEqual(self.reg.get("usb:A")["state"], "graveyard")
+        again = I.Instances(self.lib, Path(self.tmp.name) / "state", None)
+        self.assertIn("usb:A", again.records)
+
+    def test_engine_down_keeps_memory(self):
+        ROSTER[:] = [row("HEWLETT-PACKARD", "34401A", "usb:A")]
+        self.reg.poll()
+        self.reg.source = "http://127.0.0.1:9"
+        self.reg.poll()
+        listing = self.reg.listing()
+        self.assertFalse(listing["source_ok"])
+        self.assertEqual(listing["total"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

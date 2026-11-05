@@ -1,0 +1,215 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+"""THE BENCH'S DEVICES, EACH TIED TO ITS PART — and remembered after it goes dark.
+
+The Discovery Engine knows what is on the bench NOW. When a device stops
+answering it is buried: its live rows are erased and the graveyard keeps only
+a label. Anything bound to that device (a touch-panel control, a wire) then
+has nothing to point at. This registry is the memory the engine deliberately
+does not keep: every identified device it has ever seen, linked to its BIM
+part, in one of three states —
+
+    online      in the engine's roster, online, and seen within TRUST_SECS
+    graveyard   gone from the roster within RECENT_SECS — recently dead
+    remembered  gone longer than that; still here, so its associations hold
+
+A device that comes back is the same record (same key), so whatever was bound
+to it is bound again. IDENTITY IS THE SERIAL / USB ID / MAC, NEVER THE IP or
+the port path: an address is where a device was, not who it is.
+
+A model the library has no part for gets a STUB part (sources: discovered),
+so every instance always has a part to point at.
+
+The roster is read through os-api's /discovery relay (APK_BIM_DISCOVERY);
+state lives in APK_BIM_STATE (a volume), never in the library repo — it is
+this bench's history, not the world's catalogue.
+"""
+import json
+import os
+import re
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+from . import part as P
+
+TRUST_SECS = int(os.environ.get("APK_BIM_TRUST_SECS", "300"))           # nothing unverified for 5 min is trusted
+RECENT_SECS = int(os.environ.get("APK_BIM_RECENT_SECS", str(7 * 86400)))  # "recently graveyarded"
+INTERVAL = int(os.environ.get("APK_BIM_POLL_SECS", "30"))
+UNNAMED = {"unknown", "none", "null", "na", "", "generic", "device"}
+IP_LIKE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
+VISA_FAMILY = {"dmm", "oscilloscope", "generator", "lcr", "load", "power", "spectrum", "router", "testset",
+               "counter", "analyzer", "distortion", "source", "meter"}
+
+
+def _key(text):
+    return re.sub(r"[^a-z0-9]", "", str(text or "").lower())
+
+
+def identity_key(row):
+    """Who a roster row IS: serial / engine id / MAC — never an address."""
+    ident = row.get("identity") or {}
+    make, model = ident.get("make"), ident.get("model")
+    serial = str(ident.get("serial") or "").strip()
+    if serial and serial not in ("0", "N/A") and make and model:
+        return f"serial:{P.slug(make)}:{P.slug(model)}:{serial}"
+    iid = str(ident.get("id") or "")
+    if iid and not IP_LIKE.match(iid.split(":", 1)[-1]):
+        return iid
+    mac = (row.get("mac") or ident.get("mac") or "").lower()
+    if mac:
+        return f"mac:{mac}"
+    return None
+
+
+class Instances:
+    def __init__(self, library, state_dir, source=None):
+        self.library = library
+        self.source = (source or "").rstrip("/")
+        self.path = Path(state_dir) / "instances.json"
+        self.lock = threading.RLock()
+        self.records = {}
+        self.polled_at = None
+        self.source_ok = None
+        self.error = None
+        try:
+            self.records = json.loads(self.path.read_text("utf-8")).get("instances", {})
+        except (OSError, ValueError):
+            pass
+
+    # ---- the part a make/model is --------------------------------------------
+    def _maker_index(self):
+        idx = {}
+        for slug, rec in self.library.makers.items():
+            for alias in [rec.get("name"), slug] + list(rec.get("aka") or []):
+                idx.setdefault(_key(alias), slug)
+        for part in self.library.parts.values():
+            for alias in [part.get("manufacturer")] + list(part.get("aka") or []):
+                idx.setdefault(_key(alias), part.get("maker"))
+        return idx
+
+    def resolve(self, make, model, family=None, protocol=None, create=True):
+        idx = self._maker_index()
+        maker = idx.get(_key(make)) or idx.get(_key(str(make).split()[0] if make else "")) or P.slug(make)
+        pid = P.part_id(maker, model)
+        if self.library.get(pid):
+            return pid
+        # "HP 34401A" vs "34401A": a model written with the maker's name in front
+        bare = re.sub(r"^" + re.escape(str(make or "")) + r"[\s_-]*", "", str(model), flags=re.I)
+        if bare != model and self.library.get(P.part_id(maker, bare)):
+            return P.part_id(maker, bare)
+        if not create:
+            return None
+        fam = str(family or "").lower()
+        category = "Test & Measurement" if (protocol == "visa" or fam in VISA_FAMILY) else "Other"
+        known = self.library.maker(maker) or {}
+        self.library.save({
+            "id": pid, "maker": maker, "manufacturer": known.get("name") or make, "model": model,
+            "category": category, "class": family or None, "sources": ["discovered"],
+            "note": "seen on the bench by the Discovery Engine; no catalogue entry yet — a stub to fill in",
+        })
+        return pid
+
+    # ---- one sweep -----------------------------------------------------------
+    def _fetch(self, path):
+        with urllib.request.urlopen(f"{self.source}{path}", timeout=8) as r:
+            return json.loads(r.read())
+
+    def poll(self):
+        if not self.source:
+            return
+        now = int(time.time())
+        try:
+            roster = self._fetch("/api/bench")
+        except Exception as exc:  # noqa: BLE001 — any failure is "the engine did not answer"
+            with self.lock:
+                self.source_ok, self.error, self.polled_at = False, str(exc)[:200], now
+            return
+        seen = set()
+        with self.lock:
+            for row in roster if isinstance(roster, list) else []:
+                ident = row.get("identity") or {}
+                make, model = ident.get("make"), ident.get("model")
+                key = identity_key(row)
+                if not (key and make and model) or _key(make) in UNNAMED or _key(model) in UNNAMED:
+                    continue  # unidentified: nothing to tie to a part
+                seen.add(key)
+                rec = self.records.get(key) or {"key": key, "first_seen": ident.get("first_seen") or now}
+                if not rec.get("part"):
+                    rec["part"] = self.resolve(make, model, ident.get("family"), ident.get("protocol"))
+                last = int(ident.get("last_seen") or row.get("last_seen") or now)
+                online = bool(ident.get("is_online", True)) and now - last <= TRUST_SECS
+                rec.update({
+                    "make": make, "model": model, "name": row.get("name") or f"{make} {model}",
+                    "family": ident.get("family"), "protocol": ident.get("protocol"),
+                    "serial": ident.get("serial") or None, "firmware": ident.get("firmware") or None,
+                    "mac": (row.get("mac") or ident.get("mac") or None),
+                    "address": row.get("address") or ident.get("ip"),   # where it was last — not who it is
+                    "resource": ident.get("resource"),
+                    "last_seen": max(last, rec.get("last_seen") or 0),
+                })
+                if online:
+                    rec["died_at"] = None
+                elif not rec.get("died_at"):
+                    rec["died_at"] = now
+                self.records[key] = rec
+            for key, rec in self.records.items():
+                if key not in seen and not rec.get("died_at"):
+                    rec["died_at"] = now   # buried by the engine: remember when we noticed
+            self.source_ok, self.error, self.polled_at = True, None, now
+            self._save()
+
+    def _save(self):
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"instances": self.records}, indent=1, ensure_ascii=False), "utf-8")
+            os.replace(tmp, self.path)
+        except OSError as exc:
+            self.error = f"state not saved: {exc}"
+
+    def run_forever(self):
+        while True:
+            self.poll()
+            time.sleep(INTERVAL)
+
+    # ---- reading -------------------------------------------------------------
+    @staticmethod
+    def state_of(rec, now):
+        if not rec.get("died_at"):
+            return "online"
+        return "graveyard" if now - rec["died_at"] <= RECENT_SECS else "remembered"
+
+    def view(self, rec, now):
+        part = self.library.get(rec.get("part") or "") or {}
+        return {
+            **{k: v for k, v in rec.items() if v not in (None, "")},
+            "state": self.state_of(rec, now),
+            "part": {k: part.get(k) for k in ("id", "manufacturer", "model", "name", "category", "class", "symbol", "stage")
+                     if part.get(k) is not None} if part else {"id": rec.get("part")},
+            "icon": part.get("symbol") or (self.library.maker(part.get("maker") or "") or {}).get("icon"),
+        }
+
+    def listing(self, states=("online", "graveyard")):
+        now = int(time.time())
+        with self.lock:
+            rows = [self.view(r, now) for r in self.records.values()]
+        rows = [r for r in rows if r["state"] in states]
+        order = {"online": 0, "graveyard": 1, "remembered": 2}
+        rows.sort(key=lambda r: (order[r["state"]], (r.get("make") or "").lower(), (r.get("model") or "").lower(), r["key"]))
+        return {"source": self.source or None, "source_ok": self.source_ok, "error": self.error,
+                "polled_at": self.polled_at, "trust_secs": TRUST_SECS, "recent_secs": RECENT_SECS,
+                "total": len(rows), "items": rows}
+
+    def get(self, key):
+        with self.lock:
+            rec = self.records.get(key)
+        return self.view(rec, int(time.time())) if rec else None
+
+    def forget(self, key):
+        with self.lock:
+            if self.records.pop(key, None) is None:
+                return False
+            self._save()
+            return True

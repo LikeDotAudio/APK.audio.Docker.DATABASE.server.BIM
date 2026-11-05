@@ -18,6 +18,10 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/parts/<maker>/<model>.svg      the front panel, mm
   GET    /api/bim/parts/<maker>/<model>.oca      the OcaBin the OS BIM window reads
   GET    /api/bim/schema                         categories, sides, domains
+  GET    /api/bim/instances[?state=online,graveyard,remembered]
+                                                 the bench's devices, each tied to its part, kept after they die
+  GET    /api/bim/instance?key=<key>             one of them
+  DELETE /api/bim/instance?key=<key>             forget one (its part stays)
   PUT    /api/bim/parts/<maker>/<model>          save (validated; id must match the path)
   DELETE /api/bim/parts/<maker>/<model>          remove
 
@@ -36,7 +40,10 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
+import threading
+
 from . import ifc, part as P, render
+from .instances import Instances
 from .store import Library
 
 PREFIX = "/api/bim"
@@ -61,6 +68,7 @@ def filters(qs):
 
 class Handler(BaseHTTPRequestHandler):
     library = None
+    instances = None
     server_version = "APK-BIM/1"
 
     def log_message(self, fmt, *args):
@@ -114,6 +122,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/schema":
             return self._send(200, {"schema": P.SCHEMA, "categories": P.CATEGORIES, "sides": P.SIDES,
                                     "domains": P.DOMAINS, "stages": P.STAGES})
+        if path == "/instances":
+            if not self.instances:
+                return self._send(200, {"source": None, "source_ok": None, "total": 0, "items": []})
+            states = tuple(v for raw in qs.get("state", ["online,graveyard"]) for v in raw.split(",") if v)
+            return self._send(200, self.instances.listing(states))
+        if path == "/instance":
+            rec = self.instances.get(qs.get("key", [""])[0]) if self.instances else None
+            return self._send(200, rec) if rec else self._error(404, "no such instance")
         if path == "/facets":
             raw = qs.get("facet_limit", [""])[0]
             return self._send(200, lib.facets(filters(qs), int(raw) if raw.isdigit() else None))
@@ -178,7 +194,12 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, saved)
 
     def do_DELETE(self):
-        path, _ = self._route()
+        path, qs = self._route()
+        if path == "/instance":
+            key = qs.get("key", [""])[0]
+            if self.instances and self.instances.forget(key):
+                return self._send(200, {"forgotten": key})
+            return self._error(404, "no such instance")
         m = PART_RE.match(path)
         if not m or m.group(3):
             return self._error(404, "DELETE /api/bim/parts/<maker>/<model>")
@@ -193,6 +214,10 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=int(os.environ.get("APK_BIM_PORT", "8150")))
     args = ap.parse_args(argv)
     Handler.library = Library(args.library)
+    source = os.environ.get("APK_BIM_DISCOVERY", "")
+    if source:
+        Handler.instances = Instances(Handler.library, os.environ.get("APK_BIM_STATE", "state"), source)
+        threading.Thread(target=Handler.instances.run_forever, name="instances", daemon=True).start()
     print(f"BIM library: {len(Handler.library.parts)} parts from {args.library} on :{args.port}", flush=True)
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
 
