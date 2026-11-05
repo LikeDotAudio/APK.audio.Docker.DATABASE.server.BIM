@@ -14,5 +14,6 @@
 
 After folding 33 spellings: **18,383 parts, 1,184 makers**. A retired source's files are deleted; its parts
 survive because the importer reads the existing library as a layer ranked as each part's best source.
-Departments come from description words (`CLASS_RULES`); "Other" went 2,733 → 1,809 on 2026-11-04 — the rest is
-ROAD-3510.
+Departments come from description words (`CLASS_RULES`), then — for a part no word classifies — its maker's
+leading department, labelled "(by maker)" (`by_maker_fallback`). "Other" went 2,733 → 442 on 2026-11-04, and every
+model on the bench is declared (ROAD-3510, closed).
