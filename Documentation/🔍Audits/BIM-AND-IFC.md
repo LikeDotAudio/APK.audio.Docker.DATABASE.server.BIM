@@ -1,0 +1,121 @@
+# BIM and IFC in APK.audio — what they are here, and where electrical naming falls short
+
+Audit, 2026-11-06, against `SRC/bim/part.py`, `SRC/bim/ifc.py` and the 18,678 parts in `SRC/library/`.
+
+← [Audits](INDEX.md)
+
+## What BIM means in this project
+
+**BIM (Building Information Modeling)** usually means a 3D building model whose objects carry data. Here
+the word is narrower and more central: **the BIM part is the root data type** (owner, 2026-11-05). A
+part (`apk.bim.part/1`, one file per model at `library/<maker>/<model>.bim.json`) is what a device *is*:
+identity, physical size in mm, power, ports/terminals, media, and since ROAD-3565 its touch panel,
+protocols and roles. Everything else interprets parts: the CAD, Library Equipment, the Simulation bench,
+the BOM, the picker (:8160), the instance registry (`/api/bim/instances`) and the bench graph
+(`/api/bim/bench`).
+
+So "BIM" here means *a device library plus the bench's instances and connections*. It is not a building
+model. The building-side tools (CAD, Acoustic) place these parts in a space.
+
+## What IFC is, and its role here
+
+**IFC (Industry Foundation Classes)** is the open, vendor-neutral schema for BIM data. buildingSMART
+International maintains it, and it is published as **ISO 16739-1** (IFC4 ADD2 TC1 = ISO 16739-1:2018; IFC4.3 =
+ISO 16739-1:2024). Because the class names, attributes, relationships and standard property sets
+(`Pset_*`) are fixed by ISO, an `IfcDistributionPort` or a `Pset_ManufacturerTypeInformation` means the
+same thing to every parser. That is also why clients write "ISO 16739 compliance" into their contracts.
+
+In APK.audio, **IFC is a view, not storage**. `GET /api/bim/parts/<maker>/<model>.ifc` builds an IFC4
+file on request (`ifc.py`, ReferenceView, deterministic GlobalIds) and never commits one. The part JSON
+stays the source of truth. IFC is how a part leaves the project for Revit, BlenderBIM/Bonsai, Solibri,
+an owner's FM system or NetBox-adjacent tooling.
+
+What the export writes today:
+
+| Part field | IFC4 output | Standard? |
+|---|---|---|
+| `category` | element entity: `IfcAudioVisualAppliance`, `IfcCommunicationsAppliance`, `IfcFlowInstrument`, `IfcElectricAppliance`, else `IfcBuildingElementProxy` | ✅ ISO names |
+| manufacturer / model / name / part_number | `Pset_ManufacturerTypeInformation` (Manufacturer, ModelReference, ModelLabel, ArticleNumber) | ✅ standard Pset |
+| physical w/h/d | extruded bounding box, mm | ✅ |
+| each port | `IfcDistributionPort` (FlowDirection SOURCE/SINK, PredefinedType CABLE, SystemType ELECTRICAL/DATA/CONTROL/AUDIOVISUAL/COMMUNICATION/SIGNAL), nested by `IfcRelNests` | ✅ |
+| everything else (RU, mm, kg, W, BTU/hr, stage, class) | `Pset_APK_Part`, all as `IfcLabel` | ❌ project-private |
+| connector, domain, side, count, face | `Pset_APK_Terminal`, all as `IfcLabel` | ❌ project-private |
+
+## Findings: electrical properties need standard names
+
+You were right that the electrical properties need names. Today they have only private ones, or none.
+
+1. **Voltage and current are dropped.** `part.power` carries `voltage_v` (76 parts) and `current_a` (51),
+   but `ifc.py` exports only `PowerW` and `ThermalBtuHr`. The two most important electrical ratings never
+   reach the IFC file.
+2. **Every value is a string.** `label()` writes `IFCLABEL('120')`, so a receiving tool cannot add up a
+   rack's load or compare a rating. IFC has typed measures for this (`IfcElectricVoltageMeasure`,
+   `IfcElectricCurrentMeasure`, `IfcPowerMeasure`, `IfcMassMeasure`, `IfcLengthMeasure`). The
+   `IfcUnitAssignment` also declares only length (mm). Volt, ampere, watt and kilogram must be declared too.
+3. **The standard Psets exist and go unused.** The electrical ratings should go out under
+   `Pset_ElectricalDeviceCommon` (RatedVoltage, RatedCurrent, NominalFrequencyRange, NumberOfPoles,
+   HasProtectiveEarth, IP_Code, InsulationStandardClass). The power ports should go out under the port Pset
+   for cables, `Pset_DistributionPortTypeCable` (ConnectionType, ConnectionGender, ConductorFunction,
+   Voltage, Current, Power, Protocols). The private `Pset_APK_*` sets should keep only what IFC has no word
+   for: stage, ApkId, rack units, face, count. *Check each property name and its applicable entities against
+   the IFC4 ADD2 TC1 Pset pages before coding. The names above are from memory, not checked.*
+4. **The connector vocabulary is open, so ConnectionType can't be filled.** 1,787 power-domain ports
+   use spellings like `IEC C14`, `AC inlet`, `AC power inlet`, `NEMA 5-15P`, `powerCON`, and 545 have no
+   connector at all. A closed connector list in `contracts` (IEC 60320 Cxx, NEMA x-yyP/R, powerCON,
+   terminal block, binding post, …), with gender and conductor function, would map one-to-one onto
+   `Pset_DistributionPortTypeCable`. Importers would then normalise to it, as they already do for
+   `CATEGORIES`.
+5. **The per-part entity override is ignored.** 179 parts carry `ext.ifc {entity, predefined_type}`, but
+   `ifc.py` picks the entity from `category` only and never reads it. Either honour the override or delete it.
+6. **Bench connections never become IFC.** `/api/bim/bench` holds instances and terminal-to-terminal
+   connections, which is exactly IFC's `IfcRelConnectsPorts`. A bench (or rig) export of a whole rig as one IFC
+   file, with each patch as `IfcRelConnectsPorts` and the circuits grouped under `IfcDistributionSystem`
+   (ELECTRICAL / AUDIOVISUAL / DATA), would let any IFC viewer trace a signal or power path. No
+   proprietary logic would be needed.
+
+## Proposal: the part's electrical fields take their ISO 16739 names
+
+Exporting under standard names (findings 1–3) isn't enough. The part should *store* its electrical data
+under the ISO 16739 property names, so no translation layer is needed and nobody invents a private word.
+Units stay SI per the CAD rule: the value is a bare number, and the unit belongs to the IFC measure type.
+
+| Today (`apk.bim.part/1`) | ISO 16739 name (Pset · property) | IFC measure |
+|---|---|---|
+| `power.voltage_v` | `Pset_ElectricalDeviceCommon` · `RatedVoltage` | IfcElectricVoltageMeasure |
+| `power.current_a` | `Pset_ElectricalDeviceCommon` · `RatedCurrent` | IfcElectricCurrentMeasure |
+| `power.watts` | `Pset_ElectricalDeviceCommon` · `NominalPowerConsumption` † | IfcPowerMeasure |
+| (absent) mains Hz | `Pset_ElectricalDeviceCommon` · `NominalFrequencyRange` | IfcFrequencyMeasure |
+| (absent) earth / class I | `Pset_ElectricalDeviceCommon` · `HasProtectiveEarth`, `InsulationStandardClass` | IfcBoolean / enum |
+| (absent) IP rating | `Pset_ElectricalDeviceCommon` · `IP_Code` | IfcLabel |
+| `physical.weight_kg` | `Qto_*BaseQuantities` · `GrossWeight` | IfcMassMeasure |
+| port `connector` | `Pset_DistributionPortTypeCable` · `ConnectionType` (+ `ConnectionGender`) | enum |
+| port per-terminal V / A / W | `Pset_DistributionPortTypeCable` · `Voltage`, `Current`, `Power` | measures |
+| port signal protocols | `Pset_DistributionPortTypeCable` · `Protocols` | IfcLabel list |
+
+† Not every name in this table has been checked against the published ISO 16739-1 property list, and the
+power one is the least certain. Check every name before it goes into `contracts/src/bim-part.ts`.
+
+One possible shape: a part gains `ifc: { "Pset_ElectricalDeviceCommon": { "RatedVoltage": 120, … } }` keyed
+exactly by Pset and property name. `ifc.py` would copy it out verbatim with the right measure type, and the
+old `power.*` keys would be migrated into it by one importer pass. `ext.ifc` (finding 5) would move to
+`ifc.entity` / `ifc.predefined_type` there too.
+
+## Corrections to the pasted IFC notes
+
+These came up while checking the notes against the schema:
+
+- Port-to-port connectivity is **`IfcRelConnectsPorts`**. There is no `IfcRelConnectsPortToPort`.
+  `IfcRelFlowControlElements` links a sensor or controller to the element it controls. It does not wire ports.
+- In IFC4, `IfcFlowTerminal` / `IfcFlowController` / `IfcFlowSegment` are abstract supertypes. Files
+  use the concrete subtypes (`IfcLightFixture`, `IfcOutlet`, `IfcSwitchingDevice`, `IfcProtectiveDevice`,
+  `IfcCableCarrierSegment`, `IfcCableSegment`, `IfcTransformer`, `IfcElectricGenerator`), as `ifc.py` already does.
+- `Pset_ElectricalCircuit` and `Pset_CableCarrierSegmentOccurrence`: verify both names against the
+  official Pset list before relying on them. The IFC4 sets for cable carriers are the `…TypeCommon` ones.
+- BCF (BIM Collaboration Format) is for issues and clashes between tools. It doesn't apply to a device
+  library yet. It would matter once CAD rooms are exchanged with outside MEP or structural models.
+
+## Suggested next step
+
+File one roadmap item: *"IFC export speaks the ISO names for electrical data"*. Scope it to findings 1–5
+in `ifc.py` plus the connector list in `contracts`, with a test that runs the export through IfcOpenShell
+validation. Make finding 6 (rig/bench IFC export) its own item.
