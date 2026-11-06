@@ -55,6 +55,12 @@ the path whole); the same routes answer without the prefix for a hand run.
   PUT    /api/bim/bench/connections/<id>         save a patch {a: {ref, pin}, b: {ref, pin}, domain?, why?}; 409
                                                  bench_terminal_in_use when another connection ends a or b
   DELETE /api/bim/bench/connections/<id>         remove a patch (an assumed connection is the seed's, not a patch)
+  GET    /api/bim/bench/unconnected[?ref=<ref>]  DECLARED BUT UNCONNECTED (bim/unconnected.py): per instance its counts,
+                                                 or one instance's terminals with no connection + the connected ones'
+                                                 far ends ("12 of 137 terminals connected · 125 need connecting")
+  GET    /api/bim/bench/frame?path=|ref=|device=&el=<kind>:<slot>:<n>:<label>...[&free=1]
+                                                 a device panel's frame on the bench: the instance its device is (by
+                                                 identity), each element's terminal, far end or proposed far end
   PUT    /api/bim/bench/mounts/<ref>             mount an instance in a rack {in: <rack ref>, ru, face: front|rear}
                                                  ({in: null} takes it out); 422 off the rack's units or over another
                                                  device on that face; a payload over the rating lands with the
@@ -221,6 +227,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.instances.listing(states))
         if path == "/bench":
             return self._send(200, self.bench.view(qs.get("parts", ["0"])[0] in ("1", "true")))
+        if path in ("/bench/unconnected", "/bench/frame"):   # declared but unconnected (bim/unconnected.py)
+            from . import unconnected
+            return unconnected.route(self, path, qs)
         if path == "/bench/systems":
             return self._send(200, self.bench.systems())
         if path == "/rollup":
