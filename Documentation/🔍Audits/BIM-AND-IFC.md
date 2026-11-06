@@ -322,6 +322,19 @@ Each claim in the pasted IFC4.3 ECC notes was checked against the `IFC4X3_ADD2` 
 | Linear referencing for campus runs | real and new in 4.3: **`IfcAlignment`, `IfcLinearPlacement`, `IfcReferent`**. Also new: `IfcFacility`/`IfcFacilityPart`, `IfcRelPositions`, `IfcRelAdheresToElement` |
 | Acoustics | 4.3 adds **`IfcDiscreteAccessory` `SOUNDABSORPTION`** + `Pset_DiscreteAccessoryTypeSoundAbsorption` (SoundAbsorptionLimit), `Pset_SoundGeneration` (SoundCurve, on any flow element, so a speaker), `Pset_SoundAttenuation`, `Pset_SensorTypeSoundSensor` |
 
+## The stadium deck (pasted 2026-11-06): names checked against IFC4X3_ADD2
+
+| In the deck | Schema says → use |
+|---|---|
+| `IfcProxy` for sending cards / scalers | **not in IFC4X3 at all** (removed). Use `IfcCommunicationsAppliance` / `IfcAudioVisualAppliance` typed by the part, or `IfcBuildingElementProxy` as a last resort |
+| `IfcGrid` for the LED tile matrix | exists, but as an `IfcPositioningElement` (setting-out axes). The wall itself is an `IfcElementAssembly` (4.3 adds PredefinedType **`GRID`**) aggregating tile *occurrences* of one tile type, which gives `IfcMappedItem` geometry once per tile. An `IfcGrid` is optional, for axes |
+| `Pset_AVDeviceExtended`, `Pset_CommunicationChannel`, `Pset_ElectricalCircuit`, `Qset_Quantity` | **none exist.** Use `Pset_ElectricalDeviceCommon` (`RatedVoltage`, `RatedCurrent`, `NominalPowerConsumption`, `HeatDissipation`, `NumberOfPowerSupplyPorts`, `NumberOfPoles`, `ConductorFunction` for 3-phase), `Qto_*BaseQuantities.GrossWeight`, `Pset_ProtectiveDeviceTypeCircuitBreaker` for breakers, and `Protocols` / `SupportedProtocol` for Dante, Art-Net and DMX. Anything else goes in `APK_*` (the `Pset_` prefix is reserved) |
+| `'400/230 VAC 3-Phase'` as `IFCVALUETEXT`, `680 BTU/hr` | `IFCVALUETEXT` isn't a type. Voltage is `IfcElectricVoltageMeasure(400.)` with poles and conductor function as their own properties. Heat is `HeatDissipation` in **W**, and BTU/hr is derived, never stored |
+| `IFCDISTRIBUTIONPORT(…, #device, $, .SINK., $, .POWER.)` | the 6th attribute is `ObjectPlacement`, not the owning device (ownership is `IfcRelNests`). `.POWER.` / `.AUDIO.` aren't `IfcDistributionSystemEnum` values: use `ELECTRICAL` / `AUDIOVISUAL`, with PredefinedType `CABLE`. `#device` placeholders and GlobalIds like `'pwr_led_in'` aren't valid STEP |
+| hoists as `IfcElementAssembly` of winch + rope + shackles + load cells as `IfcMechanicalFastener` | the hoist is **`IfcTransportElement` `LIFTINGGEAR`**. Rope and chain are `IfcMechanicalFastener` **`ROPE` / `CHAIN`** (new in 4.3). A load cell is **not a fastener**: it's an `IfcSensor` (no load-cell value in 4.3's `IfcSensorTypeEnum`, so `USERDEFINED`). No SWL property was found in the 4.3 templates, so `APK_Rigging.SafeWorkingLoad` (kg) |
+| `IfcLightFixture` + DMX/Art-Net | correct. `Pset_LightFixtureTypeCommon` applies. DMX/Art-Net are `Protocols` values on the control port |
+| `IfcDistributionCircuit` + `IfcRelConnectsPorts` for Dante paths | correct shape. A Dante flow is a logical route over the DATA network, so keep the physical patch (`IfcRelConnectsPorts`) apart from the subscription (live, on the bus). A fixed broadcast path can be an `IfcDistributionCircuit` grouping |
+
 ## The pasted scripts, run against real files
 
 Both were run on IFC files built with IfcOpenShell's own API (validates with 0 errors, IFC4X3_ADD2). The
