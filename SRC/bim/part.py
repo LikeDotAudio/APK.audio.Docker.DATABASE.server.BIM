@@ -253,6 +253,33 @@ BLOCK_PORT_KEYS = ("group", "terminal", "side", "domain", "count", "labels")
 LIBRARY_STAGES = ("declared", "seeded")
 
 
+# THE BIM REFERENCE (ROAD-3575). Every library answer carries one beside the part, and
+# whatever is placed from it keeps it, so a drawing element resolves back to BIM:
+#     {"part": "<maker>/<model>", "url": "/api/bim/parts/<maker>/<model>", "rev": "<16 hex>"}
+# `url` is root-relative to whichever BIM answered (8150 behind the gateway, or 8160); a
+# page that carries it to another origin makes it absolute (the picker does). `rev` is
+# the first 16 hex of the part's canonical sha-256: it moves when the part does, so a
+# placement can tell it is stale.
+# TODO(ROAD-3579): add "globalId", the IFC GlobalId the part is known by, when that rule
+# lands; occurrences (a project's placed / unplaced devices) are ROAD-3581's model.
+REF_KEYS = ("part", "url", "rev")
+_REV = {}
+
+
+def rev(part):
+    pid = part.get("id")
+    hit = _REV.get(pid)
+    if hit and hit[0] is part:          # the index replaces a part's dict on every save / reload
+        return hit[1]
+    value = canonical_hash({k: v for k, v in part.items() if k != "ref"})[:16]
+    _REV[pid] = (part, value)
+    return value
+
+
+def ref(part, base="/api/bim"):
+    return {"part": part["id"], "url": f"{base}/parts/{part['id']}", "rev": rev(part)}
+
+
 def block(part):
     """What the CAD needs to draw a part as its BIM block (partToDefinition) and a library
     tree to name it — and nothing more: a whole category of these stays a few MB (ROAD-3568)."""

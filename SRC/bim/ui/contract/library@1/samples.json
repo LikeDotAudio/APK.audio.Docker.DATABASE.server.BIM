@@ -1,0 +1,212 @@
+{
+  "$comment": "One sample of every apk.bim.library@1 message and value. Both sides test against these: DATABASE.server.BIM (SRC/tests/ui/library-contract.test.mjs, which also checks what picker.js builds) and every host that vendors this directory.",
+  "toHost": [
+    {
+      "protocol": "apk.bim.library@1",
+      "type": "ready",
+      "source": "socket"
+    },
+    {
+      "protocol": "apk.bim.library@1",
+      "type": "results",
+      "title": "Test & Measurement",
+      "page": 1,
+      "pages": 3,
+      "total": 600,
+      "parts": [
+        {
+          "id": "keysight/34401a",
+          "maker": "keysight",
+          "manufacturer": "Keysight",
+          "model": "34401A",
+          "name": "Keysight 34401A",
+          "category": "Test & Measurement",
+          "class": "Digital Multimeter",
+          "stage": "declared",
+          "ports": [
+            {
+              "group": "INPUT HI",
+              "side": "input",
+              "domain": "signal",
+              "connector": "4mm banana"
+            },
+            {
+              "group": "GPIB",
+              "side": "connection",
+              "domain": "control",
+              "connector": "GPIB"
+            }
+          ],
+          "ref": {
+            "part": "keysight/34401a",
+            "url": "/api/bim/parts/keysight/34401a",
+            "rev": "3f1c0a9be27d4410"
+          }
+        }
+      ],
+      "schematic": {
+        "key": "bim-library"
+      }
+    },
+    {
+      "protocol": "apk.bim.library@1",
+      "type": "part",
+      "part": {
+        "id": "keysight/34401a",
+        "maker": "keysight",
+        "manufacturer": "Keysight",
+        "model": "34401A",
+        "name": "Keysight 34401A",
+        "category": "Test & Measurement",
+        "class": "Digital Multimeter",
+        "stage": "declared",
+        "ports": [
+          {
+            "group": "INPUT HI",
+            "side": "input",
+            "domain": "signal",
+            "connector": "4mm banana"
+          },
+          {
+            "group": "GPIB",
+            "side": "connection",
+            "domain": "control",
+            "connector": "GPIB"
+          }
+        ]
+      },
+      "bim": {
+        "id": "keysight/34401a",
+        "maker": "keysight",
+        "manufacturer": "Keysight",
+        "model": "34401A",
+        "name": "Keysight 34401A",
+        "category": "Test & Measurement",
+        "class": "Digital Multimeter",
+        "stage": "declared",
+        "ports": [
+          {
+            "group": "INPUT HI",
+            "side": "input",
+            "domain": "signal",
+            "connector": "4mm banana"
+          },
+          {
+            "group": "GPIB",
+            "side": "connection",
+            "domain": "control",
+            "connector": "GPIB"
+          }
+        ]
+      },
+      "ref": {
+        "part": "keysight/34401a",
+        "url": "http://apk.local:8160/api/bim/parts/keysight/34401a",
+        "rev": "3f1c0a9be27d4410",
+        "source": "live"
+      }
+    }
+  ],
+  "pick": [
+    {
+      "bim": {
+        "id": "keysight/34401a",
+        "maker": "keysight",
+        "manufacturer": "Keysight",
+        "model": "34401A",
+        "name": "Keysight 34401A",
+        "category": "Test & Measurement",
+        "class": "Digital Multimeter",
+        "stage": "declared",
+        "ports": [
+          {
+            "group": "INPUT HI",
+            "side": "input",
+            "domain": "signal",
+            "connector": "4mm banana"
+          },
+          {
+            "group": "GPIB",
+            "side": "connection",
+            "domain": "control",
+            "connector": "GPIB"
+          }
+        ]
+      },
+      "ref": {
+        "part": "keysight/34401a",
+        "url": "http://apk.local:8160/api/bim/parts/keysight/34401a",
+        "rev": "3f1c0a9be27d4410",
+        "source": "live"
+      }
+    },
+    {
+      "bim": {
+        "id": "keysight/34401a",
+        "maker": "keysight",
+        "manufacturer": "Keysight",
+        "model": "34401A",
+        "name": "Keysight 34401A",
+        "category": "Test & Measurement",
+        "class": "Digital Multimeter",
+        "stage": "declared",
+        "ports": [
+          {
+            "group": "INPUT HI",
+            "side": "input",
+            "domain": "signal",
+            "connector": "4mm banana"
+          },
+          {
+            "group": "GPIB",
+            "side": "connection",
+            "domain": "control",
+            "connector": "GPIB"
+          }
+        ]
+      },
+      "ref": {
+        "part": "keysight/34401a",
+        "url": "http://apk.local:8160/api/bim/parts/keysight/34401a",
+        "rev": "3f1c0a9be27d4410"
+      }
+    }
+  ],
+  "drag": {
+    "bim": {
+      "id": "keysight/34401a",
+      "maker": "keysight",
+      "manufacturer": "Keysight",
+      "model": "34401A",
+      "name": "Keysight 34401A",
+      "category": "Test & Measurement",
+      "class": "Digital Multimeter",
+      "stage": "declared",
+      "ports": [
+        {
+          "group": "INPUT HI",
+          "side": "input",
+          "domain": "signal",
+          "connector": "4mm banana"
+        },
+        {
+          "group": "GPIB",
+          "side": "connection",
+          "domain": "control",
+          "connector": "GPIB"
+        }
+      ]
+    },
+    "ref": {
+      "part": "keysight/34401a",
+      "url": "https://apk.audio/APK%3AOS/system/bim/library/test-measurement.json#keysight/34401a",
+      "rev": "3f1c0a9be27d4410",
+      "source": "snapshot"
+    }
+  },
+  "ref": {
+    "part": "acme/mixer-8",
+    "url": "/api/bim/parts/acme/mixer-8",
+    "rev": "0d9e2b71c4aa5f03"
+  }
+}

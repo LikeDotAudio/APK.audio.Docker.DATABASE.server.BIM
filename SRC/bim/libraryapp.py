@@ -18,6 +18,12 @@ but also completely stand alone". So the container serves, on APK_BIM_LIBRARY_PO
     GET  /api/bim/tree                  category › maker with counts
     GET  /api/bim/parts/<maker>/<model>[.svg|.json]   a part's views
     GET  /api/bim/health
+    GET  /library/picker.js             THE PICKER LOADER (ROAD-3575): APKLibrary.pick() → [{bim, ref}],
+                                        and the application/x-apk-bim drag source (ui/library-picker.js)
+    GET  /library/contract/…            its contract, apk.bim.library@1 (schema, samples, validate.mjs)
+
+Every part a search, a block or a pick returns carries `ref` {part, url, rev} — the BIM
+reference whatever is placed from it keeps (ROAD-3575, part.ref; GlobalId joins it with ROAD-3579).
 
 NOTHING ELSE, and no write of any kind: PUT, POST and DELETE answer 405 here. The
 library is edited through BIM's own 8150, which stays unpublished behind the gateway
@@ -54,7 +60,12 @@ from . import render
 UI_DIR = Path(__file__).resolve().parent / "ui"
 APP_FILES = {"apk-bim-library.js": "text/javascript; charset=utf-8",
              "apk-bim-library.css": "text/css; charset=utf-8",
-             "library.html": "text/html; charset=utf-8"}
+             "library.html": "text/html; charset=utf-8",
+             "picker.js": "text/javascript; charset=utf-8"}
+APP_SOURCE = {"picker.js": "library-picker.js"}     # served name → file in ui/
+CONTRACT_FILES = {"contract/validate.mjs": "text/javascript; charset=utf-8",
+                  "contract/library@1/library.schema.json": "application/json; charset=utf-8",
+                  "contract/library@1/samples.json": "application/json; charset=utf-8"}
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 PART_RE = re.compile(r"^/api/bim/parts/([a-z0-9-]+)/([a-z0-9-]+)(\.svg|\.json)?$")
 
@@ -74,9 +85,19 @@ def filters_of(q):
 def search_body(lib, q):
     """One page, with every facet's counts — the one search GET /api/bim/search and the socket share."""
     stages = tuple(v for v in str(q.get("stage") or ",".join(P.LIBRARY_STAGES)).split(",") if v)
-    return lib.library_search(str(q.get("q") or ""), q.get("category") or None, q.get("maker") or None,
+    body = lib.library_search(str(q.get("q") or ""), q.get("category") or None, q.get("maker") or None,
                               stages, int(q.get("page") or 1), int(q.get("per") or 60),
                               str(q.get("sort") or "model"), filters_of(q))
+    return with_refs(lib, body)
+
+
+def with_refs(lib, body):
+    """Each row of an answer with its BIM reference (ROAD-3575): what a drawing places keeps it."""
+    for row in body.get("parts") or []:
+        part = lib.get(row.get("id"))
+        if part and "ref" not in row:
+            row["ref"] = P.ref(part)
+    return body
 
 
 def csv_body(lib, q):
@@ -284,7 +305,9 @@ class LibraryHandler(BaseHTTPRequestHandler):
         if path.startswith("/library/"):
             name = path[len("/library/"):]
             if name in APP_FILES:
-                return self._send(200, (UI_DIR / name).read_bytes(), APP_FILES[name], "max-age=60")
+                return self._send(200, (UI_DIR / APP_SOURCE.get(name, name)).read_bytes(), APP_FILES[name], "max-age=60")
+            if name in CONTRACT_FILES:
+                return self._send(200, (UI_DIR / name).read_bytes(), CONTRACT_FILES[name], "max-age=60")
             return self._error(404, "no such app file")
         lib.maybe_reload()
         if path == "/api/bim/health":
@@ -314,8 +337,8 @@ class LibraryHandler(BaseHTTPRequestHandler):
                 return self._error(404, "no such part")
             if m.group(3) == ".svg":
                 return self._send(200, render.panel_svg(p), "image/svg+xml; charset=utf-8", "max-age=300")
-            return self._send(200, P.block(p) if qs.get("view") == "ports" else p)
-        return self._error(404, "the library app answers /library, /library/ws and the read-only /api/bim views")
+            return self._send(200, dict(P.block(p) if qs.get("view") == "ports" else p, ref=P.ref(p)))
+        return self._error(404, "the library app answers /library, /library/picker.js, /library/ws and the read-only /api/bim views")
 
     def _socket(self):
         key = self.headers.get("Sec-WebSocket-Key")

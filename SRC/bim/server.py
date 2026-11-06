@@ -39,6 +39,9 @@ the path whole); the same routes answer without the prefix for a hand run.
   filters: q, maker, category, class, stage, connector, ru, id, source (each repeatable or
   comma-separated), has_image=1, has_ports=1, rack=1 (has a rack height).
 
+  Every part, block and search row carries `ref` {part, url, rev} — the BIM reference
+  whatever is placed from it keeps (ROAD-3575; GlobalId joins it with ROAD-3579).
+
   GET    /api/bim/ui/picker.js                   THE LIBRARY BUTTON: one ES module any softapp imports —
                                                  pickPart() opens the library as a modal and resolves with the part
 
@@ -193,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(400, "offset and limit are whole numbers")
             if blocks:
                 page = lib.search(filters(qs), offset, limit, qs.get("sort", ["name"])[0], True)
-                page["items"] = [P.block(p) for p in page["items"]]
+                page["items"] = [dict(P.block(p), ref=P.ref(p)) for p in page["items"]]
                 return self._send(200, page)
             full = qs.get("full", ["0"])[0] in ("1", "true")
             page = lib.search(filters(qs), offset, limit, qs.get("sort", ["featured"])[0], full)
@@ -234,7 +237,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, render.panel_svg(part), "image/svg+xml; charset=utf-8", "max-age=300")
             if kind == ".oca":
                 return self._send(200, render.oca_bin(part))
-            return self._send(200, part)
+            return self._send(200, dict(part, ref=P.ref(part)))
         return self._error(404, "no such route")
 
     # ---- writes ----------------------------------------------------------

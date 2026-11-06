@@ -15,12 +15,17 @@
         { type: 'ready', source }                       loaded, and from where
         { type: 'results', title, page, pages, total, parts, schematic? }   mode=sheet:
                                                         each page, and as a host@1 schematic
-        { type: 'part', part }                          mode=pick: the part the user chose
+        { type: 'part', part, bim, ref }                mode=pick: the part the user chose — bim is the part
+                                                        as the CAD draws it, ref its BIM reference (ROAD-3575)
+     contract/library@1/ writes these down; picker.js (APKLibrary.pick) is the loader a host
+     calls instead of wiring its own iframe (ROAD-3575). Every list row is a drag source of
+     application/x-apk-bim {bim, ref}.
      The public static site has no 8160: build_os_manifests.py publishes this page with
      the library snapshot (OS/system/bim/library/), where it finds no API and reads the
      snapshot files beside it instead. One codebase for all of it.
 
-     ?api=<base>  ?socket=<ws url>  ?snapshot=<dir>  ?mode=browse|pick|sheet  ?k=<units per mm> -->
+     ?api=<base>  ?socket=<ws url>  ?snapshot=<dir>  ?mode=browse|pick|sheet  ?k=<units per mm>
+     ?multiple=1 (pick: keep picking)  ?q= ?category= ?maker= ?sort= ?f_<facet>=a,b (where it opens) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -38,6 +43,7 @@
   <div class="abl-part"><p class="abl-empty">Choose a category or a maker on the left, or search; then a part.</p></div>
 </div>
 <script src="apk-bim-library.js"></script>
+<script src="picker.js"></script>
 <script>
   (function () {
     var params = new URLSearchParams(location.search);
@@ -60,11 +66,30 @@
     if (embedded) document.querySelector('.abl-bar').hidden = true;
 
     var pane = document.querySelector('.abl-part');
+    var browser = null;
+    /* the part's BIM reference, absolute: the live API's url, or the snapshot file that holds it */
+    var refOf = function (part) {
+      var r = part.ref || { part: part.id, url: '/api/bim/parts/' + part.id, rev: '' };
+      var out = Object.assign({}, r);
+      if (browser && browser.source === 'snapshot') {
+        out.source = 'snapshot';
+        /* the snapshot's rows say which file holds them ('audio.json#maker/model'); an older one does not */
+        out.url = /^(\/|[a-z]+:)/i.test(out.url || '') ? new URL(snapshot || './', location.href).href + 'tree.json#' + part.id
+          : new URL(out.url, new URL(snapshot || './', location.href)).href;
+      } else {
+        out.source = 'live';
+        if (api && /^\//.test(out.url || '')) out.url = new URL(out.url, new URL(api, location.href)).href;
+      }
+      return out;
+    };
+    var bimOf = function (part) { var b = Object.assign({}, part); delete b.ref; return b; };
     var esc = function (t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
     var show = function (part) {
+      var bim = bimOf(part), ref = refOf(part);
       if (mode === 'pick') {
-        tell({ type: 'part', part: part });
-        pane.innerHTML = '<p class="abl-empty">Sent ' + esc(part.name || part.model) + ' to the drawing.</p>';
+        tell({ type: 'part', part: bim, bim: bim, ref: ref });
+        pane.innerHTML = '<p class="abl-empty">' + (params.get('multiple') ? 'Added ' : 'Sent ') + esc(part.name || part.model)
+          + (params.get('multiple') ? ' — pick more, or Done.' : ' to the drawing.') + '</p>';
         return;
       }
       var rows = (part.ports || []).map(function (p) {
@@ -75,17 +100,41 @@
         + (part.stage === 'seeded' ? '<div class="abl-seeded">⚠ seeded — unverified: filled from a seed corpus, not the maker\'s word</div>' : '')
         + (rows ? '<table><tr><th>port</th><th>side</th><th>domain</th><th>count</th></tr>' + rows + '</table>' : '<p class="abl-empty">No ports declared.</p>')
         + (api ? '<img alt="front panel" src="' + api + '/parts/' + esc(part.id) + '.svg">' : '');
-      tell({ type: 'part', part: part });
+      tell({ type: 'part', part: bim, bim: bim, ref: ref });
     };
-    var browser = APKBimLibrary.mount(document.querySelector('.abl-browser'), {
+    /* where it opens: ?q= ?category= ?maker= ?f_<facet>=a,b — the picker's filter */
+    var start = null;
+    ['q', 'category', 'maker', 'sort'].forEach(function (key) { if (params.get(key)) { start = start || {}; start[key] = params.get(key); } });
+    params.forEach(function (v, key) {
+      if (key.indexOf('f_') !== 0 || !v) return;
+      start = start || {};
+      start.filters = start.filters || {};
+      start.filters[key.slice(2)] = v.split(',');
+    });
+    if (start) start.title = start.q ? 'search “' + start.q + '”' : (start.maker ? (start.category || '') + ' › ' + start.maker : start.category || 'BIM library');
+    var shownParts = {};
+    browser = APKBimLibrary.mount(document.querySelector('.abl-browser'), {
       api: api, socket: sock, snapshot: snapshot, per: mode === 'sheet' ? 240 : 50, list: mode !== 'sheet',
-      start: mode === 'sheet' ? 'first' : true,
+      start: mode === 'sheet' ? 'first' : (start || true),
       onPart: show,
       onResults: function (r) {
+        /* every row a drag source: application/x-apk-bim {bim, ref} (contract library@1 `drag`) */
+        shownParts = {};
+        (r.parts || []).forEach(function (p) { shownParts[p.id] = p; });
+        document.querySelectorAll('.abl-browser .abl-row').forEach(function (row) { if (shownParts[row.title]) row.draggable = true; });
         if (mode !== 'sheet') return;
         var s = APKBimLibrary.schematic(r.parts, k, { page: r.title + '|' + r.page });
         tell({ type: 'results', title: r.title, page: r.page, pages: r.pages, total: r.total, parts: r.parts, schematic: s });
       }
+    });
+    document.querySelector('.abl-browser').addEventListener('dragstart', function (e) {
+      var row = e.target && e.target.closest ? e.target.closest('.abl-row') : null;
+      var part = row && shownParts[row.title];
+      if (!part || !window.APKLibrary) return;
+      e.dataTransfer.effectAllowed = 'copy';
+      var item = { bim: bimOf(part), ref: refOf(part) };
+      e.dataTransfer.setData(APKLibrary.MIME, APKLibrary.dragPayload(item));
+      e.dataTransfer.setData('text/plain', part.id);
     });
     browser.ready.then(function () {
       document.querySelector('.abl-via').textContent = browser.source === 'snapshot' ? 'offline snapshot' : 'live';

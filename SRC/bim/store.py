@@ -368,6 +368,7 @@ class Library:
         return self.root / maker / (model + SUFFIX)
 
     def save(self, part):
+        part = {k: v for k, v in part.items() if k != "ref"}   # an answer's BIM reference, never stored (ROAD-3575)
         part = P.normalise(part)
         part["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
         errors = P.problems(part)

@@ -69,6 +69,42 @@ files beside it. `APK_BIM_LIBRARY_PORT` moves the port (0 switches it off); page
 8160 unless told otherwise (OS: `?bimLibrary=` or localStorage `apkos.bimLibraryUrl`; CAD:
 `#…?bimLibrary=` or `cad.bimLibraryUrl`).
 
+## Calling up the library — `/library/picker.js` (ROAD-3575)
+
+"Anytime there is a drawing or placing or adding … we should be able to call up the library." A page
+does not wire its own iframe; it loads the picker loader and asks:
+
+```html
+<script src="http://<host>:8160/library/picker.js"
+        onerror="this.remove(); var s=document.createElement('script');
+                 s.src='https://apk.audio/APK%3AOS/system/bim/library/picker.js'; document.head.append(s)"></script>
+<script>
+  const [{ bim, ref }] = await APKLibrary.pick({ filter: { q: '34401', category: 'Test & Measurement' } });
+  const many = await APKLibrary.pick({ multiple: true });                     // Done returns them all
+  APKLibrary.dragSource(row, { bim, ref });                                   // a drag onto a drawing
+  canvas.addEventListener('drop', (e) => { const item = APKLibrary.readDrop(e); /* {bim, ref} | null */ });
+</script>
+```
+
+| | |
+|---|---|
+| `APKLibrary.pick({filter?, multiple?, title?})` | the library app over the page (iframe, `mode=pick`) → `Promise<[{bim, ref}]>`; ✕ / Esc / outside **rejects** (`AbortError`, `code: 'cancelled'`). `filter` is the app's query: `q`, `category`, `maker`, `sort`, any facet (`f_<facet>`). Picking a project's unplaced devices waits for the IFC occurrence model (ROAD-3581) |
+| `APKLibrary.dragSource(el, item \| () => item)` | `el` drags `application/x-apk-bim` (JSON `{bim, ref}`) and `text/plain` = the part id; every row of the app itself is one too |
+| `APKLibrary.readDrop(e)`, `.carries(e)` | the drop side: the item, or null |
+
+`bim` is the part as the CAD draws it (`part.block`: id, names, ports); `ref` is its **BIM reference**
+`{part, url, rev, source}` — every search row, socket result, block view and part answer carries one
+(`part.ref`); `url` resolves to `/api/bim/parts/<id>`, absolute in a pick; `rev` is the first 16 hex of the
+part's canonical sha-256 and moves when the part does. The IFC GlobalId joins the ref with ROAD-3579 (a
+TODO slot in the contract); storing refs on placed elements is ROAD-3576.
+
+**Fallback.** The loader opens the app beside it: `/library/` on 8160, or `library.html` when it was loaded
+from the published snapshot (`OS/system/bim/library/picker.js`, written by `build_os_manifests.py`) — and
+the published copy when 8160 does not answer its health probe. **Contract:** `SRC/bim/ui/contract/library@1/`
+(schema + one sample of every message, `validate.mjs` vendored from the CAD's contract), served at
+`/library/contract/…`; `node --test SRC/tests/ui/library-contract.test.mjs` checks the samples and what the
+loader builds.
+
 ## Each device's default GUI
 
 The node binds every discovered device to its family's template and publishes the panel retained at

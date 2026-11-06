@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "http://apk.local:8160/library/contract/library@1/library.schema.json",
+  "title": "apk.bim.library@1",
+  "description": "Calling up the BIM library (ROAD-3575/3576). The library app (DATABASE.server.BIM, :8160/library/, or its published snapshot copy library.html) runs in an iframe; embedded, it posts 'toHost.<type>' messages to its parent: { protocol: 'apk.bim.library@1', type, ...body }. The picker loader (/library/picker.js, window.APKLibrary) wraps that: APKLibrary.pick({filter?, multiple?}) resolves with a 'pick' (an array of 'item'), and a cancel rejects (an Error named AbortError, code 'cancelled'). Every item is {bim, ref}: bim is the part as the CAD draws it (part.block: id, names, ports), ref is the BIM reference whatever is placed from it keeps. A drag source puts one 'drag' item on the DataTransfer as type application/x-apk-bim (JSON text), and text/plain = ref.part. Fields not listed are ignored by the receiver, so a new optional field stays @1; renaming or removing one is @2. Validate with ../validate.mjs (vendored from EDITORS.CAD.Like.audio contract/; do not reimplement it); samples.json carries one sample of every message.",
+  "x-protocol": "apk.bim.library@1",
+  "x-transport": "window.postMessage from the library iframe to its parent, targetOrigin '*' (public, read-only data); the receiver drops anything whose source is not its own iframe. Drag: DataTransfer type application/x-apk-bim.",
+  "$defs": {
+    "ref": {
+      "description": "The BIM reference (part.ref): part id, url that resolves to the record (/api/bim/parts/<maker>/<model>; root-relative in a server's own answers, absolute in a pick or a drag, or the snapshot file#id when only the published snapshot answered), and rev — the first 16 hex of the part's canonical sha-256, which moves when the part does. TODO(ROAD-3579): globalId, the IFC GlobalId the part (and later an occurrence, ROAD-3581) is known by — optional and absent until that rule lands; a receiver must not require it.",
+      "type": "object",
+      "required": [
+        "part",
+        "url",
+        "rev"
+      ],
+      "properties": {
+        "part": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "rev": {
+          "type": "string"
+        },
+        "globalId": {
+          "description": "TODO(ROAD-3579): reserved — the IFC GlobalId. Not sent yet.",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "live",
+            "snapshot"
+          ]
+        }
+      }
+    },
+    "port": {
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "string"
+        },
+        "terminal": {
+          "type": "string"
+        },
+        "side": {
+          "type": "string"
+        },
+        "domain": {
+          "type": "string"
+        },
+        "connector": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "bim": {
+      "description": "A part as the CAD draws it (bim.part.block): what partToDefinition needs.",
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "maker": {
+          "type": "string"
+        },
+        "manufacturer": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "class": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/port"
+          }
+        },
+        "ref": {
+          "$ref": "#/$defs/ref"
+        }
+      }
+    },
+    "item": {
+      "description": "One thing the library returned: the part's block and its BIM reference. Instances (a project's unplaced devices) wait for ROAD-3581's occurrence model.",
+      "type": "object",
+      "required": [
+        "bim",
+        "ref"
+      ],
+      "properties": {
+        "bim": {
+          "$ref": "#/$defs/bim"
+        },
+        "ref": {
+          "$ref": "#/$defs/ref"
+        }
+      }
+    },
+    "pick": {
+      "description": "What APKLibrary.pick() resolves with: one item, or (multiple) every item added before Done.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/item"
+      },
+      "minItems": 1
+    },
+    "drag": {
+      "description": "The application/x-apk-bim DataTransfer payload (JSON text) a drag source carries.",
+      "$ref": "#/$defs/item"
+    },
+    "toHost.ready": {
+      "type": "object",
+      "required": [
+        "protocol",
+        "type",
+        "source"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "apk.bim.library@1"
+        },
+        "type": {
+          "const": "ready"
+        },
+        "source": {
+          "enum": [
+            "api",
+            "socket",
+            "snapshot"
+          ]
+        }
+      }
+    },
+    "toHost.results": {
+      "description": "mode=sheet: each page, and the page as a host@1 schematic.",
+      "type": "object",
+      "required": [
+        "protocol",
+        "type",
+        "page",
+        "pages",
+        "total",
+        "parts"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "apk.bim.library@1"
+        },
+        "type": {
+          "const": "results"
+        },
+        "title": {
+          "type": "string"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pages": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/bim"
+          }
+        },
+        "schematic": {
+          "type": "object"
+        }
+      }
+    },
+    "toHost.part": {
+      "description": "mode=pick (and browse): the part the user chose. `part` is kept for the hosts written before @1 carried bim/ref; it is the same record as bim.",
+      "type": "object",
+      "required": [
+        "protocol",
+        "type",
+        "part",
+        "bim",
+        "ref"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "apk.bim.library@1"
+        },
+        "type": {
+          "const": "part"
+        },
+        "part": {
+          "$ref": "#/$defs/bim"
+        },
+        "bim": {
+          "$ref": "#/$defs/bim"
+        },
+        "ref": {
+          "$ref": "#/$defs/ref"
+        }
+      }
+    }
+  }
+}
