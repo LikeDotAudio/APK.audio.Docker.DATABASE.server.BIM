@@ -60,7 +60,9 @@ APK = {
         ("Connector", "P_SINGLEVALUE", "IfcLabel", "The connector as the bench declared it, before the closed vocabulary (Pset_DistributionPortTypeCable)."),
         ("FansOutOf", "P_SINGLEVALUE", "IfcIdentifier", "IfcPort joins one IfcRelConnectsPorts per role, so a terminal ending N connections is N ports: each names the pin (or port:<name>) it fans out of."),
     ]),
-    "APK_Part": ("IfcElementType", [
+    # On the type; for a part that is no physical element (software, protocol, concept: bim/ifc.py writes no
+    # type) on the part file's IfcProjectLibrary instead, which ifc_read.py reads back.
+    "APK_Part": ("IfcElementType,IfcProjectLibrary", [
         ("PartId", "P_SINGLEVALUE", "IfcIdentifier", "The BIM part id <maker>/<model> (also the uuid5 key of the type's GlobalId)."),
         ("Stage", "P_SINGLEVALUE", "IfcLabel", "declared | seeded | stub."),
         ("Category", "P_SINGLEVALUE", "IfcLabel", "The store department (one of the 11 categories)."),

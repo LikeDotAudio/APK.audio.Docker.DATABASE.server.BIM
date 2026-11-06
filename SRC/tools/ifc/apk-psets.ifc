@@ -65,7 +65,7 @@ DATA;
 #58=IFCSIMPLEPROPERTYTEMPLATE('1mBMxugXHTuuDnl7JXZ5nJ',$,'FansOutOf','IfcPort joins one IfcRelConnectsPorts per role, so a terminal ending N connections is N ports: each names the pin (or port:<name>) it fans out of.',.P_SINGLEVALUE.,'IfcIdentifier',$,$,$,$,$,.READWRITE.);
 #59=IFCSIMPLEPROPERTYTEMPLATE('1f$W$0_bHVfxy_uQ5CQ1v7',$,'Normalling','A patch-bay jack: half | full | none | parallel ..., how it is normalled to its pair''s other jack.',.P_SINGLEVALUE.,'IfcLabel',$,$,$,$,$,.READWRITE.);
 #60=IFCRELDECLARES('0UacLm03PLABIqoaNwF66H',$,$,$,#6,(#33));
-#61=IFCPROPERTYSETTEMPLATE('1w3siDY_nNcBB43mnRj8pO',$,'APK_Part','APK.audio: properties ISO 16739-1:2024 has no name for.',.PSET_TYPEDRIVENOVERRIDE.,'IfcElementType',(#64,#65,#67,#62,#63,#66));
+#61=IFCPROPERTYSETTEMPLATE('1w3siDY_nNcBB43mnRj8pO',$,'APK_Part','APK.audio: properties ISO 16739-1:2024 has no name for.',.PSET_TYPEDRIVENOVERRIDE.,'IfcElementType,IfcProjectLibrary',(#64,#65,#67,#62,#63,#66));
 #62=IFCSIMPLEPROPERTYTEMPLATE('0Bi4qy0FLMggrb6vnEMmCA',$,'PartId','The BIM part id <maker>/<model> (also the uuid5 key of the type''s GlobalId).',.P_SINGLEVALUE.,'IfcIdentifier',$,$,$,$,$,.READWRITE.);
 #63=IFCSIMPLEPROPERTYTEMPLATE('0Oy3DV_41HWwGpHbAes5iF',$,'Stage','declared | seeded | stub.',.P_SINGLEVALUE.,'IfcLabel',$,$,$,$,$,.READWRITE.);
 #64=IFCSIMPLEPROPERTYTEMPLATE('26NZjFnsfP4xIT$KTcmnpL',$,'Category','The store department (one of the 11 categories).',.P_SINGLEVALUE.,'IfcLabel',$,$,$,$,$,.READWRITE.);
