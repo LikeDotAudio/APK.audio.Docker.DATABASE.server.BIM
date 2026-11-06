@@ -20,8 +20,15 @@ which devices exist, what their pins are or what is cabled to what.
                          "status", "link"?, "sheet": {"dx", "dy"}}]
       }],
       "connections": [{"id": "L1", "kind": "assumed" | "patched", "medium", "domain", "why",
-                       "a": {"ref", "pin", "terminal"}, "b": {"ref", "pin", "terminal"}}]
+                       "a": {"ref", "pin", "terminal"} | {"ref", "port"}, "b": {...},
+                       "cable"?: {"part", "tag", "length_mm", "status", "colour"}}]   # the cable that makes it
     }
+
+THE IFC TWIN. Every write lands as bench.json AND bench.ifc beside it (owner decision 1), the IFC
+being bench_ifc.build(<the JSON as stored>), one IFC4X3_ADD2 model: spine, a typed occurrence per
+instance with its own ports, an IfcRelConnectsPorts per connection (through an IfcCableSegment when a
+real cable makes it). GET /api/bim/bench.ifc serves the same projection; bench_ifc.bench_from_ifc
+reads it back to this document, held equal by tests/test_bench_ifc.py.
 
 A terminal's `bay` is where it is permanently cabled in on the patch field
 (`card 1 · E12 pin 9`); its `topic` is the capture point that measures it.
@@ -46,6 +53,8 @@ import os
 import re
 import threading
 from pathlib import Path
+
+from . import bench_ifc, ifc
 
 SCHEMA = "apk.bim.bench/1"
 KINDS = ("assumed", "patched")
@@ -108,12 +117,42 @@ class Bench:
                     and not str(src["part"]).startswith("unidentified/"):
                 inst["part"] = src["part"]
 
+    @property
+    def twin(self):
+        """APK_BIM_STATE/bench.ifc: the stored document's IFC4X3 twin (bench_ifc.build of bench.json)."""
+        return self.state.with_suffix(".ifc")
+
+    def ifc(self, registry=None):
+        """The bench as one IFC4X3 model, from the STORED document (never the live view); with the
+        registry's records it is the site model (bench_ifc.build)."""
+        with self.lock:
+            body = json.loads(json.dumps({k: v for k, v in self.doc.items() if k != "source"}))
+        return bench_ifc.build(body, self.library, registry)
+
     def _save(self):
+        """bench.json and its bench.ifc twin, both or neither: the IFC is built from the JSON exactly as
+        it reads back BEFORE anything touches the disk, both land as temp files, then are renamed."""
         self.state.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.state.with_suffix(".tmp")
         body = {k: v for k, v in self.doc.items() if k != "source"}
-        tmp.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n", "utf-8")
-        os.replace(tmp, self.state)
+        text = json.dumps(body, indent=1, ensure_ascii=False) + "\n"
+        twin = bench_ifc.build(json.loads(text), self.library)
+        tmp, tmp_ifc = self.state.with_suffix(".tmp"), self.twin.with_suffix(".ifc.tmp")
+        old_ifc = self.twin.read_bytes() if self.twin.is_file() else None
+        try:
+            tmp.write_text(text, "utf-8")
+            tmp_ifc.write_text(twin, "utf-8")
+            os.replace(tmp_ifc, self.twin)
+            try:
+                os.replace(tmp, self.state)
+            except OSError:
+                if old_ifc is None:
+                    self.twin.unlink(missing_ok=True)
+                else:
+                    self.twin.write_bytes(old_ifc)
+                raise
+        finally:
+            for p in (tmp, tmp_ifc):
+                p.unlink(missing_ok=True)
         self.doc["source"] = "state"
 
     # ---- reading -------------------------------------------------------------
@@ -249,6 +288,8 @@ class Bench:
 
     # ---- a patch, written back -----------------------------------------------
     def _terminal(self, end):
+        """{ref, pin, terminal} for a terminal of a bench instance, or {ref, port} for a port its part
+        declares that the instance never showed (the seed's Lab_Instruments LAN ends); else None."""
         if not isinstance(end, dict):
             return None
         ref, pin = str(end.get("ref") or ""), str(end.get("pin") or "")
@@ -258,7 +299,32 @@ class Bench:
             for t in inst.get("terminals", []):
                 if t.get("pin") == pin or (not pin and t.get("terminal") == end.get("terminal")):
                     return {"ref": ref, "pin": t["pin"], "terminal": t.get("terminal")}
+            port = str(end.get("port") or "")
+            part = self.library.get(inst.get("part") or "") if port and not pin else None
+            for i, row in enumerate((part or {}).get("ports") or []):
+                if any(name == port for name, _ in ifc.terminals(row, i)):
+                    return {"ref": ref, "port": port}
         return None
+
+    @staticmethod
+    def _cable(raw):
+        """The cable that makes a patch {part?, tag?, length_mm?, status?, colour?}, or None."""
+        if raw in (None, {}):
+            return None
+        if not isinstance(raw, dict) or set(raw) - set(bench_ifc.CABLE_KEYS):
+            raise ValueError("cable is {part, tag, length_mm, status, colour}")
+        out = {}
+        for k in ("part", "tag", "status", "colour"):
+            if raw.get(k) not in (None, ""):
+                if not isinstance(raw[k], str):
+                    raise ValueError(f"cable.{k} is text")
+                out[k] = raw[k]
+        if raw.get("length_mm") is not None:
+            n = raw["length_mm"]
+            if isinstance(n, bool) or not isinstance(n, (int, float)) or not n > 0:
+                raise ValueError("cable.length_mm is a positive number of mm")
+            out["length_mm"] = n
+        return out or None
 
     def put_connection(self, cid, body):
         """Save one PATCHED connection (the Simulation closing a route). An assumed
@@ -267,22 +333,30 @@ class Bench:
             raise ValueError("a connection id is 1-64 of A-Z a-z 0-9 _ . : -")
         a, b = self._terminal(body.get("a")), self._terminal(body.get("b"))
         if not a or not b:
-            raise ValueError("a and b must each name a terminal of an instance on the bench: {ref, pin}")
+            raise ValueError("a and b must each name a terminal of an instance on the bench: {ref, pin} "
+                             "(or {ref, port}, a port its part declares)")
         if a == b:
             raise ValueError("a connection joins two different terminals")
+        cable = self._cable(body.get("cable"))
         with self.lock:
             conns = self.doc.setdefault("connections", [])
             old = next((c for c in conns if c.get("id") == cid), None)
             if old and old.get("kind") != "patched":
                 raise PermissionError(f"{cid} is {old.get('kind')}, not a patch")
             row = {"id": cid, "kind": "patched", "medium": str(body.get("medium") or "wired"),
-                   "domain": str(body.get("domain") or ""), "why": str(body.get("why") or ""), "a": a, "b": b}
-            row = {k: v for k, v in row.items() if v != ""}
+                   "domain": str(body.get("domain") or ""), "why": str(body.get("why") or ""), "a": a, "b": b,
+                   "cable": cable}
+            row = {k: v for k, v in row.items() if v not in ("", None)}
+            before = list(conns)
             if old:
                 conns[conns.index(old)] = row
             else:
                 conns.append(row)
-            self._save()
+            try:
+                self._save()
+            except Exception:
+                conns[:] = before   # nothing landed on disk: neither does it in memory
+                raise
         return row
 
     def delete_connection(self, cid):
@@ -293,6 +367,11 @@ class Bench:
                 return False
             if old.get("kind") != "patched":
                 raise PermissionError(f"{cid} is {old.get('kind')}, not a patch")
+            before = list(conns)
             conns.remove(old)
-            self._save()
+            try:
+                self._save()
+            except Exception:
+                conns[:] = before
+                raise
         return True

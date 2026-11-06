@@ -36,6 +36,112 @@
    },
    "template": "QTO_TYPEDRIVENOVERRIDE"
   },
+  "APK_Bench": {
+   "applicable": "IfcProject",
+   "props": {
+    "Schema": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "SeededFrom": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Units": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_BenchInstance": {
+   "applicable": "IfcElement",
+   "props": {
+    "Brand": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Declared": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Icon": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Kind": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Make": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "NoLive": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Part": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "SameBoxAs": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "SheetHeight": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "SheetWidth": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "SheetX": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "SheetY": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_Connection": {
+   "applicable": "IfcElement,IfcDistributionPort",
+   "props": {
+    "CableColour": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "CablePart": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "CableStatus": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "ConnectionId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Domain": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Kind": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Medium": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Identity": {
    "applicable": "IfcElement",
    "props": {
@@ -55,6 +161,10 @@
      "P_SINGLEVALUE",
      "IfcIdentifier"
     ],
+    "IdentityRead": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
     "MacAddress": [
      "P_SINGLEVALUE",
      "IfcIdentifier"
@@ -70,6 +180,10 @@
     "Protocol": [
      "P_SINGLEVALUE",
      "IfcLabel"
+    ],
+    "UsbById": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
     ],
     "UsbSerial": [
      "P_SINGLEVALUE",
@@ -129,7 +243,19 @@
      "P_SINGLEVALUE",
      "IfcLabel"
     ],
+    "CapturePoint": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "CapturePointPath": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
     "Card": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Connector": [
      "P_SINGLEVALUE",
      "IfcLabel"
     ],
@@ -141,6 +267,10 @@
      "P_SINGLEVALUE",
      "IfcLabel"
     ],
+    "FansOutOf": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
     "Group": [
      "P_SINGLEVALUE",
      "IfcLabel"
@@ -149,9 +279,17 @@
      "P_SINGLEVALUE",
      "IfcElectricResistanceMeasure"
     ],
+    "Link": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
     "MaximumLevel": [
      "P_SINGLEVALUE",
      "IfcReal"
+    ],
+    "Node": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
     ],
     "NominalLevel": [
      "P_SINGLEVALUE",
@@ -161,6 +299,10 @@
      "P_SINGLEVALUE",
      "IfcLabel"
     ],
+    "Pin": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
     "PinCount": [
      "P_SINGLEVALUE",
      "IfcInteger"
@@ -169,6 +311,14 @@
      "P_LISTVALUE",
      "IfcLabel"
     ],
+    "SheetDx": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "SheetDy": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
     "Side": [
      "P_SINGLEVALUE",
      "IfcLabel"
@@ -176,6 +326,14 @@
     "SourceImpedance": [
      "P_SINGLEVALUE",
      "IfcElectricResistanceMeasure"
+    ],
+    "Status": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "TerminalId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"

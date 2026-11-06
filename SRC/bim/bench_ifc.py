@@ -1,0 +1,921 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+"""THE BENCH AS ONE IFC4X3_ADD2 MODEL (ISO 16739-1:2024, ISO 10303-21) — ROAD-3581.
+
+`build(doc, library)` projects the stored apk.bim.bench/1 document (bench.py; never its live view) into
+one model, and `bench_from_ifc(text)` reads it back. The projection is lossless: every bench field has
+an IFC home, and tests/test_bench_ifc.py holds bench_from_ifc(build(doc)) == doc.
+
+    IfcProject 'Bench' (+APK_Bench) ─IfcRelAggregates─▶ IfcSite ▶ IfcBuilding ▶ IfcBuildingStorey ▶ IfcSpace
+                                        names from config.ini [site]: Site / Building / Level 0 / The Lab
+    IfcProject ─IfcRelDeclares─▶ IfcProjectLibrary 'Bench parts' ─IfcRelDeclares─▶ one TYPE per part used,
+                                        written by ifc.write_type, so it is the part file's own type
+    each instance   an OCCURRENCE of its type's occurrence class (IfcRelDefinesByType), contained in the
+                    space; Tag = ref, Name = name, Description = about; Pset_ManufacturerOccurrence.SerialNumber;
+                    APK_Identity (IdentityKey, MacAddress, AnnouncedIds = its NMOS / Cast uuid, UsbSerial,
+                    UsbById, IdentityRead) — never an IP; APK_BenchInstance (Part, Kind, Make, Brand, Icon,
+                    NoLive, SameBoxAs, Declared, its seat on the bench sheet in mm)
+    each terminal   its own IfcDistributionPort nested on the occurrence (IfcRelNests, in order). IFC4X3 has
+                    no port type and assign_type copies none, so the occurrence's ports are written here:
+                    Name = terminal, Description = signal, FlowDirection from side, SystemType from domain
+                    (the hub mapping; a ground terminal is EARTHING), Pset_DistributionPortCommon.PortNumber =
+                    index, Pset_DistributionPortTypeCable from its connector (or the matching port row of its
+                    type), APK_Terminal (Pin, TerminalId, Group, Domain, Side, Card, PatchBay = bay, Node,
+                    Status, Link, CapturePoint = topic, CapturePointPath = point, SheetDx/Dy, Connector)
+    a {ref, port}   end (a declared part port the instance never showed) is a port with Status 'declared'
+    fan-out         IfcPort.ConnectedTo / ConnectedFrom are SET [0:1], so a terminal ending N > 1 connections
+                    is written once with its data plus N ports '<terminal> / <connection id>', each
+                    APK_Terminal.FansOutOf = its pin (or port:<name>), one per connection
+    a connection    IfcRelConnectsPorts Name = id, Description = why. A real cable (a `cable` block, or
+                    patched + wired) is an IfcCableSegment occurrence (Tag = cable tag, typed by the cable
+                    part, Qto_CableSegmentBaseQuantities.Length mm) with two end ports A and B and two
+                    IfcRelConnectsPorts, device a ↔ A and B ↔ device b; APK_Connection (ConnectionId, Kind,
+                    Medium, Domain, Cable*) on the cable. Assumed and wireless links are bare: one
+                    IfcRelConnectsPorts, APK_Connection on the a-end port (a relationship takes no Pset)
+    instance.group  IfcGroup, one per family, by IfcRelAssignsToGroup
+    systems         DERIVED, never stored: each connected component of one domain (wireless apart) is an
+                    IfcDistributionSystem (DATA, AUDIOVISUAL, ...; wireless = COMMUNICATION) holding its
+                    devices and cables, Pset_DistributionSystemCommon.Reference = <domain>/<medium>/<hub>,
+                    serving the building (IfcRelServicesBuildings)
+
+`build(doc, library, registry=records)` is the SITE model (network-discovery-1): every identified registry
+record (instances.py) no bench instance already is becomes an occurrence too (GlobalId inst/<identity key>),
+its ports instantiated from its type's port rows, its identity in the same sets; a record that IS a bench
+instance lends that occurrence its IdentityKey, Firmware and Protocol. Live fields (address, last_seen,
+state, services, panel) are never written. bench_from_ifc reads only the bench occurrences back.
+
+GlobalIds are uuid5 of roles (contracts src/ifc/guid.ts): bench/<name>/inst/<ref>,
+bench/<name>/inst/<ref>/port/<terminal id>, bench/<name>/conn/<id>[/cable|/A|/B], inst/<identity key>;
+types keep part/<id>. Nothing is a clock: the same document gives the same bytes. Standard library only.
+"""
+import configparser
+import os
+import re
+from pathlib import Path
+
+from . import ifc
+from . import part as P
+from .data import ifc_vocab as V
+
+SCHEMA = "apk.bim.bench/1"
+CONFIG = Path(__file__).resolve().with_name("config.ini")
+SPINE = (("site", "Site"), ("building", "Building"), ("storey", "Level 0"), ("space", "The Lab"))
+IPV4 = re.compile(r"(?<![\d.])\d{1,3}(\.\d{1,3}){3}(?![\d.])")
+IPV6 = re.compile(r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Fa-f:])")
+MAC = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5,7}$")
+PLACEHOLDER_SERIAL = {"", "0", "none", "n/a", "na", "unknown"}
+
+# Standard sets the occurrences carry, as IFC4X3 declares them (tests/test_bench_ifc.py checks each against
+# ifcopenshell.util.pset.get_template('IFC4X3')).
+STANDARD = {
+    "Pset_ManufacturerOccurrence": {"SerialNumber": ("P_SINGLEVALUE", "IfcIdentifier")},
+    "Pset_DistributionPortCommon": {"PortNumber": ("P_SINGLEVALUE", "IfcInteger")},
+    "Pset_DistributionSystemCommon": {"Reference": ("P_SINGLEVALUE", "IfcIdentifier")},
+    "Qto_CableSegmentBaseQuantities": {"Length": ("Q_LENGTH", None)},
+}
+# occurrence attribute order where it is not the IfcElement one (checked against the schema by the test)
+ELEMENT_ATTRS = ("GlobalId", "OwnerHistory", "Name", "Description", "ObjectType", "ObjectPlacement",
+                 "Representation", "Tag", "PredefinedType")
+OCCURRENCE_ATTRS = {
+    "IfcElementAssembly": ELEMENT_ATTRS[:8] + ("AssemblyPlace", "PredefinedType"),
+    "IfcMechanicalFastener": ELEMENT_ATTRS[:8] + ("NominalDiameter", "NominalLength", "PredefinedType"),
+}
+PROXY = "IfcBuildingElementProxy"
+
+# where each bench field lives (anything else is reported by unmapped() and fails the round-trip test)
+INSTANCE_KEYS = {"ref", "name", "part", "group", "kind", "identity", "make", "brand", "icon", "about",
+                 "no_live", "same_box_as", "declared", "sheet", "terminals"}
+IDENTITY_KEYS = {"serial", "mac", "uuid", "usb", "by_id", "read"}
+TERMINAL_KEYS = {"pin", "id", "side", "index", "terminal", "domain", "signal", "node", "status", "sheet",
+                 "point", "topic", "group", "connector", "bay", "card", "link"}
+CONNECTION_KEYS = {"id", "kind", "medium", "domain", "why", "a", "b", "cable"}
+CABLE_KEYS = {"part", "tag", "length_mm", "status", "colour"}
+DOC_KEYS = {"schema", "name", "seeded_from", "units", "instances", "connections", "source"}
+
+
+def spine_names(path=None):
+    """The spatial spine's names: config.ini [site] (APK_BIM_CONFIG names another file), else the defaults."""
+    cp = configparser.ConfigParser(interpolation=None)
+    try:
+        cp.read(path or os.environ.get("APK_BIM_CONFIG") or CONFIG, encoding="utf-8")
+    except (OSError, configparser.Error):
+        pass
+    sec = cp["site"] if cp.has_section("site") else {}
+    return {k: (str(sec.get(k) or "").strip() or d) for k, d in SPINE}
+
+
+def s(text):
+    """A STEP string: '' for a quote, \\\\ for a backslash, \\X2\\ / \\X4\\ past ASCII. Unlike ifc.s(), an
+    empty string stays '' (None is $), so a bench field that is '' reads back as '' — the projection is lossless."""
+    if text is None:
+        return "$"
+    out = []
+    for ch in str(text):
+        o = ord(ch)
+        if ch == "'":
+            out.append("''")
+        elif ch == "\\":
+            out.append("\\\\")
+        elif 32 <= o < 127:
+            out.append(ch)
+        elif o <= 0xFFFF:
+            out.append("\\X2\\%04X\\X0\\" % o)
+        else:
+            out.append("\\X4\\%08X\\X0\\" % o)
+    return "'" + "".join(out) + "'"
+
+
+def _number(v):
+    return None if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v else v
+
+
+def typed(measure, v):
+    """IFCLABEL('x'), IFCINTEGER(3), IFCLENGTHMEASURE(1.5) ... for a template measure; None when v is not one."""
+    m = measure.upper()
+    if m in ("IFCLABEL", "IFCIDENTIFIER", "IFCTEXT"):
+        return "%s(%s)" % (m, s(v)) if isinstance(v, str) else None
+    if m == "IFCBOOLEAN":
+        return "IFCBOOLEAN(%s)" % (".T." if v else ".F.") if isinstance(v, bool) else None
+    n = _number(v)
+    if n is None:
+        return None
+    if m in ("IFCINTEGER", "IFCCOUNTMEASURE"):
+        return "%s(%d)" % (m, n) if float(n).is_integer() else None
+    return "%s(%s)" % (m, ifc.f(n))
+
+
+def _rows(set_name):
+    return STANDARD.get(set_name) or ifc.template(set_name)
+
+
+def is_ip(text):
+    """An IPv4 or IPv6 literal anywhere in the text (a MAC's two-digit groups are not one)."""
+    text = str(text or "")
+    if IPV4.search(text):
+        return True
+    for m in IPV6.finditer(text):
+        groups = m.group(0).split(":")
+        if "::" in m.group(0) or any(len(g) > 2 for g in groups):
+            return True
+    return False
+
+
+def _mac(text):
+    hexes = re.sub(r"[^0-9a-f]", "", str(text or "").lower())
+    return ":".join(hexes[i:i + 2] for i in range(0, len(hexes), 2)) if len(hexes) in (12, 16) else None
+
+
+def unmapped(doc):
+    """[where] for every bench field the projection has no IFC home for (empty = lossless)."""
+    out = ["doc.%s" % k for k in doc if k not in DOC_KEYS]
+    for inst in doc.get("instances") or []:
+        ref = inst.get("ref")
+        out += ["%s.%s" % (ref, k) for k in inst if k not in INSTANCE_KEYS]
+        out += ["%s.identity.%s" % (ref, k) for k in (inst.get("identity") or {}) if k not in IDENTITY_KEYS]
+        out += ["%s.sheet.%s" % (ref, k) for k in (inst.get("sheet") or {}) if k not in ("x", "y", "w", "h")]
+        for t in inst.get("terminals") or []:
+            out += ["%s.%s" % (t.get("pin"), k) for k in t if k not in TERMINAL_KEYS]
+            out += ["%s.sheet.%s" % (t.get("pin"), k) for k in (t.get("sheet") or {}) if k not in ("dx", "dy")]
+    for c in doc.get("connections") or []:
+        out += ["%s.%s" % (c.get("id"), k) for k in c if k not in CONNECTION_KEYS]
+        out += ["%s.cable.%s" % (c.get("id"), k) for k in (c.get("cable") or {}) if k not in CABLE_KEYS]
+        for e in ("a", "b"):
+            out += ["%s.%s.%s" % (c.get("id"), e, k) for k in (c.get(e) or {}) if k not in ("ref", "pin", "terminal", "port")]
+    return out
+
+
+def _end_key(end):
+    end = end or {}
+    if end.get("pin"):
+        return ("pin", end.get("ref"), end["pin"])
+    return ("port", end.get("ref"), end.get("port"))
+
+
+def is_cabled(conn):
+    """A real cable makes this link: it names one, or it was patched by hand on a wire."""
+    return bool(conn.get("cable")) or (conn.get("kind") == "patched" and conn.get("medium", "wired") == "wired")
+
+
+class _Model:
+    def __init__(self, doc, library, registry, names):
+        self.doc = doc
+        self.library = library
+        self.registry = list(registry or [])
+        self.names = names or spine_names()
+        self.name = doc.get("name") or "Bench"
+        self.W = ifc.Writer("bench/" + self.name)
+        self.oh = self.W.oh
+        self.lost = []          # (where, why) a value that did not fit its IFC home
+        self.types = {}         # part id -> (type ref or None, type_for, occurrence entity)
+        self.typed = {}         # type ref -> [occurrence refs], in order
+        self.contained = []     # every element in the space
+        self.occ = {}           # ref -> occurrence
+        self.end_port = {}      # (connection index, 'a'|'b') -> port ref
+        self.port_info = {}     # port ref -> (flow, system)
+        self.groups = {}        # family name -> [occurrence refs]
+
+    def add(self, text):
+        return self.W.add(text)
+
+    def g(self, *roles):
+        return ifc.guid("bench", self.name, *[str(r) for r in roles])
+
+    # ---- property sets ------------------------------------------------------------------------------
+    def pset(self, set_name, pairs, objects, gid):
+        """One IfcPropertySet / IfcElementQuantity of (name, value) pairs on objects; None when empty."""
+        rows = _rows(set_name)
+        props = []
+        for k, v in pairs:
+            if v is None:
+                continue
+            kind, measure = rows[k][0], rows[k][1]
+            if kind == "Q_LENGTH":
+                n = _number(v)
+                if n is None or n < 0:
+                    self.lost.append(("%s.%s" % (set_name, k), "not a length: %r" % (v,)))
+                    continue
+                props.append(self.add("IFCQUANTITYLENGTH(%s,$,$,%s,$)" % (s(k), ifc.f(n))))
+            elif kind == "P_LISTVALUE":
+                items = [typed(measure, x) for x in (v if isinstance(v, list) else [v])]
+                if not items or None in items:
+                    self.lost.append(("%s.%s" % (set_name, k), "not a list of %s: %r" % (measure, v)))
+                    continue
+                props.append(self.add("IFCPROPERTYLISTVALUE(%s,$,(%s),$)" % (s(k), ",".join(items))))
+            else:
+                x = typed(measure, v)
+                if x is None:
+                    self.lost.append(("%s.%s" % (set_name, k), "not a %s: %r" % (measure, v)))
+                    continue
+                props.append(self.add("IFCPROPERTYSINGLEVALUE(%s,$,%s,$)" % (s(k), x)))
+        if not props or not objects:
+            return None
+        if set_name.startswith("Qto_"):
+            ref = self.add("IFCELEMENTQUANTITY('%s',%s,%s,$,$,(%s))" % (gid("qto"), self.oh, s(set_name), ",".join(props)))
+        else:
+            ref = self.add("IFCPROPERTYSET('%s',%s,%s,$,(%s))" % (gid("pset"), self.oh, s(set_name), ",".join(props)))
+        self.add("IFCRELDEFINESBYPROPERTIES('%s',%s,$,$,(%s),%s)" % (gid("rel"), self.oh, ",".join(objects), ref))
+        return ref
+
+    def sets(self, obj, gid, table):
+        for set_name, pairs in table:
+            self.pset(set_name, pairs, [obj], lambda *r, n=set_name: gid(n, *r))
+
+    # ---- types --------------------------------------------------------------------------------------
+    def type_of(self, pid, library_ref):
+        if pid in self.types:
+            return self.types[pid]
+        part = self.library.get(pid) if pid and self.library else None
+        if not part:
+            self.types[pid] = (None, None, PROXY)
+            return self.types[pid]
+        t = ifc.type_for(part)
+        if t["entity"] is None:
+            # a protocol / software / assumed-fabric part: the PART is no element, but the box on the bench is.
+            # Its type is the category's (the class rule set aside), the class word kept as ElementType.
+            m = V.mapping()
+            rule = m["categories"].get(part.get("category")) or m["categories"]["Other"]
+            part = {**part, "ifc": {"entity": rule["entity"], "predefined_type": "USERDEFINED",
+                                    "element_type": str(part.get("class") or part.get("category") or "APK part")}}
+        ref, t, _ = ifc.write_type(self.W, part, library_ref)
+        occ = (t or {}).get("occurrence") or PROXY
+        self.types[pid] = (ref, t, occ)
+        if ref:
+            self.typed.setdefault(ref, (pid, []))
+        return self.types[pid]
+
+    def element(self, entity, gid, name, desc, tag, type_ref, predefined=None, object_type=None):
+        attrs = {"GlobalId": "'%s'" % gid, "OwnerHistory": self.oh, "Name": s(name), "Description": s(desc),
+                 "Tag": s(tag), "ObjectType": s(object_type)}
+        if predefined:
+            attrs["PredefinedType"] = "." + predefined + "."
+        if entity == "IfcElementAssembly":
+            attrs["AssemblyPlace"] = ".NOTDEFINED."
+        order = OCCURRENCE_ATTRS.get(entity, ELEMENT_ATTRS)
+        ref = self.add("%s(%s)" % (entity.upper(), ",".join(attrs.get(a, "$") for a in order)))
+        if type_ref:
+            self.typed[type_ref][1].append(ref)
+        self.contained.append(ref)
+        return ref
+
+    # ---- ports --------------------------------------------------------------------------------------
+    def port(self, gid, name, desc, flow, system):
+        ref = self.add("IFCDISTRIBUTIONPORT('%s',%s,%s,%s,$,$,$,%s,.%s.,%s)" % (
+            gid, self.oh, s(name), s(desc), "." + flow + "." if flow else "$",
+            V.mapping()["port"]["predefined_type"], "." + system + "." if system else "$"))
+        self.port_info[ref] = (flow, system)
+        return ref
+
+    @staticmethod
+    def flow_system(name, side, domain, group=None):
+        m = V.mapping()["port"]
+        earth = re.compile(m["earthing"]["match"], re.I)
+        if earth.search(str(name or "")) or earth.search(str(group or "")):
+            return m["earthing"]["flow"], m["earthing"]["system"]
+        system = m["system"].get(domain, "SIGNAL") if domain in m["system"] else ("SIGNAL" if domain else None)
+        return m["flow"].get(side or "", "NOTDEFINED"), system
+
+    @staticmethod
+    def type_rows(part):
+        """{casefolded port name: row} and {group: row} of a part's port rows, as ifc.terminals names them."""
+        by_name, by_group = {}, {}
+        for i, row in enumerate((part or {}).get("ports") or []):
+            for name, _ in ifc.terminals(row, i):
+                by_name.setdefault(str(name).casefold(), row)
+            if row.get("group"):
+                by_group.setdefault(row["group"], row)
+        return by_name, by_group
+
+    def cable_words(self, port, connector, row, gid):
+        """Pset_DistributionPortTypeCable from the terminal's own connector, else its type port row's."""
+        src = {"connector": connector} if connector else row
+        if not src or not src.get("connector"):
+            return
+        cable, _ = ifc.connector_words(src)
+        if row and isinstance(row.get("protocols"), list):
+            cable["Protocols"] = [p for p in row["protocols"] if isinstance(p, str) and p.strip()]
+        ref = self.W.pset("Pset_DistributionPortTypeCable", list(cable.items()), "ports/" + port[1])
+        if ref:
+            self.add("IFCRELDEFINESBYPROPERTIES('%s',%s,$,$,(%s),%s)" % (gid("Pset_DistributionPortTypeCable", "rel"), self.oh, port[0], ref))
+
+    def nest(self, owner, ports, gid):
+        if ports:
+            self.add("IFCRELNESTS('%s',%s,'Terminals',$,%s,(%s))" % (gid, self.oh, owner, ",".join(ports)))
+
+    # ---- the model ----------------------------------------------------------------------------------
+    def build(self):
+        W, doc = self.W, self.doc
+        for where in unmapped(doc):
+            self.lost.append((where, "no IFC home"))
+        project = self.add("IFCPROJECT('%s',%s,%s,%s,$,$,$,(%s),%s)" % (
+            self.g("project"), self.oh, s(self.name), s("The bench as one IFC model (apk.bim.bench/1, projected)"),
+            W.ctx, W.units))
+        self.pset("APK_Bench", [("Schema", doc.get("schema")), ("SeededFrom", doc.get("seeded_from")),
+                                ("Units", doc.get("units"))], [project], lambda *r: self.g("APK_Bench", *r))
+        spine, parent, place = [], project, None
+        for (key, _), entity, extra in zip(SPINE, ("IFCSITE", "IFCBUILDING", "IFCBUILDINGSTOREY", "IFCSPACE"),
+                                           ("$,$,$,$,$", "$,$,$", "$", ".SPACE.,$")):
+            place = self.add("IFCLOCALPLACEMENT(%s,%s)" % (place or "$", W.axis))
+            ref = self.add("%s('%s',%s,%s,$,$,%s,$,$,.ELEMENT.,%s)" % (
+                entity, self.g(key), self.oh, s(self.names[key]), place, extra))
+            self.add("IFCRELAGGREGATES('%s',%s,$,$,%s,(%s))" % (self.g(key, "aggregates"), self.oh, parent, ref))
+            spine.append(ref)
+            parent = ref
+        self.building, self.space = spine[1], spine[3]
+        library = self.add("IFCPROJECTLIBRARY('%s',%s,'Bench parts',%s,$,$,$,$,$)" % (
+            self.g("library"), self.oh, s("One type per BIM part the bench uses, as each part's own file writes it")))
+        self.add("IFCRELDECLARES('%s',%s,$,$,%s,(%s))" % (self.g("library", "declared"), self.oh, project, library))
+
+        instances = doc.get("instances") or []
+        conns = doc.get("connections") or []
+        uses = {}
+        for ci, c in enumerate(conns):
+            for e in ("a", "b"):
+                uses.setdefault(_end_key(c.get(e)), []).append((ci, e))
+        live = self._registry_matches(instances)
+        for inst in instances:
+            self.instance(inst, library, uses, conns, live.get(inst.get("ref")))
+        self.registry_occurrences(library, live)
+        cable_parts = [str((c.get("cable") or {}).get("part") or "") for c in conns]
+        for pid in cable_parts:
+            if pid:
+                self.type_of(pid, library)
+        self.cables = {}
+        for ci, c in enumerate(conns):
+            self.connection(ci, c, library)
+        for name, refs in self.groups.items():
+            grp = self.add("IFCGROUP('%s',%s,%s,%s,$)" % (self.g("group", name), self.oh, s(name), s("A bench family")))
+            self.add("IFCRELASSIGNSTOGROUP('%s',%s,$,$,(%s),$,%s)" % (self.g("group", name, "members"), self.oh, ",".join(refs), grp))
+        self.systems(conns)
+        for type_ref, (pid, occs) in self.typed.items():
+            if occs:
+                self.add("IFCRELDEFINESBYTYPE('%s',%s,$,$,(%s),%s)" % (
+                    self.g("typed", pid), self.oh, ",".join(occs), type_ref))
+        if self.contained:
+            self.add("IFCRELCONTAINEDINSPATIALSTRUCTURE('%s',%s,'The bench',$,(%s),%s)" % (
+                self.g("contained"), self.oh, ",".join(self.contained), self.space))
+        return self.text()
+
+    def _registry_matches(self, instances):
+        """bench ref -> the registry record that is the same device (serial, MAC or announced uuid)."""
+        if not self.registry:
+            return {}
+        idx = {}
+        for rec in self.registry:
+            if rec.get("serial"):
+                idx.setdefault(("serial", str(rec["serial"]).upper()), rec)
+            if _mac(rec.get("mac")):
+                idx.setdefault(("mac", _mac(rec["mac"])), rec)
+            for uid in rec.get("ids") or []:
+                idx.setdefault(("uuid", str(uid).lower()), rec)
+        out = {}
+        for inst in instances:
+            ident = inst.get("identity") or {}
+            hit = (idx.get(("serial", str(ident.get("serial")).upper())) if ident.get("serial") else None) \
+                or (idx.get(("mac", _mac(ident.get("mac")))) if ident.get("mac") else None) \
+                or (idx.get(("uuid", str(ident.get("uuid")).lower())) if ident.get("uuid") else None)
+            if hit:
+                out[inst.get("ref")] = hit
+        return out
+
+    def identity_key(self, inst, part):
+        ident = inst.get("identity") or {}
+        serial = str(ident.get("serial") or "").strip()
+        if serial and serial.lower() not in PLACEHOLDER_SERIAL and part and not str(part.get("id", "")).startswith("unidentified/"):
+            return "serial:%s:%s:%s" % (P.slug(part.get("manufacturer") or part.get("maker")), P.slug(part.get("model")), serial)
+        if _mac(ident.get("mac")):
+            return "mac:" + _mac(ident["mac"])
+        if ident.get("usb"):
+            return "usb:" + str(ident["usb"])
+        return None
+
+    def instance(self, inst, library, uses, conns, rec):
+        ref = inst.get("ref")
+        pid = inst.get("part")
+        type_ref, t, entity = self.type_of(pid, library)
+        gid = lambda *r: self.g("inst", ref, *r)  # noqa: E731
+        occ = self.element(entity, gid(), inst.get("name"), inst.get("about"), ref, type_ref,
+                           predefined="USERDEFINED" if not type_ref else None,
+                           object_type=pid if not type_ref else None)
+        self.occ[ref] = occ
+        if inst.get("group") is not None:
+            self.groups.setdefault(inst["group"], []).append(occ)
+        part = self.library.get(pid) if pid and self.library else None
+        ident = inst.get("identity") or {}
+        for k, v in ident.items():
+            if k in IDENTITY_KEYS and k != "read" and is_ip(v):
+                self.lost.append(("%s.identity.%s" % (ref, k), "an address is never identity"))
+        clean = {k: v for k, v in ident.items() if k == "read" or not is_ip(v)}
+        key = (rec or {}).get("key") if rec and not is_ip((rec or {}).get("key")) else self.identity_key(inst, part)
+        sheet = inst.get("sheet") or {}
+        self.sets(occ, gid, [
+            ("Pset_ManufacturerOccurrence", [("SerialNumber", clean.get("serial"))]),
+            ("APK_Identity", [("IdentityKey", key), ("MacAddress", clean.get("mac")),
+                              ("AnnouncedIds", [clean["uuid"]] if clean.get("uuid") is not None else None),
+                              ("UsbSerial", clean.get("usb")), ("UsbById", clean.get("by_id")),
+                              ("IdentityRead", clean.get("read")),
+                              ("Protocol", (rec or {}).get("protocol")), ("Firmware", (rec or {}).get("firmware"))]),
+            ("APK_BenchInstance", [("Part", pid), ("Kind", inst.get("kind")), ("Make", inst.get("make")),
+                                   ("Brand", inst.get("brand")), ("Icon", inst.get("icon")), ("NoLive", inst.get("no_live")),
+                                   ("SameBoxAs", inst.get("same_box_as")), ("Declared", inst.get("declared")),
+                                   ("SheetX", sheet.get("x")), ("SheetY", sheet.get("y")),
+                                   ("SheetWidth", sheet.get("w")), ("SheetHeight", sheet.get("h"))]),
+        ])
+        by_name, by_group = self.type_rows(part)
+        ports = []
+        for term in inst.get("terminals") or []:
+            ports += self.terminal(ref, term, uses, conns, by_name, by_group)
+        declared = []
+        for key2 in uses:
+            if key2[0] == "port" and key2[1] == ref and key2 not in declared:
+                declared.append(key2)
+        for key2 in declared:
+            ports += self.declared_port(ref, key2[2], uses, conns, by_name)
+        self.nest(occ, ports, self.g("inst", ref, "nests"))
+
+    def terminal(self, ref, term, uses, conns, by_name, by_group):
+        tid = term.get("id")
+        gid = lambda *r: self.g("inst", ref, "port", tid, *r)  # noqa: E731
+        row = by_name.get(str(term.get("terminal") or "").casefold()) or by_group.get(term.get("group"))
+        flow, system = self.flow_system(term.get("terminal"), term.get("side"), term.get("domain"), term.get("group"))
+        main = self.port(gid(), term.get("terminal"), term.get("signal"), flow, system)
+        sheet = term.get("sheet") or {}
+        self.sets(main, gid, [
+            ("Pset_DistributionPortCommon", [("PortNumber", term.get("index"))]),
+            ("APK_Terminal", [("Pin", term.get("pin")), ("TerminalId", tid), ("Group", term.get("group")),
+                              ("Domain", term.get("domain")), ("Side", term.get("side")), ("Card", term.get("card")),
+                              ("PatchBay", term.get("bay")), ("Node", term.get("node")), ("Status", term.get("status")),
+                              ("Link", term.get("link")), ("CapturePoint", term.get("topic")),
+                              ("CapturePointPath", term.get("point")), ("SheetDx", sheet.get("dx")),
+                              ("SheetDy", sheet.get("dy")), ("Connector", term.get("connector"))]),
+        ])
+        self.cable_words((main, "%s/%s" % (ref, tid)), term.get("connector"), row, gid)
+        return [main] + self.fan_out(("pin", ref, term.get("pin")), main, term.get("terminal"), term.get("pin"),
+                                     term.get("domain"), term.get("side"), uses, conns, gid)
+
+    def fan_out(self, key, main, name, marker, domain, side, uses, conns, gid):
+        ends = uses.get(key) or []
+        if len(ends) == 1:
+            self.end_port[ends[0]] = main
+            return []
+        out = []
+        flow, system = self.port_info[main]
+        for ci, e in ends:
+            cid = conns[ci].get("id")
+            p = self.port(gid("fan", cid, e), "%s / %s" % (name, cid), None, flow, system)
+            self.pset("APK_Terminal", [("FansOutOf", marker), ("Domain", domain), ("Side", side)], [p],
+                      lambda *r, c=cid, e=e: gid("fan", c, e, "APK_Terminal", *r))
+            self.end_port[(ci, e)] = p
+            out.append(p)
+        return out
+
+    def declared_port(self, ref, name, uses, conns, by_name):
+        gid = lambda *r: self.g("inst", ref, "port", "decl:%s" % name, *r)  # noqa: E731
+        row = by_name.get(str(name or "").casefold()) or {}
+        domain = row.get("domain") or conns[uses[("port", ref, name)][0][0]].get("domain")
+        flow, system = self.flow_system(name, row.get("side"), domain, row.get("group"))
+        main = self.port(gid(), name, row.get("signal"), flow, system)
+        self.pset("APK_Terminal", [("Status", "declared"), ("Group", row.get("group")), ("Domain", domain),
+                                   ("Side", row.get("side"))], [main], lambda *r: gid("APK_Terminal", *r))
+        self.cable_words((main, "%s/decl:%s" % (ref, name)), None, row or None, gid)
+        return [main] + self.fan_out(("port", ref, name), main, name, "port:%s" % name, domain, row.get("side"),
+                                     uses, conns, gid)
+
+    def registry_occurrences(self, library, matched):
+        """The site model: every identified registry record no bench instance already is."""
+        taken = {id(r) for r in matched.values()}
+        for rec in sorted(self.registry, key=lambda r: str(r.get("key"))):
+            key = str(rec.get("key") or "")
+            if id(rec) in taken or rec.get("unidentified") or not rec.get("part") or not key or is_ip(key):
+                continue
+            type_ref, t, entity = self.type_of(rec["part"], library)
+            gid = lambda *r, k=key: ifc.guid("inst", k, *[str(x) for x in r])  # noqa: E731
+            occ = self.element(entity, gid(), rec.get("name"), None, None, type_ref,
+                               predefined="USERDEFINED" if not type_ref else None,
+                               object_type=rec["part"] if not type_ref else None)
+            serial = str(rec.get("serial") or "").strip()
+            self.sets(occ, gid, [
+                ("Pset_ManufacturerOccurrence", [("SerialNumber", serial if serial.lower() not in PLACEHOLDER_SERIAL else None)]),
+                ("APK_Identity", [("IdentityKey", key), ("MacAddress", _mac(rec.get("mac"))),
+                                  ("AnnouncedIds", [str(x) for x in rec.get("ids") or []] or None),
+                                  ("Protocol", rec.get("protocol")), ("Firmware", rec.get("firmware"))]),
+            ])
+            part = self.library.get(rec["part"]) if self.library else None
+            ports = []
+            for i, row in enumerate((part or {}).get("ports") or []):
+                for name, n in ifc.terminals(row, i):
+                    pg = lambda *r, i=i, n=n: gid("port", i, n, *r)  # noqa: E731
+                    flow, system = self.flow_system(name, row.get("side", "input"), row.get("domain", "signal"), row.get("group"))
+                    p = self.port(pg(), name, row.get("signal"), flow, system)
+                    self.sets(p, pg, [("Pset_DistributionPortCommon", [("PortNumber", n)]),
+                                      ("APK_Terminal", [("Group", row.get("group")), ("Domain", row.get("domain")),
+                                                        ("Side", row.get("side"))])])
+                    ports.append(p)
+            self.nest(occ, ports, gid("nests"))
+
+    def connection(self, ci, c, library):
+        cid = c.get("id")
+        pa, pb = self.end_port.get((ci, "a")), self.end_port.get((ci, "b"))
+        if not pa or not pb:
+            self.lost.append(("%s" % cid, "an end names no terminal of an instance on the bench"))
+            return
+        why = c.get("why")
+        conn_props = [("ConnectionId", cid), ("Kind", c.get("kind")), ("Medium", c.get("medium")), ("Domain", c.get("domain"))]
+        if not is_cabled(c):
+            self.add("IFCRELCONNECTSPORTS('%s',%s,%s,%s,%s,%s,$)" % (self.g("conn", cid), self.oh, s(cid), s(why), pa, pb))
+            self.pset("APK_Connection", conn_props, [pa], lambda *r: self.g("conn", cid, "APK_Connection", *r))
+            return
+        cable = c.get("cable") or {}
+        gid = lambda *r: self.g("conn", cid, "cable", *r)  # noqa: E731
+        type_ref = None
+        if cable.get("part"):
+            type_ref, t, entity = self.type_of(str(cable["part"]), library)
+            if entity != "IfcCableSegment":
+                type_ref = None   # a cable part whose type is not a cable segment: the segment stays untyped
+        seg = self.element("IfcCableSegment", gid(), cid, None, cable.get("tag"), type_ref,
+                           predefined=None if type_ref else "CABLESEGMENT")
+        self.cables[ci] = seg
+        _, system = self.flow_system(None, None, c.get("domain"))
+        ends = []
+        for end, dev in (("A", pa), ("B", pb)):
+            dflow = self.port_info[dev][0]
+            flow = {"SOURCE": "SINK", "SINK": "SOURCE"}.get(dflow, "SOURCEANDSINK")
+            ends.append(self.port(gid("end", end), end, None, flow, self.port_info[dev][1] or system))
+        self.nest(seg, ends, gid("nests"))
+        self.add("IFCRELCONNECTSPORTS('%s',%s,%s,%s,%s,%s,$)" % (self.g("conn", cid, "A"), self.oh, s(cid), s(why), pa, ends[0]))
+        self.add("IFCRELCONNECTSPORTS('%s',%s,%s,%s,%s,%s,$)" % (self.g("conn", cid, "B"), self.oh, s(cid), s(why), ends[1], pb))
+        self.sets(seg, gid, [
+            ("APK_Connection", conn_props + [("CablePart", cable.get("part")), ("CableStatus", cable.get("status")),
+                                             ("CableColour", cable.get("colour"))]),
+            ("Qto_CableSegmentBaseQuantities", [("Length", cable.get("length_mm"))]),
+        ])
+
+    def systems(self, conns):
+        """Each connected component of one domain (wireless apart) — derived here, never stored."""
+        order = {i.get("ref"): n for n, i in enumerate(self.doc.get("instances") or [])}
+        comps = {}
+        for ci, c in enumerate(conns):
+            a, b = (c.get("a") or {}).get("ref"), (c.get("b") or {}).get("ref")
+            if a not in self.occ or b not in self.occ or (ci, "a") not in self.end_port or (ci, "b") not in self.end_port:
+                continue
+            key = (str(c.get("domain") or ""), "wireless" if c.get("medium") == "wireless" else "wired")
+            comps.setdefault(key, []).append((ci, a, b))
+        out = []
+        for (domain, medium), edges in comps.items():
+            parent = {}
+
+            def find(x):
+                while parent.setdefault(x, x) != x:
+                    parent[x] = parent[parent[x]]
+                    x = parent[x]
+                return x
+            for _, a, b in edges:
+                parent[find(a)] = find(b)
+            members = {}
+            for ci, a, b in edges:
+                members.setdefault(find(a), []).append((ci, a, b))
+            for group in members.values():
+                out.append((min(ci for ci, _, _ in group), domain, medium, group))
+        for _, domain, medium, group in sorted(out, key=lambda x: x[0]):
+            degree = {}
+            for _, a, b in group:
+                degree[a] = degree.get(a, 0) + 1
+                degree[b] = degree.get(b, 0) + 1
+            hub = sorted(degree, key=lambda r: (-degree[r], order.get(r, 1 << 30)))[0]
+            refs = sorted(degree, key=lambda r: order.get(r, 1 << 30))
+            objs = [self.occ[r] for r in refs] + [self.cables[ci] for ci, _, _ in group if ci in self.cables]
+            if medium == "wireless":
+                pre = "COMMUNICATION"
+            else:
+                pre = self.flow_system(None, None, domain)[1] or "NOTDEFINED"
+            ref_key = "%s/%s/%s" % (domain or "-", medium, hub)
+            gid = lambda *r, k=ref_key: self.g("system", k, *r)  # noqa: E731
+            sysref = self.add("IFCDISTRIBUTIONSYSTEM('%s',%s,%s,%s,$,$,.%s.)" % (
+                gid(), self.oh, s("%s %s via %s" % (domain or "unnamed", medium, hub)),
+                s("Derived on export from the bench's %s connections; never stored" % (domain or "unnamed")), pre))
+            self.add("IFCRELASSIGNSTOGROUP('%s',%s,$,$,(%s),$,%s)" % (gid("members"), self.oh, ",".join(objs), sysref))
+            self.pset("Pset_DistributionSystemCommon", [("Reference", ref_key)], [sysref], lambda *r: gid("common", *r))
+            self.add("IFCRELSERVICESBUILDINGS('%s',%s,$,$,%s,(%s))" % (gid("serves"), self.oh, sysref, self.building))
+
+    def text(self):
+        return "\n".join([
+            "ISO-10303-21;", "HEADER;",
+            "FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');",
+            "FILE_NAME(%s,'1970-01-01T00:00:00',('APK.audio'),('APK.audio'),'DATABASE.server.BIM','APK.audio BIM bench','');" % (
+                s(self.name + ".ifc")),
+            "FILE_SCHEMA(('IFC4X3_ADD2'));", "ENDSEC;", "DATA;", self.W.w.body(), "ENDSEC;", "END-ISO-10303-21;", "",
+        ])
+
+
+def build(doc, library, registry=None, names=None):
+    """The bench (+ the registry's records, for the site model) as one IFC4X3_ADD2 STEP text."""
+    return _Model(doc, library, registry, names).build()
+
+
+def report(doc, library, registry=None, names=None):
+    """(text, lost): the model and every value that found no IFC home (empty = lossless)."""
+    m = _Model(doc, library, registry, names)
+    text = m.build()
+    return text, m.lost
+
+
+# ==================================================================================== reading it back
+
+class Ref:
+    __slots__ = ("id",)
+
+    def __init__(self, i):
+        self.id = i
+
+
+class Enum:
+    __slots__ = ("value",)
+
+    def __init__(self, v):
+        self.value = v
+
+
+class Typed:
+    __slots__ = ("type", "value")
+
+    def __init__(self, t, v):
+        self.type, self.value = t, v
+
+
+class Entity:
+    __slots__ = ("id", "type", "args")
+
+    def __init__(self, i, t, a):
+        self.id, self.type, self.args = i, t, a
+
+
+_TOK = re.compile(r"""\s*(?:(\#\d+)|('(?:[^']|'')*')|(\.[A-Za-z0-9_]+\.)|([-+]?\d+\.\d*(?:[eE][-+]?\d+)?|[-+]?\d+(?:[eE][-+]?\d+)?)"""
+                  r"""|([A-Za-z][A-Za-z0-9_]*)|(\$)|(\*)|(\()|(\))|(,))""")
+_ENTITY = re.compile(r"#(\d+)\s*=\s*([A-Za-z][A-Za-z0-9_]*)\s*\(")
+_ESC = re.compile(r"\\X2\\((?:[0-9A-F]{4})+)\\X0\\|\\X4\\((?:[0-9A-F]{8})+)\\X0\\|\\\\")
+
+
+def _string(raw):
+    body = raw[1:-1].replace("''", "'")
+
+    def sub(m):
+        if m.group(1):
+            return "".join(chr(int(m.group(1)[i:i + 4], 16)) for i in range(0, len(m.group(1)), 4))
+        if m.group(2):
+            return "".join(chr(int(m.group(2)[i:i + 8], 16)) for i in range(0, len(m.group(2)), 8))
+        return "\\"
+    return _ESC.sub(sub, body)
+
+
+def parse_minimal(text):
+    """{id: Entity} for the simple instances of a STEP DATA section (what build() writes). Standard library."""
+    data = text[text.index("DATA;") + 5:]
+    out = {}
+    pos = 0
+    while True:
+        m = _ENTITY.search(data, pos)
+        if not m:
+            break
+        args, pos = _list(data, m.end())
+        out[int(m.group(1))] = Entity(int(m.group(1)), m.group(2).upper(), args)
+    return out
+
+
+def _list(text, pos):
+    """Values up to the ')' that closes a '(' just consumed; returns (values, position after it)."""
+    vals = []
+    while True:
+        m = _TOK.match(text, pos)
+        if not m:
+            raise ValueError("STEP: cannot read at %d" % pos)
+        pos = m.end()
+        ref, st, en, num, word, dollar, star, op, cl, comma = m.groups()
+        if cl:
+            return vals, pos
+        if comma:
+            continue
+        if ref:
+            vals.append(Ref(int(ref[1:])))
+        elif st is not None:
+            vals.append(_string(st))
+        elif en:
+            vals.append(Enum(en[1:-1]))
+        elif num:
+            vals.append(float(num) if ("." in num or "e" in num.lower()) else int(num))
+        elif dollar:
+            vals.append(None)
+        elif star:
+            vals.append("*")
+        elif op:
+            sub, pos = _list(text, pos)
+            vals.append(sub)
+        elif word:
+            m2 = re.compile(r"\s*\(").match(text, pos)
+            if not m2:
+                raise ValueError("STEP: %s without arguments" % word)
+            sub, pos = _list(text, m2.end())
+            vals.append(Typed(word.upper(), sub[0] if sub else None))
+
+
+def _parse(text):
+    """{id: entity} — through the IFC importer's reader (bim/ifc_read.py) when this build has it."""
+    try:
+        from . import ifc_read
+    except ImportError:
+        return parse_minimal(text)
+    return ifc_read.parse_step(text).by_id
+
+
+def _plain(v):
+    """A typed / real / enum value as plain Python (str, int, float, bool), lists element-wise."""
+    k = type(v).__name__
+    if k == "Typed":
+        return _plain(v.value)
+    if k == "Real":
+        return v.value
+    if k == "Enum":
+        return {"T": True, "F": False}.get(v.value, v.value)
+    if isinstance(v, (list, tuple)):
+        return [_plain(x) for x in v]
+    return v
+
+
+def _rid(v):
+    return v.id if type(v).__name__ == "Ref" else None
+
+
+def bench_from_ifc(text):
+    """The apk.bim.bench/1 document a bench model projects (bench occurrences only; registry ones are skipped)."""
+    E = _parse(text)
+    ty = {i: e.type.upper() for i, e in E.items()}
+
+    def arg(i, n):
+        a = E[i].args
+        return a[n] if n < len(a) else None
+
+    def props_of(pdef):
+        e = E[pdef]
+        out = {}
+        if ty[pdef] == "IFCPROPERTYSET":
+            members = e.args[4]
+        elif ty[pdef] == "IFCELEMENTQUANTITY":
+            members = e.args[5]
+        else:
+            return out
+        for r in members or []:
+            p = E[_rid(r)]
+            t = ty[p.id]
+            if t == "IFCPROPERTYSINGLEVALUE":
+                out[p.args[0]] = _plain(p.args[2])
+            elif t in ("IFCPROPERTYLISTVALUE", "IFCPROPERTYENUMERATEDVALUE"):
+                out[p.args[0]] = _plain(p.args[2] or [])
+            elif t.startswith("IFCQUANTITY"):
+                out[p.args[0]] = _plain(p.args[3])
+        return out
+
+    sets, owner, nested, group_of, rels = {}, {}, {}, {}, []
+    for i in sorted(E):
+        t = ty[i]
+        if t == "IFCRELDEFINESBYPROPERTIES":
+            pdef = _rid(arg(i, 5))
+            name = E[pdef].args[2]
+            p = props_of(pdef)
+            for o in arg(i, 4) or []:
+                sets.setdefault(_rid(o), {}).setdefault(name, {}).update(p)
+        elif t == "IFCRELNESTS":
+            o = _rid(arg(i, 4))
+            kids = [_rid(x) for x in arg(i, 5) or []]
+            nested.setdefault(o, []).extend(kids)
+            for k in kids:
+                owner[k] = o
+        elif t == "IFCRELASSIGNSTOGROUP":
+            g = _rid(arg(i, 6))
+            if ty.get(g) == "IFCGROUP":
+                for o in arg(i, 4) or []:
+                    group_of[_rid(o)] = E[g].args[2]
+        elif t == "IFCRELCONNECTSPORTS":
+            rels.append(i)
+
+    def drop_none(d):
+        return {k: v for k, v in d.items() if v is not None}
+
+    project = next(i for i in sorted(E) if ty[i] == "IFCPROJECT")
+    meta = sets.get(project, {}).get("APK_Bench", {})
+    doc = drop_none({"schema": meta.get("Schema"), "name": E[project].args[2], "seeded_from": meta.get("SeededFrom"),
+                     "units": meta.get("Units")})
+    instances, ref_of, pin_name = [], {}, {}
+    for i in sorted(E):
+        bi = sets.get(i, {}).get("APK_BenchInstance")
+        if bi is None:
+            continue
+        e = E[i]
+        ref = e.args[7]
+        ref_of[i] = ref
+        ident_set = sets[i].get("APK_Identity", {})
+        ids = ident_set.get("AnnouncedIds") or []
+        identity = drop_none({"serial": sets[i].get("Pset_ManufacturerOccurrence", {}).get("SerialNumber"),
+                              "mac": ident_set.get("MacAddress"), "uuid": ids[0] if ids else None,
+                              "usb": ident_set.get("UsbSerial"), "by_id": ident_set.get("UsbById"),
+                              "read": ident_set.get("IdentityRead")})
+        sheet = drop_none({"x": bi.get("SheetX"), "y": bi.get("SheetY"), "w": bi.get("SheetWidth"), "h": bi.get("SheetHeight")})
+        inst = drop_none({"ref": ref, "name": e.args[2], "part": bi.get("Part"), "group": group_of.get(i),
+                          "kind": bi.get("Kind"), "identity": identity or None, "make": bi.get("Make"),
+                          "brand": bi.get("Brand"), "icon": bi.get("Icon"), "about": e.args[3],
+                          "no_live": bi.get("NoLive"), "same_box_as": bi.get("SameBoxAs"), "declared": bi.get("Declared"),
+                          "sheet": sheet or None})
+        terms = []
+        for p in nested.get(i, []):
+            T = sets.get(p, {}).get("APK_Terminal", {})
+            if not T.get("Pin"):
+                continue
+            pin_name[T["Pin"]] = E[p].args[2]
+            tsheet = drop_none({"dx": T.get("SheetDx"), "dy": T.get("SheetDy")})
+            terms.append(drop_none({
+                "pin": T["Pin"], "id": T.get("TerminalId"), "side": T.get("Side"),
+                "index": sets[p].get("Pset_DistributionPortCommon", {}).get("PortNumber"), "terminal": E[p].args[2],
+                "domain": T.get("Domain"), "signal": E[p].args[3], "node": T.get("Node"), "status": T.get("Status"),
+                "sheet": tsheet or None, "point": T.get("CapturePointPath"), "topic": T.get("CapturePoint"),
+                "group": T.get("Group"), "connector": T.get("Connector"), "bay": T.get("PatchBay"),
+                "card": T.get("Card"), "link": T.get("Link")}))
+        inst["terminals"] = terms
+        instances.append(inst)
+    doc["instances"] = instances
+
+    def end(port):
+        dev = owner.get(port)
+        ref = ref_of.get(dev)
+        T = sets.get(port, {}).get("APK_Terminal", {})
+        fan = T.get("FansOutOf")
+        if T.get("Pin"):
+            return {"ref": ref, "pin": T["Pin"], "terminal": E[port].args[2]}
+        if fan and fan.startswith("port:"):
+            return {"ref": ref, "port": fan[5:]}
+        if fan:
+            return {"ref": ref, "pin": fan, "terminal": pin_name.get(fan)}
+        return {"ref": ref, "port": E[port].args[2]}
+
+    conns, seen = [], {}
+    for i in rels:
+        cid, why = E[i].args[2], E[i].args[3]
+        pa, pb = _rid(E[i].args[4]), _rid(E[i].args[5])
+        cab_a, cab_b = owner.get(pa), owner.get(pb)
+        cable = next((c for c in (cab_a, cab_b) if ty.get(c) == "IFCCABLESEGMENT" and c not in ref_of), None)
+        if cable is None:
+            C = sets.get(pa, {}).get("APK_Connection", {})
+            conns.append(drop_none({"id": cid, "kind": C.get("Kind"), "medium": C.get("Medium"), "domain": C.get("Domain"),
+                                    "why": why, "a": end(pa), "b": end(pb)}))
+            continue
+        row = seen.get(cable)
+        if row is None:
+            C = sets.get(cable, {}).get("APK_Connection", {})
+            Q = sets.get(cable, {}).get("Qto_CableSegmentBaseQuantities", {})
+            cab = drop_none({"part": C.get("CablePart"), "tag": E[cable].args[7], "length_mm": Q.get("Length"),
+                             "status": C.get("CableStatus"), "colour": C.get("CableColour")})
+            row = seen[cable] = drop_none({"id": cid, "kind": C.get("Kind"), "medium": C.get("Medium"),
+                                           "domain": C.get("Domain"), "why": why, "cable": cab or None})
+            conns.append(row)
+        if cab_b == cable:    # device a -> cable A
+            row["a"] = end(pa)
+        else:                 # cable B -> device b
+            row["b"] = end(pb)
+    doc["connections"] = conns
+    return doc
