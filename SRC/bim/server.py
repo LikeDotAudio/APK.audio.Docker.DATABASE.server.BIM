@@ -19,6 +19,9 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/parts/<maker>/<model>.oca      the OcaBin the OS BIM window reads
   GET    /api/bim/schema                         categories, sides, domains
   GET    /api/bim/tree[?stage=declared,seeded]   the library as category › maker with counts (Library Equipment)
+  GET    /api/bim/search?q=&category=&maker=&stage=&page=&per=
+                                                 THE LIBRARY BROWSER'S QUERY: one page {total, page, pages, parts}
+                                                 of parts as the CAD draws them, searched here (ROAD-3570)
   GET    /api/bim/parts?view=ports&<filters>     each part as the CAD draws it: id, names, stage, ports (limit ≤ 5000)
   GET    /api/bim/instances[?state=online,graveyard,remembered]
                                                  the bench's devices, each tied to its part, kept after they die
@@ -56,6 +59,7 @@ import threading
 
 from . import ifc, part as P, render
 from .bench import Bench
+from . import libraryapp
 from .instances import Instances
 from .panels import BusPanels, _key as fold
 from .store import Library
@@ -145,7 +149,8 @@ class Handler(BaseHTTPRequestHandler):
             target = UI_DIR / name
             if "/" in name or not target.is_file():
                 return self._error(404, "no such ui file")
-            ctype = "text/javascript; charset=utf-8" if name.endswith(".js") else "text/css; charset=utf-8"
+            ctype = ("text/javascript; charset=utf-8" if name.endswith(".js")
+                     else "text/html; charset=utf-8" if name.endswith(".html") else "text/css; charset=utf-8")
             return self._send(200, target.read_bytes(), ctype, "max-age=60")
         if path in ("/", "/health"):
             return self._send(200, {"ok": True, "parts": len(lib.parts), "library": str(lib.root),
@@ -169,6 +174,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/facets":
             raw = qs.get("facet_limit", [""])[0]
             return self._send(200, lib.facets(filters(qs), int(raw) if raw.isdigit() else None))
+        if path == "/search":
+            # the library app's search (libraryapp.py) — one body for 8150 and 8160
+            try:
+                return self._send(200, libraryapp.search_body(lib, {k: v[0] for k, v in qs.items()}))
+            except ValueError:
+                return self._error(400, "page and per are whole numbers")
         if path == "/tree":
             stages = tuple(v for raw in qs.get("stage", [",".join(P.LIBRARY_STAGES)]) for v in raw.split(",") if v)
             return self._send(200, lib.tree(stages))
@@ -315,6 +326,11 @@ def main(argv=None):
         threading.Thread(target=Handler.instances.run_forever, name="instances", daemon=True).start()
     Handler.bench = Bench(Handler.library, os.environ.get("APK_BIM_STATE", "state"),
                           os.environ.get("APK_BIM_BENCH_SEED", str(SEED)), Handler.instances)
+    # THE LIBRARY APP on its own port (ROAD-3570): read-only page + API + socket. 0 switches it off.
+    app_port = int(os.environ.get("APK_BIM_LIBRARY_PORT", "8160") or 0)
+    if app_port:
+        libraryapp.serve(Handler.library, app_port, args.host)
+        print(f"BIM library app on :{app_port}/library (read-only)", flush=True)
     print(f"BIM library: {len(Handler.library.parts)} parts from {args.library} on :{args.port}", flush=True)
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
 

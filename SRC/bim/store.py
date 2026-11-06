@@ -187,6 +187,128 @@ class Library:
             row["label"] = names.get(row["value"], row["value"])
         return out
 
+    # ---- the library browser's query: facets and counts, server-side (ROAD-3570) ----
+    # The filter drawer's columns. Each part's values are worked out once per part
+    # object (a save or a reload makes a new object, so the cache cannot go stale).
+    FACETS = ("category", "maker", "stage", "class", "connector", "domain", "side",
+              "port_count", "rack_units", "power", "panel", "protocols", "protocol")
+    SORTS_LIBRARY = {
+        "model": lambda p: ((p.get("model") or "").lower(), (p.get("manufacturer") or "").lower()),
+        "maker": lambda p: ((p.get("manufacturer") or "").lower(), (p.get("model") or "").lower()),
+        "ports": lambda p: (-sum(max(1, int(x.get("count") or 1)) for x in p.get("ports") or []), (p.get("model") or "").lower()),
+        "recent": lambda p: tuple(-ord(c) for c in (p.get("updated_at") or "")[:19]),
+    }
+
+    @staticmethod
+    def _bucket(n, edges, unit=""):
+        for lo, hi in edges:
+            if lo <= n <= hi:
+                return f"{lo}–{hi}{unit}" if hi < 10 ** 9 else f"{lo}+{unit}"
+        return None
+
+    def facet_values(self, part):
+        cache = self.__dict__.setdefault("_facet_cache", {})
+        hit = cache.get(part.get("id"))
+        if hit and hit[0] is part:
+            return hit[1]
+        ports = part.get("ports") or []
+        n = sum(max(1, int(x.get("count") or 1)) for x in ports)
+        side = lambda x: ("power" if x.get("domain") == "power" or x.get("side") == "supply" else
+                          "control" if x.get("domain") == "control" else
+                          "in" if x.get("side") == "input" else "out")
+        ru = (part.get("physical") or {}).get("rack_units")
+        watts = (part.get("power") or {}).get("watts")
+        speaks = [s.get("part") for s in ((part.get("protocols") or {}).get("speaks") or []) if isinstance(s, dict) and s.get("part")]
+        v = {
+            "category": {part.get("category") or "Other"},
+            "maker": {part.get("maker") or ""},
+            "stage": {part.get("stage") or "stub"},
+            "class": {part.get("class")} if part.get("class") else {"(none)"},
+            "connector": {x.get("connector") for x in ports if x.get("connector")} or {"(none)"},
+            "domain": {x.get("domain") for x in ports if x.get("domain")} or {"(none)"},
+            "side": {side(x) for x in ports} or {"(no ports)"},
+            "port_count": {self._bucket(n, ((0, 0), (1, 4), (5, 16), (17, 64), (65, 10 ** 9)), " ports")},
+            "rack_units": {f"{ru} RU"} if ru else {"not rack"},
+            "power": {self._bucket(float(watts), ((0, 9.99), (10, 99.99), (100, 499.99), (500, 10 ** 9)), " W")
+                      .replace(".99", "") if watts else "unknown"},
+            "panel": {"has panel" if part.get("panel") else "no panel"},
+            "protocols": {"has protocols" if speaks else "no protocols"},
+            "protocol": set(speaks) or {"(none)"},
+        }
+        cache[part.get("id")] = (part, v)
+        return v
+
+    def library_query(self, q="", filters=None, stages=None, page=1, per=60, sort="model"):
+        """THE LIBRARY BROWSER'S ONE QUERY (ROAD-3570), all server-side: the words of `q`
+        (every one in a part's haystack), the filter drawer's `filters` {facet: {values}}
+        (any value within a facet, every facet), the stages (declared + seeded unless
+        asked), one page sorted, and every facet's counts — each counted with every OTHER
+        facet's filter applied, so a column keeps showing what else it could be."""
+        stages = set(stages or P.LIBRARY_STAGES)
+        filters = {k: set(v) for k, v in (filters or {}).items() if k in self.FACETS and v}
+        want = [w for w in str(q or "").lower().split() if w]
+        with self.lock:
+            pool = [(pid, p) for pid, p in self.parts.items()
+                    if p.get("stage") in stages and all(w in self.hay.get(pid, "") for w in want)]
+        vals = [(pid, p, self.facet_values(p)) for pid, p in pool]
+        keep = lambda v, skip=None: all(v[f] & sel for f, sel in filters.items() if f != skip)
+        hits = [p for _, p, v in vals if keep(v)]
+        facets = {}
+        for f in self.FACETS:
+            c = Counter()
+            for _, _, v in vals:
+                if keep(v, f):
+                    c.update(v[f])
+            c.pop(None, None)
+            names = {k: (m.get("name") or k) for k, m in self.makers.items()} if f == "maker" else {}
+            rows = [{"value": k, "label": names.get(k, k), "count": n, "selected": k in filters.get(f, ())}
+                    for k, n in c.items()]
+            rows.sort(key=lambda r: (-r["count"], str(r["label"]).lower()) if f not in ("port_count", "power", "rack_units")
+                      else (str(r["value"]),))
+            facets[f] = rows
+        hits.sort(key=self.SORTS_LIBRARY.get(sort, self.SORTS_LIBRARY["model"]))
+        per = max(1, min(int(per), 500))
+        page = max(1, int(page))
+        total = len(hits)
+        return {"query": {"q": q or "", "filters": {k: sorted(v) for k, v in filters.items()}, "stages": sorted(stages), "sort": sort},
+                "total": total, "page": page, "per": per, "pages": max(1, -(-total // per)),
+                "parts": [P.block(p) for p in hits[(page - 1) * per: page * per]], "facets": facets,
+                "_all": hits}
+
+    def library_search(self, q="", category=None, maker=None, stages=None, page=1, per=60, sort="model", filters=None):
+        """GET /api/bim/search: library_query with category / maker as filters, without the
+        whole hit list (`_all`, kept for the CSV)."""
+        f = {k: set(v) for k, v in (filters or {}).items()}
+        if category:
+            f.setdefault("category", set()).add(category)
+        if maker:
+            f.setdefault("maker", set()).add(maker)
+        r = self.library_query(q, f, stages, page, per, sort)
+        r.pop("_all", None)
+        return r
+
+    def library_csv(self, q="", filters=None, stages=None, sort="model"):
+        """The whole filtered result as CSV — the drawer's 📥 Download Table."""
+        import csv
+        import io
+        r = self.library_query(q, filters, stages, 1, 1, sort)
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["id", "manufacturer", "model", "category", "class", "stage", "ports", "inputs", "outputs",
+                    "control", "power ports", "connectors", "rack_units", "watts", "panel", "protocols"])
+        for p in r["_all"]:
+            v = self.facet_values(p)
+            per = Counter()
+            for x in p.get("ports") or []:
+                per[("power" if x.get("domain") == "power" or x.get("side") == "supply" else "control" if x.get("domain") == "control"
+                     else "in" if x.get("side") == "input" else "out")] += max(1, int(x.get("count") or 1))
+            w.writerow([p.get("id"), p.get("manufacturer"), p.get("model"), p.get("category"), p.get("class") or "", p.get("stage"),
+                        sum(per.values()), per["in"], per["out"], per["control"], per["power"],
+                        "; ".join(sorted(v["connector"] - {"(none)"})), (p.get("physical") or {}).get("rack_units") or "",
+                        (p.get("power") or {}).get("watts") or "", "yes" if p.get("panel") else "",
+                        "; ".join(sorted(v["protocol"] - {"(none)"}))])
+        return buf.getvalue(), r["total"]
+
     def tree(self, stages):
         """The library as a tree: category › maker, with counts and how many are seeded —
         Library Equipment's left rail (ROAD-3568)."""

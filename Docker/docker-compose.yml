@@ -3,10 +3,15 @@
 # Normally started WITH the portal, which includes this file:
 #     docker compose -f 'PODS/POD.databus/DATABUS.Broker.MQTT/Docker/docker-compose.portal-broker.yml' up -d
 #
-# ⚠️ NO PORTS. The gateway (WEB.Traffic-Router) routes /api/bim/* here as
+# ⚠️ 8150 IS NOT PUBLISHED. The gateway (WEB.Traffic-Router) routes /api/bim/* here as
 #    `bim:8150` on the shared apk-audio network, and it is what puts the bench
 #    credential in front of every PUT and DELETE — the server has no auth of
-#    its own. Publishing 8150 would be a second, open door.
+#    its own. Publishing 8150 would be a second, open door; every write stays there.
+# ⚠️ 8160 IS PUBLISHED — the owner's exception, 2026-11-06 ("the library browser
+#    should be a url with its own socket"), like AES67's 8130 and Chromecast's
+#    8140: http://<host>:8160/library, the BIM library app (libraryapp.py) and its
+#    WebSocket, READ-ONLY by construction — its handler has no write route at all
+#    (PUT/POST/DELETE answer 405). APK_BIM_LIBRARY_PORT moves it; 0 switches it off.
 # ⚠️ THE LIBRARY IS THE CHECKOUT'S. SRC/library (its own git repo) is mounted
 #    read-write, so a save lands as a diff there; the container runs as the
 #    checkout's owner (APK_UID/APK_GID, default 1000) so it never leaves a
@@ -21,11 +26,14 @@ services:
       dockerfile: "Docker/Dockerfile"
     image: database-bim:local
     container_name: Storage-BIM
+    ports:
+      - "${APK_BIM_LIBRARY_PORT:-8160}:${APK_BIM_LIBRARY_PORT:-8160}"   # the read-only library app (above)
     restart: unless-stopped
     user: "${APK_UID:-1000}:${APK_GID:-1000}"
     environment:
       - APK_BIM_LIBRARY=/srv/bim/library
       - APK_BIM_PORT=8150
+      - APK_BIM_LIBRARY_PORT=${APK_BIM_LIBRARY_PORT:-8160}
       - APK_BIM_STATE=/srv/bim/state
       # The Discovery Engine's roster, through os-api's /discovery relay (instances.py).
       # Empty switches the instance registry off.

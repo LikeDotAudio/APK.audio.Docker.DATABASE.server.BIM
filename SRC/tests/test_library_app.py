@@ -1,0 +1,159 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+"""The library app on its own port (ROAD-3570): the page, the read-only API with the
+filter drawer's facets, the CSV, and the socket — query, stream, push, reconnect."""
+import base64
+import json
+import os
+import socket
+import sys
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from bim import libraryapp as A  # noqa: E402
+from bim import part as P  # noqa: E402
+from bim.store import Library  # noqa: E402
+
+
+def write(root, maker, model, category, **extra):
+    (root / maker).mkdir(exist_ok=True)
+    (root / maker / "_maker.json").write_text(json.dumps({"id": maker, "name": maker.title()}))
+    part = {"id": f"{maker}/{P.slug(model)}", "maker": maker, "manufacturer": maker.title(), "model": model,
+            "category": category, **extra}
+    (root / maker / f"{P.slug(model)}.bim.json").write_text(json.dumps(P.normalise(part)))
+
+
+class WS:
+    """A minimal RFC 6455 client: enough to talk to the library socket."""
+
+    def __init__(self, port):
+        self.s = socket.create_connection(("127.0.0.1", port), timeout=5)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.s.sendall((f"GET /library/ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                        f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+        head = b""
+        while b"\r\n\r\n" not in head:
+            head += self.s.recv(1)
+        assert b" 101 " in head and A.ws_accept(key).encode() in head, head
+        self.f = self.s.makefile("rb")
+
+    def send(self, obj):
+        data = json.dumps(obj).encode()
+        mask = os.urandom(4)
+        n = len(data)
+        head = bytes([0x81]) + (bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + n.to_bytes(2, "big"))
+        self.s.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+
+    def recv(self, until=None, timeout=5):
+        self.s.settimeout(timeout)
+        while True:
+            op, data = A.ws_read(self.f)
+            if op is None:
+                return None
+            msg = json.loads(data)
+            if until is None or msg.get("type") == until:
+                return msg
+
+    def close(self):
+        self.s.close()
+
+
+class LibraryApp(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        for i in range(30):
+            write(self.root, "keysight", f"K-{i:02d}", "Test & Measurement",
+                  ports=[{"group": "IN", "side": "input", "count": 2, "connector": "BNC", "domain": "signal"}],
+                  physical={"rack_units": 2} if i % 2 else {})
+        write(self.root, "acme", "Mixer 8", "Audio", ports=[{"group": "OUT", "side": "output", "connector": "XLR", "domain": "audio"}],
+              seeded={"fields": ["ports"]}, sources=["symbols-seed"])
+        self.lib = Library(self.root)
+        self.httpd, self.hub = A.serve(self.lib, 0, "127.0.0.1", every=0.2)
+        self.port = self.httpd.server_address[1]
+        self.base = f"http://127.0.0.1:{self.port}"
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.tmp.cleanup()
+
+    def get(self, path):
+        return urllib.request.urlopen(self.base + path, timeout=5)
+
+    def test_the_page_stands_alone(self):
+        r = self.get("/library")                # → /library/, where its relative files resolve
+        self.assertTrue(r.url.endswith("/library/"))
+        html = r.read().decode()
+        self.assertIn("text/html", r.headers["Content-Type"])
+        self.assertIn("<title>BIM Library</title>", html)
+        self.assertNotIn("/APK:OS", html)
+        self.assertNotIn("/FrontEnd", html)
+        self.assertEqual(self.get("/library/apk-bim-library.js").status, 200)
+
+    def test_facets_narrow_as_filters_apply(self):
+        allp = json.load(self.get("/api/bim/search?per=5"))
+        self.assertEqual(allp["total"], 31)
+        cats = {r["value"]: r["count"] for r in allp["facets"]["category"]}
+        self.assertEqual(cats, {"Test & Measurement": 30, "Audio": 1})
+        racked = json.load(self.get("/api/bim/search?per=5&f_rack_units=2%20RU"))
+        self.assertEqual(racked["total"], 15)
+        self.assertEqual({r["value"]: r["count"] for r in racked["facets"]["connector"]}, {"BNC": 15})
+        self.assertEqual({r["value"]: r["count"] for r in racked["facets"]["rack_units"]}, {"2 RU": 15, "not rack": 16},
+                         "a column is counted with every OTHER filter, so it still shows its alternatives")
+        seeded = json.load(self.get("/api/bim/search?f_stage=seeded"))
+        self.assertEqual([p["model"] for p in seeded["parts"]], ["Mixer 8"])
+        empty = json.load(self.get("/api/bim/search?q=nothing-like-it"))
+        self.assertEqual((empty["total"], empty["parts"]), (0, []))
+
+    def test_sort_and_csv_of_the_whole_filtered_result(self):
+        by_ports = json.load(self.get("/api/bim/search?sort=ports&per=1"))["parts"][0]
+        self.assertEqual(by_ports["maker"], "keysight")
+        r = self.get("/api/bim/search.csv?f_rack_units=2%20RU&per=1")
+        rows = r.read().decode().strip().splitlines()
+        self.assertIn("text/csv", r.headers["Content-Type"])
+        self.assertEqual(len(rows), 1 + 15, "every filtered part, not one page")
+
+    def test_read_only(self):
+        req = urllib.request.Request(self.base + "/api/bim/parts/acme/mixer-8", data=b"{}", method="PUT")
+        with self.assertRaises(urllib.error.HTTPError) as err:
+            urllib.request.urlopen(req)
+        self.assertEqual(err.exception.code, 405)
+
+    def test_the_socket_answers_queries_and_pushes_a_part_edit_and_reconnects(self):
+        ws = WS(self.port)
+        self.assertEqual(ws.recv("hello")["read_only"], True)
+        ws.send({"type": "search", "id": 1, "q": "k-0", "per": 50})
+        r = ws.recv("results")
+        self.assertEqual((r["id"], r["total"]), (1, 10))
+        ws.send({"type": "tree"})
+        self.assertEqual(ws.recv("tree")["total"], 31)
+        ws.send({"type": "put", "id": 9})
+        self.assertIn("read-only", ws.recv("error")["error"])
+        # a part edited in the library (a save through 8150, the same process) is pushed
+        part = dict(self.lib.get("acme/mixer-8"))
+        part["description"] = "edited"
+        self.lib.save(part)
+        msg = ws.recv("changed", timeout=5)
+        self.assertIn("acme/mixer-8", msg["ids"])
+        ws.close()
+        ws2 = WS(self.port)                     # reconnect: a fresh socket is served the same
+        ws2.recv("hello")
+        ws2.send({"type": "search", "id": 2, "filters": {"stage": ["seeded"]}})
+        self.assertEqual(ws2.recv("results")["parts"][0]["model"], "Mixer 8")
+        ws2.close()
+
+    def test_a_newer_query_supersedes_one_still_waiting(self):
+        conn = A.Connection(None, self.lib)
+        conn.offer({"type": "search", "id": 1})
+        conn.offer({"type": "search", "id": 2})
+        self.assertEqual(conn.pending["id"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

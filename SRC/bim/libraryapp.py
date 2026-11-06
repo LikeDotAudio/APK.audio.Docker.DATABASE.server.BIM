@@ -1,0 +1,373 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+"""THE BIM LIBRARY APP, ON ITS OWN PORT (ROAD-3570).
+
+The owner, 2026-11-06: "the library browser should be a url with its own socket",
+"it should be all contained inside the docker", "it should be part of the site,
+but also completely stand alone". So the container serves, on APK_BIM_LIBRARY_PORT
+(8160, published — an owner-approved exception to the no-port rule, like AES67's
+8130 and Chromecast's 8140), ONE read-only app:
+
+    GET  /library                       the app (ui/library.html) — a whole page, no shell behind it
+    GET  /library/<file>                its script, style and tokens (ui/, a fixed list)
+    GET  /library/ws                    THE SOCKET (RFC 6455): queries up, pages back, and
+                                        pushes when a part changes in the library
+    GET  /api/bim/search?q=&category=&maker=&stage=&page=&per=&sort=&f_<facet>=a,b
+                                        one page and every facet's counts, searched here
+    GET  /api/bim/search.csv?…          the whole filtered result as CSV (the drawer's download)
+    GET  /api/bim/tree                  category › maker with counts
+    GET  /api/bim/parts/<maker>/<model>[.svg|.json]   a part's views
+    GET  /api/bim/health
+
+NOTHING ELSE, and no write of any kind: PUT, POST and DELETE answer 405 here. The
+library is edited through BIM's own 8150, which stays unpublished behind the gateway
+and its bench credential.
+
+THE SOCKET speaks JSON text frames:
+
+    up    {"type": "search", "id": n, "q", "category", "maker", "stage", "page", "per"}
+          {"type": "tree"}
+    down  {"type": "results", "id": n, ...the same body as GET /search}
+          {"type": "tree", ...the same body as GET /tree}
+          {"type": "changed", "ids": [...]}      a part was added, edited, re-staged or removed
+
+A connection answers only its newest query: one sent while an older one waits replaces
+it (the browser debounces as the user types and drops superseded ids itself too).
+Standard library only, like the rest of the server.
+"""
+import base64
+import hashlib
+import json
+import os
+import re
+import socket
+import struct
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+from . import part as P
+from . import render
+
+UI_DIR = Path(__file__).resolve().parent / "ui"
+APP_FILES = {"apk-bim-library.js": "text/javascript; charset=utf-8",
+             "apk-bim-library.css": "text/css; charset=utf-8",
+             "library.html": "text/html; charset=utf-8"}
+WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+PART_RE = re.compile(r"^/api/bim/parts/([a-z0-9-]+)/([a-z0-9-]+)(\.svg|\.json)?$")
+
+
+def filters_of(q):
+    """The filter drawer's selection: f_<facet>=a,b (HTTP) or "filters": {facet: [..]} (socket)."""
+    out = {}
+    raw = q.get("filters")
+    if isinstance(raw, dict):
+        out = {k: {str(x) for x in (v if isinstance(v, list) else [v]) if str(x)} for k, v in raw.items()}
+    for k, v in q.items():
+        if k.startswith("f_") and v:
+            out.setdefault(k[2:], set()).update(x for x in str(v).split(",") if x)
+    return {k: v for k, v in out.items() if v}
+
+
+def search_body(lib, q):
+    """One page, with every facet's counts — the one search GET /api/bim/search and the socket share."""
+    stages = tuple(v for v in str(q.get("stage") or ",".join(P.LIBRARY_STAGES)).split(",") if v)
+    return lib.library_search(str(q.get("q") or ""), q.get("category") or None, q.get("maker") or None,
+                              stages, int(q.get("page") or 1), int(q.get("per") or 60),
+                              str(q.get("sort") or "model"), filters_of(q))
+
+
+def csv_body(lib, q):
+    stages = tuple(v for v in str(q.get("stage") or ",".join(P.LIBRARY_STAGES)).split(",") if v)
+    f = filters_of(q)
+    if q.get("category"):
+        f.setdefault("category", set()).add(q["category"])
+    if q.get("maker"):
+        f.setdefault("maker", set()).add(q["maker"])
+    return lib.library_csv(str(q.get("q") or ""), f, stages, str(q.get("sort") or "model"))
+
+
+def tree_body(lib):
+    return lib.tree(P.LIBRARY_STAGES)
+
+
+# ---------------------------------------------------------------- the socket
+
+
+def ws_accept(key):
+    return base64.b64encode(hashlib.sha1((key + WS_GUID).encode()).digest()).decode()
+
+
+def ws_frame(text, opcode=0x1):
+    data = text.encode("utf-8") if isinstance(text, str) else text
+    n = len(data)
+    head = bytes([0x80 | opcode])
+    if n < 126:
+        head += bytes([n])
+    elif n < 65536:
+        head += bytes([126]) + struct.pack("!H", n)
+    else:
+        head += bytes([127]) + struct.pack("!Q", n)
+    return head + data
+
+
+def ws_read(rfile):
+    """→ (opcode, payload bytes), or (None, b"") when the peer has gone."""
+    head = rfile.read(2)
+    if len(head) < 2:
+        return None, b""
+    opcode = head[0] & 0x0F
+    masked = head[1] & 0x80
+    n = head[1] & 0x7F
+    if n == 126:
+        n = struct.unpack("!H", rfile.read(2))[0]
+    elif n == 127:
+        n = struct.unpack("!Q", rfile.read(8))[0]
+    if n > 1 << 20:
+        return None, b""          # a query is never a megabyte
+    mask = rfile.read(4) if masked else b"\0\0\0\0"
+    data = bytearray(rfile.read(n))
+    for i in range(len(data)):
+        data[i] ^= mask[i % 4]
+    return opcode, bytes(data)
+
+
+class Connection:
+    """One socket: answers only the newest waiting query, and takes pushes."""
+
+    def __init__(self, handler, lib):
+        self.handler, self.lib = handler, lib
+        self.lock = threading.Lock()
+        self.wait = threading.Condition()
+        self.pending = None
+        self.alive = True
+
+    def send(self, obj):
+        try:
+            with self.lock:
+                self.handler.wfile.write(ws_frame(json.dumps(obj, ensure_ascii=False)))
+                self.handler.wfile.flush()
+            return True
+        except OSError:
+            self.alive = False
+            return False
+
+    def offer(self, msg):
+        with self.wait:
+            self.pending = msg          # a newer query replaces one still waiting
+            self.wait.notify()
+
+    def work(self):
+        while self.alive:
+            with self.wait:
+                while self.alive and self.pending is None:
+                    self.wait.wait(1.0)
+                msg, self.pending = self.pending, None
+            if not msg:
+                continue
+            try:
+                if msg.get("type") == "tree":
+                    self.send(dict(tree_body(self.lib), type="tree"))
+                elif msg.get("type") == "search":
+                    self.send(dict(search_body(self.lib, msg), type="results", id=msg.get("id")))
+                else:
+                    self.send({"type": "error", "id": msg.get("id"), "error": "read-only: search and tree only"})
+            except (ValueError, TypeError) as exc:
+                self.send({"type": "error", "id": msg.get("id"), "error": str(exc)})
+
+
+class Hub:
+    """Every open socket, and the watch that tells them a part changed."""
+
+    def __init__(self, lib, every=2.0):
+        self.lib, self.every = lib, every
+        self.conns = set()
+        self.lock = threading.Lock()
+        self.seen = self._fingerprint()
+
+    def _fingerprint(self):
+        with self.lib.lock:
+            return {pid: (p.get("updated_at"), p.get("stage"), id(p)) for pid, p in self.lib.parts.items()}
+
+    def add(self, conn):
+        with self.lock:
+            self.conns.add(conn)
+
+    def drop(self, conn):
+        with self.lock:
+            self.conns.discard(conn)
+
+    def broadcast(self, obj):
+        with self.lock:
+            conns = list(self.conns)
+        for c in conns:
+            if not c.send(obj):
+                self.drop(c)
+
+    def check(self):
+        """Pick up what changed — a save through 8150 in this process, or a git pull on disk."""
+        self.lib.maybe_reload()
+        now = self._fingerprint()
+        changed = sorted({k for k in now if self.seen.get(k) != now[k]} | (set(self.seen) - set(now)))
+        self.seen = now
+        if changed:
+            self.broadcast({"type": "changed", "ids": changed[:500], "count": len(changed), "at": int(time.time())})
+        return changed
+
+    def run_forever(self):
+        while True:
+            time.sleep(self.every)
+            try:
+                self.check()
+            except Exception:  # noqa: BLE001 — a bad read must not stop the watch
+                pass
+
+
+# ---------------------------------------------------------------- the app
+
+
+class LibraryHandler(BaseHTTPRequestHandler):
+    library = None
+    hub = None
+    server_version = "APK-BIM-Library/1"
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt, *args):
+        if os.environ.get("APK_BIM_LOG"):
+            super().log_message(fmt, *args)
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8", cache="no-cache"):
+        if not isinstance(body, (bytes, str)):
+            body = json.dumps(body, ensure_ascii=False)
+        if isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", cache)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _error(self, code, message):
+        self._send(code, {"error": message, "status": code,
+                          "code": {400: "bad_input", 404: "http_not_found", 405: "bad_input"}.get(code, "http_server_error")})
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def _refuse(self):
+        self._error(405, "the library app is read-only; the library is edited through BIM itself (8150, behind the gateway)")
+
+    do_PUT = do_POST = do_DELETE = do_PATCH = _refuse
+
+    def do_GET(self):
+        url = urlsplit(self.path)
+        path = unquote(url.path).rstrip("/") or "/"
+        qs = {k: v[0] for k, v in parse_qs(url.query).items()}
+        lib = self.library
+        raw = unquote(url.path)
+        if raw in ("/", "/library"):
+            # the page's files are relative to /library/ — so the page is there
+            self.send_response(301)
+            self.send_header("Location", "/library/" + (f"?{url.query}" if url.query else ""))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return None
+        if raw == "/library/":
+            return self._send(200, (UI_DIR / "library.html").read_bytes(), APP_FILES["library.html"])
+        if path == "/library/ws":
+            return self._socket()
+        if path.startswith("/library/"):
+            name = path[len("/library/"):]
+            if name in APP_FILES:
+                return self._send(200, (UI_DIR / name).read_bytes(), APP_FILES[name], "max-age=60")
+            return self._error(404, "no such app file")
+        lib.maybe_reload()
+        if path == "/api/bim/health":
+            return self._send(200, {"ok": True, "parts": len(lib.parts), "app": "library", "socket": "/library/ws"})
+        if path == "/api/bim/tree":
+            return self._send(200, tree_body(lib))
+        if path == "/api/bim/search.csv":
+            text, total = csv_body(lib, qs)
+            self.send_response(200)
+            body = text.encode("utf-8")
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="bim-library.csv"')
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(body)
+            return None
+        if path == "/api/bim/search":
+            try:
+                return self._send(200, search_body(lib, qs))
+            except (ValueError, TypeError):
+                return self._error(400, "page and per are whole numbers")
+        m = PART_RE.match(path)
+        if m:
+            p = lib.get(f"{m.group(1)}/{m.group(2)}")
+            if not p:
+                return self._error(404, "no such part")
+            if m.group(3) == ".svg":
+                return self._send(200, render.panel_svg(p), "image/svg+xml; charset=utf-8", "max-age=300")
+            return self._send(200, P.block(p) if qs.get("view") == "ports" else p)
+        return self._error(404, "the library app answers /library, /library/ws and the read-only /api/bim views")
+
+    def _socket(self):
+        key = self.headers.get("Sec-WebSocket-Key")
+        if not key or "websocket" not in (self.headers.get("Upgrade") or "").lower():
+            return self._error(400, "a WebSocket upgrade is expected here")
+        self.send_response(101, "Switching Protocols")
+        self.send_header("Upgrade", "websocket")
+        self.send_header("Connection", "Upgrade")
+        self.send_header("Sec-WebSocket-Accept", ws_accept(key))
+        self.end_headers()
+        self.wfile.flush()
+        self.close_connection = True
+        conn = Connection(self, self.library)
+        if self.hub:
+            self.hub.add(conn)
+        worker = threading.Thread(target=conn.work, daemon=True)
+        worker.start()
+        conn.send({"type": "hello", "parts": len(self.library.parts), "read_only": True})
+        try:
+            while conn.alive:
+                op, data = ws_read(self.rfile)
+                if op is None or op == 0x8:          # gone, or close
+                    break
+                if op == 0x9:                        # ping → pong
+                    with conn.lock:
+                        self.wfile.write(ws_frame(data, 0xA))
+                    continue
+                if op != 0x1:
+                    continue
+                try:
+                    msg = json.loads(data.decode("utf-8"))
+                except ValueError:
+                    conn.send({"type": "error", "error": "a message is one JSON object"})
+                    continue
+                if isinstance(msg, dict):
+                    conn.offer(msg)
+        except (OSError, socket.timeout):
+            pass
+        finally:
+            conn.alive = False
+            with conn.wait:
+                conn.wait.notify()
+            if self.hub:
+                self.hub.drop(conn)
+
+
+def serve(library, port, host="0.0.0.0", every=2.0):
+    """Start the app on its own port; → (server, hub). Threads are daemons."""
+    hub = Hub(library, every)
+    handler = type("BoundLibraryHandler", (LibraryHandler,), {"library": library, "hub": hub})
+    httpd = ThreadingHTTPServer((host, port), handler)
+    httpd.daemon_threads = True
+    threading.Thread(target=httpd.serve_forever, name="library-app", daemon=True).start()
+    threading.Thread(target=hub.run_forever, name="library-watch", daemon=True).start()
+    return httpd, hub

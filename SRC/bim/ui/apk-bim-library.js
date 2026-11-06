@@ -1,0 +1,596 @@
+// Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+// MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+/* THE BIM LIBRARY BROWSER — one component, three homes (ROAD-3570).
+
+   The owner (2026-11-06): "the library browser should be both inside the app
+   and inside the docker library", and "the app should be an API that searches
+   the DB and returns the data". So this is a THIN CLIENT of BIM's search:
+
+     GET {api}/tree     the library as category › maker, with counts (the rail)
+     GET {api}/search?q=&category=&maker=&page=&per=
+                        one page { total, page, pages, parts } searched in BIM
+
+   It sends the query and draws what comes back; it never loads the library.
+
+   ONE SOURCE. This file lives in DATABASE.server.BIM (SRC/bim/ui/), is served
+   by the container at /api/bim/ui/apk-bim-library.js (its own page, library.html,
+   uses it), and is vendored byte-identical by .apk.scripts/vendor_shared_web.py
+   (--check holds the copies) into:
+     PODS/POD.THIN/OS/vendor/apk-bim-library/                      Library Equipment
+     EDITORS.CAD.Like.audio/public/vendor/apk-bim-library/         the CAD's 📚 Library
+
+   THE STATIC FALLBACK. A page with no reachable BIM API (apk.audio,
+   cad.like.audio) passes `snapshot`: the folder build_os_manifests.py writes
+   (OS/system/bim/library/: tree.json and one file per category; the CAD
+   carries a vendored copy). Only then does this file filter in the page — a
+   category file for a category, every file for a search — and it says so
+   (`source: 'snapshot'`).
+
+   A classic script: it sets globalThis.APKBimLibrary, so a page can load it
+   with a <script> tag or `await import(url)` alike.
+
+     const browser = APKBimLibrary.mount(el, {
+       api: '/api/bim', snapshot: './system/bim/library/', per: 60, list: true,
+       onResults(r) {},   // { title, query, parts, page, pages, total, source }
+       onPart(part) {},   // a row clicked (list: true)
+       start: true,       // open on: true the whole library, 'first' the largest category, or a query
+     });
+     APKBimLibrary.schematic(parts, k)  // a page of parts as one host@1 schematic */
+
+(function (root) {
+    'use strict';
+
+    /* ---------------------------------------------------------- the data */
+
+    const join = (base, path) => `${String(base || '').replace(/\/$/, '')}/${path}`;
+    const words = (q) => String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const hay = (p) => `${p.id} ${p.manufacturer || ''} ${p.model || ''} ${p.name || ''} ${p.class || ''} ${p.category || ''}`.toLowerCase();
+
+    /* THE SOCKET (ROAD-3570): queries go up as the user types, pages come back, and
+       BIM pushes `changed` when a part is added, edited, re-staged or removed. A query
+       answered after a newer one was sent is dropped here (the server drops it too).
+       Reconnects with a back-off; until it is up, the plain GETs answer. */
+    function socket(url, onChanged) {
+        if (!url || typeof WebSocket === 'undefined') return null;
+        let ws = null;
+        let open = false;
+        let seq = 0;
+        let delay = 500;
+        const waiting = new Map();
+        const connect = () => {
+            try { ws = new WebSocket(url); } catch (err) { return; }
+            ws.onopen = () => { open = true; delay = 500; };
+            ws.onmessage = (ev) => {
+                let msg;
+                try { msg = JSON.parse(ev.data); } catch (err) { return; }
+                if (msg.type === 'changed') { if (onChanged) onChanged(msg); return; }
+                if (msg.type === 'tree' && waiting.has('tree')) { waiting.get('tree').resolve(msg); waiting.delete('tree'); return; }
+                const w = waiting.get(msg.id);
+                if (!w) return;
+                waiting.delete(msg.id);
+                if (msg.type === 'error') w.reject(new Error(msg.error)); else w.resolve(msg);
+            };
+            ws.onclose = () => {
+                open = false;
+                for (const [, w] of waiting) w.reject(new Error('the library socket closed'));
+                waiting.clear();
+                setTimeout(connect, delay);
+                delay = Math.min(delay * 2, 15000);
+            };
+        };
+        connect();
+        return {
+            get open() { return open; },
+            tree() {
+                return new Promise((resolve, reject) => { waiting.set('tree', { resolve, reject }); ws.send(JSON.stringify({ type: 'tree' })); });
+            },
+            search(q) {
+                const id = ++seq;
+                /* every older query is superseded: it resolves to null and is not drawn */
+                for (const [k, w] of waiting) if (k !== 'tree') { w.resolve(null); waiting.delete(k); }
+                return new Promise((resolve, reject) => {
+                    waiting.set(id, { resolve, reject });
+                    ws.send(JSON.stringify(Object.assign({ type: 'search', id }, q)));
+                });
+            }
+        };
+    }
+
+    /* the facets a block view can answer — the static fallback's columns */
+    const SNAPSHOT_FACETS = ['category', 'maker', 'stage', 'class', 'domain', 'side', 'port_count'];
+    const portSide = (x) => (x.domain === 'power' || x.side === 'supply' ? 'power' : x.domain === 'control' ? 'control'
+        : x.side === 'input' ? 'in' : 'out');
+    const portTotal = (p) => (p.ports || []).reduce((n, x) => n + Math.max(1, Number(x.count) || 1), 0);
+    function facetValues(p) {
+        const ports = p.ports || [];
+        const n = portTotal(p);
+        const bucket = n === 0 ? '0–0 ports' : n <= 4 ? '1–4 ports' : n <= 16 ? '5–16 ports' : n <= 64 ? '17–64 ports' : '65+ ports';
+        const set = (a, none) => { const u = Array.from(new Set(a.filter(Boolean))); return u.length ? u : [none]; };
+        return { category: [p.category || 'Other'], maker: [p.maker || ''], stage: [p.stage || 'stub'],
+                 class: [p.class || '(none)'], domain: set(ports.map((x) => x.domain), '(none)'),
+                 side: set(ports.map(portSide), '(no ports)'), port_count: [bucket] };
+    }
+    const byText = (f) => (a, b) => f(a).localeCompare(f(b));
+    const SNAPSHOT_SORTS = {
+        model: byText((p) => `${p.model || ''}\u0000${p.manufacturer || ''}`.toLowerCase()),
+        maker: byText((p) => `${p.manufacturer || ''}\u0000${p.model || ''}`.toLowerCase()),
+        ports: (a, b) => portTotal(b) - portTotal(a),
+        recent: byText((p) => `${p.model || ''}`.toLowerCase())
+    };
+
+    function source(opts) {
+        const api = opts.api === undefined ? '/api/bim' : opts.api;
+        const snap = opts.snapshot || null;
+        const files = new Map();
+        let tree = null;
+        const getJson = async (url) => {
+            const res = await fetch(url, { cache: 'no-store' });
+            if (!res.ok) throw new Error(`${url} — HTTP ${res.status}`);
+            return res.json();
+        };
+        let viaApi = !!api;
+        const sock = viaApi ? socket(opts.socket, opts.onChanged) : null;
+        const snapFile = async (name) => {
+            if (!files.has(name)) files.set(name, getJson(join(snap, name)));
+            return files.get(name);
+        };
+        return {
+            /* the whole filtered result as CSV: BIM writes it (search.csv); the snapshot is written here */
+            async csv(q) {
+                if (viaApi) {
+                    const qs = new URLSearchParams({ q: q.q || '', sort: q.sort || 'model' });
+                    if (q.category) qs.set('category', q.category);
+                    if (q.maker) qs.set('maker', q.maker);
+                    for (const [f, vals] of Object.entries(q.filters || {})) if (vals.length) qs.set(`f_${f}`, vals.join(','));
+                    const res = await fetch(`${join(api, 'search.csv')}?${qs}`);
+                    if (res.ok) return res.text();
+                }
+                const r = await this.search(Object.assign({}, q, { page: 1, per: 1 }));
+                const cell = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+                const rows = [['id', 'manufacturer', 'model', 'category', 'class', 'stage', 'ports']]
+                    .concat((r.all || r.parts).map((p) => [p.id, p.manufacturer, p.model, p.category, p.class, p.stage, portTotal(p)]));
+                return rows.map((row) => row.map(cell).join(',')).join('\n') + '\n';
+            },
+            get kind() { return viaApi ? (sock && sock.open ? 'socket' : 'api') : 'snapshot'; },
+            async tree() {
+                if (viaApi) {
+                    try { tree = sock && sock.open ? await sock.tree() : await getJson(join(api, 'tree')); return tree; } catch (err) {
+                        if (!snap) throw err;
+                        viaApi = false;
+                    }
+                }
+                tree = await snapFile('tree.json');
+                return tree;
+            },
+            async search(q) {
+                const per = Math.max(1, Number(q.per) || 60);
+                const page = Math.max(1, Number(q.page) || 1);
+                if (viaApi) {
+                    if (sock && sock.open) {
+                        const r = await sock.search({ q: q.q || '', category: q.category || '', maker: q.maker || '', page, per,
+                                                       sort: q.sort || 'model', filters: q.filters || {} });
+                        return r && Object.assign(r, { source: 'socket' });
+                    }
+                    const qs = new URLSearchParams({ q: q.q || '', page: String(page), per: String(per) });
+                    if (q.category) qs.set('category', q.category);
+                    if (q.maker) qs.set('maker', q.maker);
+                    if (q.sort) qs.set('sort', q.sort);
+                    for (const [f, vals] of Object.entries(q.filters || {})) if (vals.length) qs.set(`f_${f}`, vals.join(','));
+                    try { return Object.assign(await getJson(`${join(api, 'search')}?${qs}`), { source: 'api' }); } catch (err) {
+                        if (!snap) throw err;
+                        viaApi = false;
+                    }
+                }
+                /* the static site: the snapshot, filtered and faceted here — the only place this
+                   file filters; the snapshot carries the block view, so its facets are the ones
+                   a block can answer (no connector, rack, power or protocol columns) */
+                const t = tree || await snapFile('tree.json');
+                const cats = t.categories.filter((c) => !q.category || c.category === q.category);
+                const want = words(q.q);
+                let pool = [];
+                for (const c of cats) {
+                    const doc = await snapFile(c.file);
+                    pool = pool.concat((doc.items || []).filter((p) => (!q.maker || p.maker === q.maker)
+                        && want.every((w) => hay(p).includes(w))));
+                }
+                const filters = q.filters || {};
+                const vals = pool.map((p) => [p, facetValues(p)]);
+                const keep = (v, skip) => Object.entries(filters).every(([f, sel]) => f === skip || !sel.length || sel.some((x) => (v[f] || []).includes(x)));
+                const all = vals.filter(([, v]) => keep(v)).map(([p]) => p);
+                const facets = {};
+                for (const f of SNAPSHOT_FACETS) {
+                    const c = new Map();
+                    for (const [, v] of vals) if (keep(v, f)) for (const x of v[f]) c.set(x, (c.get(x) || 0) + 1);
+                    facets[f] = Array.from(c, ([value, count]) => ({ value, label: value, count, selected: (filters[f] || []).includes(value) }))
+                        .sort((a, b) => b.count - a.count || String(a.value).localeCompare(String(b.value)));
+                }
+                all.sort(SNAPSHOT_SORTS[q.sort] || SNAPSHOT_SORTS.model);
+                const total = all.length;
+                return { query: q, total, page, per, pages: Math.max(1, Math.ceil(total / per)), facets, all,
+                         parts: all.slice((page - 1) * per, page * per), source: 'snapshot' };
+            }
+        };
+    }
+
+    /* --------------------------------------------- a page as BIM blocks */
+
+    const LAYOUT = { rowWidth: 2400, gap: 36, bandGap: 160, groupPad: 24 };
+
+    /* The size the CAD's partToDefinition gives a part (EDITORS.CAD.Like.audio
+       src/flow/bimPart.ts): a group of N as min(N, 16) ports on its role's side. */
+    function blockSize(part) {
+        const per = { input: 0, output: 0, control: 0, power: 0 };
+        for (const p of (part && part.ports) || []) {
+            const side = p.domain === 'power' || p.side === 'supply' ? 'power'
+                : p.domain === 'control' ? 'control' : p.side === 'input' ? 'input' : 'output';
+            per[side] += Math.min(Math.max(1, Number(p.count) || 1), 16);
+        }
+        return { w: Math.max(80, Math.max(per.control, per.power, 3) * 14),
+                 h: Math.max(40, Math.max(per.input, per.output, 2) * 10) };
+    }
+
+    function label(part) {
+        const name = part.name || `${part.manufacturer || ''} ${part.model || ''}`.trim() || part.id;
+        return part.stage === 'seeded' ? `⚠ seeded — unverified · ${name}` : name;
+    }
+
+    const hash = (text) => {
+        let h = 0x811c9dc5;
+        for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+        return (h >>> 0).toString(16);
+    };
+
+    /* A page of parts as one host@1 `schematic`: makers as groups (a maker's seeded
+       parts a group of their own), blocks in rows; the CAD builds each block from
+       the part. → { message, box } with box the page's extent in mm. */
+    function schematic(parts, k, opts) {
+        const scale = k || 1;
+        const key = (opts && opts.key) || 'library-parts';
+        const placements = [];
+        const groups = [];
+        const used = new Map();
+        const bands = new Map();
+        for (const part of parts) {
+            const id = `${part.maker || ''}${part.stage === 'seeded' ? '|seeded' : ''}`;
+            if (!bands.has(id)) bands.set(id, []);
+            bands.get(id).push(part);
+        }
+        let y = 0;
+        let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+        for (const [id, list] of bands) {
+            const seeded = id.endsWith('|seeded');
+            groups.push({ id, name: `${list[0].manufacturer || list[0].maker}${seeded ? ' · seeded — unverified' : ''} · ${list.length}`,
+                          labelWidth: LAYOUT.rowWidth * scale });
+            let x = 0;
+            let rowH = 0;
+            for (const part of list) {
+                const s = blockSize(part);
+                if (x > 0 && x + s.w > LAYOUT.rowWidth) { x = 0; y -= rowH + LAYOUT.gap * 2; rowH = 0; }
+                used.set(part.id, part);
+                placements.push({ ref: part.id, part: part.id, at: [(x + s.w / 2) * scale, (y - s.h / 2) * scale],
+                                  group: id, name: label(part), size: [s.w * scale, s.h * scale] });
+                x1 = Math.min(x1, x); x2 = Math.max(x2, x + s.w);
+                y1 = Math.min(y1, y - s.h); y2 = Math.max(y2, y);
+                x += s.w + LAYOUT.gap * 2;
+                rowH = Math.max(rowH, s.h);
+            }
+            y -= rowH + LAYOUT.bandGap;
+        }
+        const message = { key, hash: hash(JSON.stringify([scale, (opts && opts.page) || '', placements.map((p) => [p.ref, p.name]), groups])),
+                          layer: (opts && opts.layer) || 'Library · BIM blocks', parts: Array.from(used.values()),
+                          placements, connections: [], groups };
+        const air = LAYOUT.groupPad * 2;
+        return { message, box: placements.length ? { x1: x1 - air, y1: y1 - air, x2: x2 + air, y2: y2 + air } : null };
+    }
+
+    /* ----------------------------------------------------------- the UI */
+
+    /* ------------------------------------------- the parametric filter drawer
+       A Digi-Key-style drawer (the owner's reference, ROAD-3570): flies in from the
+       right over a backdrop, Esc or ✕ closes it. Header: breadcrumb and title. Top:
+       Search Within, the live Results count, Stacked / Scrolling columns. A column per
+       facet — its head, its own Search Filter, a checkbox list with counts that narrow
+       as boxes are ticked (BIM counts them: each column with every OTHER filter
+       applied). Bottom: Apply All, Clear / Reset, Showing N of M, Sort By, 📥 Download
+       Table (CSV of the whole filtered result). */
+    const FACET_HEADS = {
+        category: 'Category', maker: 'Maker', stage: 'Stage', class: 'Class', connector: 'Connector type',
+        domain: 'Signal domain', side: 'Port side', port_count: 'Port count', rack_units: 'Rack units',
+        power: 'Power', panel: 'Has panel', protocols: 'Has protocols', protocol: 'Protocol'
+    };
+    const valueLabel = (f, row) => (f === 'stage' && row.value === 'seeded' ? 'seeded — unverified' : String(row.label || row.value));
+
+    function filterDrawer(doc, hooks) {
+        const make = (tag, cls, text) => {
+            const e = doc.createElement(tag);
+            if (cls) e.className = cls;
+            if (text !== undefined) e.textContent = text;
+            return e;
+        };
+        const backdrop = make('div', 'abl-drawer-backdrop');
+        const aside = make('aside', 'abl-drawer');
+        aside.setAttribute('aria-label', 'Parametric part filter');
+        aside.innerHTML = `
+            <div class="abl-drawer-head">
+              <div><div class="abl-crumbs">BIM Library <span>›</span> Parts <span>›</span> <strong class="abl-crumb-last"></strong></div>
+                   <h2 class="abl-drawer-title">Parametric Part Filter</h2></div>
+              <button type="button" class="abl-drawer-close" title="Close (Esc)">✕ Close</button>
+            </div>
+            <div class="abl-drawer-top">
+              <div class="abl-within"><input type="search" class="abl-within-input" placeholder="Search Within (model, maker, class…)" autocomplete="off"><span>🔍</span></div>
+              <div class="abl-count">Results: <strong class="abl-count-top">…</strong></div>
+              <div class="abl-modes"><span>Filters</span><div class="abl-mode-group">
+                <button type="button" class="abl-mode" data-mode="stacked">Stacked</button>
+                <button type="button" class="abl-mode is-on" data-mode="scrolling">Scrolling</button></div></div>
+            </div>
+            <div class="abl-cols mode-scrolling"></div>
+            <div class="abl-drawer-actions">
+              <div class="abl-actions-left">
+                <button type="button" class="abl-apply">Apply All</button>
+                <button type="button" class="abl-reset">Clear / Reset</button>
+                <span class="abl-count"><strong class="abl-count-bottom">…</strong> Results</span>
+              </div>
+              <div class="abl-actions-right">
+                <span class="abl-showing"></span>
+                <label class="abl-sort">Sort By: <select class="abl-sort-select">
+                  <option value="model">Model (A → Z)</option><option value="maker">Maker (A → Z)</option>
+                  <option value="ports">Port count (most first)</option><option value="recent">Recently changed</option></select></label>
+                <button type="button" class="abl-download" title="Download the whole filtered result as CSV">📥 Download Table</button>
+              </div>
+            </div>`;
+        doc.body.append(backdrop, aside);
+        const $ = (sel) => aside.querySelector(sel);
+        const cols = $('.abl-cols');
+        let picked = {};
+        let within = '';
+        let timer = 0;
+        let seq = 0;
+
+        const drawColumns = (r) => {
+            $('.abl-count-top').textContent = r.total;
+            $('.abl-count-bottom').textContent = r.total;
+            const cur = hooks.current();
+            $('.abl-showing').innerHTML = `Showing <strong>${cur.last ? cur.last.parts.length : 0}</strong> of ${r.total} Parts`;
+            const scroll = {};
+            cols.querySelectorAll('.abl-col-list').forEach((l) => { scroll[l.dataset.facet] = l.scrollTop; });
+            const filterText = {};
+            cols.querySelectorAll('.abl-col-search').forEach((i) => { filterText[i.dataset.facet] = i.value; });
+            cols.innerHTML = '';
+            for (const f of Object.keys(FACET_HEADS)) {
+                const rows = (r.facets || {})[f];
+                if (!rows || !rows.length) continue;
+                const col = make('div', 'abl-col');
+                col.dataset.col = f;
+                const head = make('div', 'abl-col-head', FACET_HEADS[f]);
+                const n = (picked[f] || []).length;
+                if (n) head.append(make('span', 'abl-col-n', String(n)));
+                const sb = make('div', 'abl-col-search-box');
+                const si = make('input', 'abl-col-search');
+                si.placeholder = 'Search Filter';
+                si.dataset.facet = f;
+                si.value = filterText[f] || '';
+                sb.append(si);
+                const listEl = make('div', 'abl-col-list');
+                listEl.dataset.facet = f;
+                for (const row of rows) {
+                    const item = make('label', 'abl-col-item');
+                    const on = (picked[f] || []).includes(String(row.value));
+                    item.classList.toggle('is-selected', on);
+                    const box = make('input');
+                    box.type = 'checkbox';
+                    box.checked = on;
+                    box.dataset.facet = f;
+                    box.dataset.value = String(row.value);
+                    item.append(box, make('span', 'abl-item-text', valueLabel(f, row)), make('span', 'abl-item-count', String(row.count)));
+                    item.title = valueLabel(f, row);
+                    listEl.append(item);
+                }
+                const narrow = () => {
+                    const t = si.value.toLowerCase();
+                    listEl.querySelectorAll('.abl-col-item').forEach((it) => { it.hidden = !!t && !it.textContent.toLowerCase().includes(t); });
+                };
+                si.addEventListener('input', narrow);
+                narrow();
+                col.append(head, sb, listEl);
+                cols.append(col);
+                listEl.scrollTop = scroll[f] || 0;
+            }
+        };
+        const preview = () => {
+            const mine = ++seq;
+            clearTimeout(timer);
+            timer = setTimeout(async () => {
+                try {
+                    const r = await hooks.preview(picked, within);
+                    if (r && mine === seq) drawColumns(r);
+                } catch (err) { $('.abl-count-top').textContent = '—'; }
+            }, 150);
+        };
+        cols.addEventListener('change', (e) => {
+            const box = e.target;
+            if (!box.dataset || !box.dataset.facet) return;
+            const f = box.dataset.facet;
+            const set = new Set(picked[f] || []);
+            if (box.checked) set.add(box.dataset.value); else set.delete(box.dataset.value);
+            picked = Object.assign({}, picked, { [f]: Array.from(set) });
+            if (!picked[f].length) delete picked[f];
+            preview();
+        });
+        $('.abl-within-input').addEventListener('input', (e) => { within = e.target.value.trim(); preview(); });
+        aside.querySelectorAll('.abl-mode').forEach((b) => {
+            b.onclick = () => {
+                aside.querySelectorAll('.abl-mode').forEach((x) => x.classList.toggle('is-on', x === b));
+                cols.classList.toggle('mode-stacked', b.dataset.mode === 'stacked');
+                cols.classList.toggle('mode-scrolling', b.dataset.mode !== 'stacked');
+            };
+        });
+        const close = () => { aside.classList.remove('open'); backdrop.classList.remove('open'); };
+        $('.abl-drawer-close').onclick = close;
+        backdrop.onclick = close;
+        doc.addEventListener('keydown', (e) => { if (e.key === 'Escape' && aside.classList.contains('open')) close(); });
+        $('.abl-apply').onclick = async () => { await hooks.apply(picked, within, $('.abl-sort-select').value); close(); };
+        $('.abl-reset').onclick = () => { picked = {}; within = ''; $('.abl-within-input').value = ''; preview(); };
+        $('.abl-sort-select').onchange = () => hooks.apply(picked, within, $('.abl-sort-select').value);
+        $('.abl-download').onclick = async () => {
+            const text = await hooks.csv(picked, within, $('.abl-sort-select').value);
+            const a = doc.createElement('a');
+            a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+            a.download = 'bim-library.csv';
+            doc.body.append(a);
+            a.click();
+            a.remove();
+        };
+        return {
+            open() {
+                const cur = hooks.current();
+                picked = JSON.parse(JSON.stringify(cur.filters || {}));
+                within = cur.q || '';
+                $('.abl-within-input').value = within;
+                $('.abl-sort-select').value = cur.sort || 'model';
+                $('.abl-crumb-last').textContent = hooks.title();
+                aside.classList.add('open');
+                backdrop.classList.add('open');
+                preview();
+            },
+            close,
+            get element() { return aside; }
+        };
+    }
+
+    function mount(el, opts) {
+        const o = Object.assign({ per: 60, list: true }, opts || {});
+        let rerun = () => {};
+        /* BIM pushed a change: the page on screen is asked again, so an edited part shows as edited */
+        const src = source(Object.assign({}, o, { onChanged: (msg) => { rerun(msg); if (o.onChanged) o.onChanged(msg); } }));
+        const doc = el.ownerDocument;
+        const make = (tag, cls, text) => {
+            const e = doc.createElement(tag);
+            if (cls) e.className = cls;
+            if (text !== undefined) e.textContent = text;
+            return e;
+        };
+        el.classList.add('abl');
+        el.innerHTML = '';
+        const search = make('input', 'abl-search');
+        search.type = 'search';
+        search.placeholder = 'search the BIM library: model, maker, name…';
+        const pager = make('div', 'abl-pager');
+        const prev = make('button', 'abl-btn abl-prev', '‹');
+        const where = make('span', 'abl-where', '');
+        const next = make('button', 'abl-btn abl-next', '›');
+        pager.append(prev, where, next);
+        const total = make('div', 'abl-total', 'loading the library…');
+        const tree = make('div', 'abl-tree');
+        const list = make('div', 'abl-list');
+        const filterBtn = make('button', 'abl-btn abl-filter-open', '⚡ Filters');
+        filterBtn.title = 'The parametric filter drawer: every facet, with counts that narrow as you pick';
+        const searchRow = make('div', 'abl-search-row');
+        searchRow.append(search, filterBtn);
+        el.append(searchRow, pager, total, tree);
+        if (o.list) el.append(list);
+
+        let query = { q: '', category: '', maker: '', title: '', filters: {}, sort: 'model' };
+        let page = 1;
+        let last = null;
+
+        const draw = (r) => {
+            last = r;
+            where.textContent = r.total
+                ? `${(r.page - 1) * r.per + 1}–${(r.page - 1) * r.per + r.parts.length} of ${r.total}` : 'nothing found';
+            prev.disabled = r.page <= 1;
+            next.disabled = r.page >= r.pages;
+            if (o.list) {
+                list.innerHTML = '';
+                for (const part of r.parts) {
+                    const row = make('div', `abl-row${part.stage === 'seeded' ? ' is-seeded' : ''}`);
+                    const ports = (part.ports || []).reduce((n, p) => n + Math.max(1, Number(p.count) || 1), 0);
+                    row.append(make('div', 'abl-row-name', label(part)),
+                               make('div', 'abl-row-sub', `${part.manufacturer || part.maker} · ${part.model || ''} · ${ports} port${ports === 1 ? '' : 's'}`));
+                    row.title = part.id;
+                    row.onclick = () => { if (o.onPart) o.onPart(part); };
+                    list.append(row);
+                }
+            }
+            if (o.onResults) o.onResults(Object.assign({ title: query.title }, r));
+        };
+        const run = async () => {
+            where.textContent = '…';
+            try {
+                const r = await src.search({ q: query.q, category: query.category, maker: query.maker, page, per: o.per,
+                                            filters: query.filters, sort: query.sort });
+                if (r) draw(r);                     // null: superseded by a newer query
+            } catch (err) {
+                where.textContent = `the library did not answer (${err.message})`;
+            }
+        };
+        rerun = () => { if (last) run(); };
+        const choose = (q) => {
+            query = Object.assign({ q: '', category: '', maker: '', title: '', filters: query.filters || {}, sort: query.sort || 'model' }, q);
+            page = 1;
+            return run();
+        };
+        const drawer = filterDrawer(doc, {
+            title: () => query.title || 'BIM library',
+            /* counts for a selection not applied yet: one row of the same query */
+            preview: (filters, q) => src.search({ q, category: query.category, maker: query.maker, page: 1, per: 1, filters, sort: query.sort }),
+            apply: (filters, q, sort) => {
+                query = Object.assign({}, query, { filters, q, sort, title: query.title || 'BIM library' });
+                search.value = q;
+                page = 1;
+                badge();
+                return run();
+            },
+            csv: (filters, q, sort) => src.csv({ q, category: query.category, maker: query.maker, filters, sort }),
+            current: () => ({ filters: query.filters, q: query.q, sort: query.sort, last })
+        });
+        const badge = () => {
+            const n = Object.values(query.filters || {}).reduce((a, v) => a + v.length, 0);
+            filterBtn.textContent = n ? `⚡ Filters · ${n}` : '⚡ Filters';
+            filterBtn.classList.toggle('has-active', n > 0);
+        };
+        filterBtn.onclick = () => drawer.open();
+
+        /* as the user types: debounced; over the socket each keystroke's query supersedes the last */
+        let typing = 0;
+        const typed = () => {
+            const q = search.value.trim();
+            choose({ q, title: q ? `search “${q}”` : 'BIM library' });
+        };
+        search.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(typed, o.debounce || 250); });
+        search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(typing); typed(); } });
+        prev.onclick = () => { if (last && page > 1) { page -= 1; run(); } };
+        next.onclick = () => { if (last && page < last.pages) { page += 1; run(); } };
+
+        const count = (row) => `${row.count}${row.seeded ? ` · ${row.seeded} seeded` : ''}`;
+        const ready = src.tree().then((t) => {
+            total.textContent = `${t.total} parts · ${t.seeded} seeded — unverified${src.kind === 'snapshot' ? ' · offline snapshot' : ''}`;
+            for (const cat of t.categories) {
+                const det = make('details', 'abl-cat');
+                const sum = make('summary');
+                sum.append(make('span', 'abl-name', cat.category), make('span', 'abl-count', count(cat)));
+                sum.onclick = () => choose({ category: cat.category, title: cat.category });
+                det.append(sum);
+                for (const m of cat.makers) {
+                    const row = make('div', 'abl-maker');
+                    row.append(make('span', 'abl-name', m.label || m.maker), make('span', 'abl-count', count(m)));
+                    row.onclick = () => choose({ category: cat.category, maker: m.maker, title: `${cat.category} › ${m.label || m.maker}` });
+                    det.append(row);
+                }
+                tree.append(det);
+            }
+            /* where to open: `start` true = the whole library, 'first' = the largest category,
+               an object = that query */
+            if (o.start === 'first' && t.categories[0]) choose({ category: t.categories[0].category, title: t.categories[0].category });
+            else if (o.start && typeof o.start === 'object') choose(o.start);
+            else if (o.start) choose({ title: 'BIM library' });
+            return t;
+        }).catch((err) => {
+            total.textContent = `The BIM library did not answer${o.snapshot ? ', and there is no snapshot of it here' : ''} (${err.message}).`;
+            throw err;
+        });
+
+        return { ready, choose, drawer, search: (q) => { search.value = q; typed(); }, get source() { return src.kind; }, get last() { return last; } };
+    }
+
+    root.APKBimLibrary = { mount, source, schematic, blockSize, label, LAYOUT };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

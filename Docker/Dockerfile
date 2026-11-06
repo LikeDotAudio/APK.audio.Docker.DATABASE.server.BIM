@@ -33,7 +33,7 @@ ENV APK_BIM_LIBRARY=/srv/bim/library \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-EXPOSE 8150
+EXPOSE 8150 8160
 HEALTHCHECK --interval=60s --start-period=10s --timeout=5s --retries=3 \
   CMD python3 -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8150/api/bim/health',timeout=4).status==200 else 1)"
 

@@ -45,6 +45,30 @@ retired `OS/Simulation/Bench.json`; after the first patch the document lives in 
 such as an instrument's declared LAN port on the switch — its part's port { ref, port }
 (`import_bench.py --fold-family`, from the Simulation's family sheets).
 
+## The library app — its own port, :8160 (ROAD-3570)
+
+`http://<host>:8160/library` is the BIM library browser, served by this container on its own port
+(`SRC/bim/libraryapp.py`, the page and its script in `SRC/bim/ui/`). It is the owner's exception to the
+no-port rule (2026-11-06): **read-only by construction** — its handler has no write route at all
+(PUT/POST/DELETE answer 405); every write stays on 8150, unpublished, behind the gateway's credential.
+
+| | |
+|---|---|
+| `GET /library/` | the app: category › maker rail, search as you type, the ⚡ parametric filter drawer, a part's ports and front panel |
+| `GET /library/ws` | the socket (RFC 6455): `{type:'search', id, q, filters, sort, page, per}` up, `results` down; a newer query supersedes one still waiting; `changed {ids}` is pushed when a part is added, edited, re-staged or removed |
+| `GET /api/bim/search` | one page `{total, page, pages, parts, facets}` — the filter drawer's facets counted server-side (each with every other filter applied); `f_<facet>=a,b`, `sort=model|maker|ports|recent` |
+| `GET /api/bim/search.csv` | the whole filtered result as CSV (the drawer's 📥 Download Table) |
+| `GET /api/bim/tree`, `/api/bim/parts/<id>[.svg]`, `/api/bim/health` | read-only views |
+
+The same app is **part of the site**: the OS's 🏗 BIM Library display, Library Equipment and the CAD's
+📚 Library › 🏗 BIM Library tab embed this URL in an iframe (`?mode=browse|sheet|pick`); embedded it talks
+to its host over postMessage, protocol `apk.bim.library@1` (`ready`, `results` with the page as a host@1
+schematic, `part`). And it **stands alone** where there is no 8160: `build_os_manifests.py` publishes the
+page with the library snapshot (`OS/system/bim/library/`), where it finds no API and reads the snapshot
+files beside it. `APK_BIM_LIBRARY_PORT` moves the port (0 switches it off); pages find it as this host on
+8160 unless told otherwise (OS: `?bimLibrary=` or localStorage `apkos.bimLibraryUrl`; CAD:
+`#…?bimLibrary=` or `cad.bimLibraryUrl`).
+
 ## Each device's default GUI
 
 The node binds every discovered device to its family's template and publishes the panel retained at

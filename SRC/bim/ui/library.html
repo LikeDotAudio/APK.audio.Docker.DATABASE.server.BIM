@@ -1,0 +1,97 @@
+<!doctype html>
+<!-- Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+     MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+
+     THE BIM LIBRARY APP (ROAD-3570) — one page, two lives.
+
+     STANDALONE. Served by the BIM container on its own port, http://<host>:8160/library
+     (libraryapp.py): a whole app, no shell, no gateway behind it. It searches through
+     the container's socket (/library/ws: results as you type, pushes when a part
+     changes) and its read-only GETs.
+
+     PART OF THE SITE. The OS desktop's "BIM Library", Library Equipment and the CAD's
+     📚 Library embed this same URL in an iframe; embedded, it tells its parent what
+     happens over postMessage — protocol apk.bim.library@1:
+        { type: 'ready', source }                       loaded, and from where
+        { type: 'results', title, page, pages, total, parts, schematic? }   mode=sheet:
+                                                        each page, and as a host@1 schematic
+        { type: 'part', part }                          mode=pick: the part the user chose
+     The public static site has no 8160: build_os_manifests.py publishes this page with
+     the library snapshot (OS/system/bim/library/), where it finds no API and reads the
+     snapshot files beside it instead. One codebase for all of it.
+
+     ?api=<base>  ?socket=<ws url>  ?snapshot=<dir>  ?mode=browse|pick|sheet  ?k=<units per mm> -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BIM Library</title>
+<link rel="stylesheet" href="apk-bim-library.css">
+</head>
+<body class="abl-app">
+<header class="abl-bar">
+  <span class="abl-brand">🏗 BIM Library</span>
+  <span class="abl-via"></span>
+</header>
+<div class="abl-page">
+  <div class="abl-browser"></div>
+  <div class="abl-part"><p class="abl-empty">Choose a category or a maker on the left, or search; then a part.</p></div>
+</div>
+<script src="apk-bim-library.js"></script>
+<script>
+  (function () {
+    var params = new URLSearchParams(location.search);
+    var mode = params.get('mode') || 'browse';
+    var embedded = window.parent !== window || !!window.opener;
+    var parent = window.parent !== window ? window.parent : window.opener;
+    /* where the library is: this page's own app port, or (a static copy) nowhere — the snapshot beside it */
+    var appServed = /\/library\/?$/.test(location.pathname);
+    var api = params.has('api') ? params.get('api') : (appServed ? location.origin + '/api/bim' : '');
+    var sock = params.has('socket') ? params.get('socket')
+      : (appServed ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/library/ws' : '');
+    var snapshot = params.has('snapshot') ? params.get('snapshot') : (appServed ? '' : './');
+    var k = Number(params.get('k')) || 1;
+    var tell = function (msg) {
+      if (!embedded || !parent) return;
+      parent.postMessage(Object.assign({ protocol: 'apk.bim.library@1' }, msg), '*');   // public, read-only data
+    };
+    document.body.classList.toggle('is-embedded', embedded);
+    document.body.classList.add('mode-' + mode);
+    if (embedded) document.querySelector('.abl-bar').hidden = true;
+
+    var pane = document.querySelector('.abl-part');
+    var esc = function (t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
+    var show = function (part) {
+      if (mode === 'pick') {
+        tell({ type: 'part', part: part });
+        pane.innerHTML = '<p class="abl-empty">Sent ' + esc(part.name || part.model) + ' to the drawing.</p>';
+        return;
+      }
+      var rows = (part.ports || []).map(function (p) {
+        return '<tr><td>' + esc(p.group || p.terminal) + '</td><td>' + esc(p.side) + '</td><td>' + esc(p.domain || '') + '</td><td>' + esc(p.count || 1) + '</td></tr>';
+      }).join('');
+      pane.innerHTML = '<h1>' + esc(part.name || (part.manufacturer + ' ' + part.model)) + '</h1>'
+        + '<div class="abl-sub">' + esc(part.manufacturer || part.maker) + ' · ' + esc(part.model) + ' · ' + esc(part.category) + ' · ' + esc(part.id) + '</div>'
+        + (part.stage === 'seeded' ? '<div class="abl-seeded">⚠ seeded — unverified: filled from a seed corpus, not the maker\'s word</div>' : '')
+        + (rows ? '<table><tr><th>port</th><th>side</th><th>domain</th><th>count</th></tr>' + rows + '</table>' : '<p class="abl-empty">No ports declared.</p>')
+        + (api ? '<img alt="front panel" src="' + api + '/parts/' + esc(part.id) + '.svg">' : '');
+      tell({ type: 'part', part: part });
+    };
+    var browser = APKBimLibrary.mount(document.querySelector('.abl-browser'), {
+      api: api, socket: sock, snapshot: snapshot, per: mode === 'sheet' ? 240 : 50, list: mode !== 'sheet',
+      start: mode === 'sheet' ? 'first' : true,
+      onPart: show,
+      onResults: function (r) {
+        if (mode !== 'sheet') return;
+        var s = APKBimLibrary.schematic(r.parts, k, { page: r.title + '|' + r.page });
+        tell({ type: 'results', title: r.title, page: r.page, pages: r.pages, total: r.total, parts: r.parts, schematic: s });
+      }
+    });
+    browser.ready.then(function () {
+      document.querySelector('.abl-via').textContent = browser.source === 'snapshot' ? 'offline snapshot' : 'live';
+      tell({ type: 'ready', source: browser.source });
+    }).catch(function () {});
+  })();
+</script>
+</body>
+</html>
