@@ -50,6 +50,12 @@ the path whole); the same routes answer without the prefix for a hand run.
   PUT    /api/bim/bench/connections/<id>         save a patch {a: {ref, pin}, b: {ref, pin}, domain?, why?}; 409
                                                  bench_terminal_in_use when another connection ends a or b
   DELETE /api/bim/bench/connections/<id>         remove a patch (an assumed connection is the seed's, not a patch)
+  PUT    /api/bim/bench/mounts/<ref>             mount an instance in a rack {in: <rack ref>, ru, face: front|rear}
+                                                 ({in: null} takes it out); 422 off the rack's units or over another
+                                                 device on that face; a payload over the rating lands with the
+                                                 rack_overload warning (bim/racks.py)
+  GET    /api/bim/rollup[?rig=bench]             load / heat / weight of the rig, each rack and device (bim/racks.py
+                                                 over bim/rollup.py), computed on read, + rack_overload problems
   PUT    /api/bim/parts/<maker>/<model>          save (validated; id must match the path)
   PUT    /api/bim/parts/<maker>/<model>.ifc      IFC IN (bim/ifc_read.py): the body is an IFC file; its type (the one
                                                  that is this part, or its only one) becomes the part, merged onto the
@@ -96,6 +102,7 @@ UI_DIR = Path(__file__).resolve().parent / "ui"
 MAX_BODY = 4 * 1024 * 1024
 PART_RE = re.compile(r"^/parts/([a-z0-9-]+)/([a-z0-9-]+)(\.ifc|\.svg|\.oca|\.json)?$")
 BENCH_CONN_RE = re.compile(r"^/bench/connections/([A-Za-z0-9_.:-]{1,64})$")
+BENCH_MOUNT_RE = re.compile(r"^/bench/mounts/([A-Za-z0-9_.:-]{1,64})$")   # a mount in a rack (bim/racks.py)
 BENCH_SYSTEM_RE = re.compile(r"^/bench/systems/([A-Za-z0-9_.:-]{1,64})$")   # the network plan (bim/network.py)
 SEED = Path(__file__).resolve().parent.parent / "bench" / "seed.bench.json"
 MULTI = ("maker", "category", "class", "stage", "connector", "ru", "id", "source")
@@ -197,6 +204,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.bench.view(qs.get("parts", ["0"])[0] in ("1", "true")))
         if path == "/bench/systems":
             return self._send(200, self.bench.systems())
+        if path == "/rollup":
+            from . import racks
+            try:
+                return self._send(200, racks.rollup_body(self.bench, qs.get("rig", ["bench"])[0] or "bench"))
+            except KeyError as exc:
+                return self._error(404, exc.args[0])
         if path in ("/bom", "/bom.ifc"):
             from . import bom
             rig = qs.get("rig", ["bench"])[0] or "bench"
@@ -323,6 +336,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(409, str(exc))
             except ValueError as exc:
                 return self._error(422, str(exc))
+        m = BENCH_MOUNT_RE.match(path)
+        if m:
+            from . import racks
+            body = self._json_body()
+            if body is None:
+                return self._error(400, "a mount is a JSON object {in: <rack ref>, ru, face}")
+            try:
+                return self._send(200, racks.put_mount(self.bench, m.group(1), body))
+            except KeyError as exc:
+                return self._error(404, exc.args[0])
+            except racks.MountRefused as exc:
+                return self._send(422, {"error": str(exc), "code": "bad_input", "status": 422, "problems": exc.problems})
         m = BENCH_CONN_RE.match(path)
         if m:
             body = self._json_body()

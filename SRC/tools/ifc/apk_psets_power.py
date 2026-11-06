@@ -65,10 +65,30 @@ APK_POWER = {
         ("RackUnits", "P_SINGLEVALUE", "IfcInteger", "How many U it occupies (its part's rack units; derived, not read back)."),
         ("Face", "P_SINGLEVALUE", "IfcLabel", "FRONT | REAR: the rail face it is mounted on (a REAR device is turned 180 degrees about z)."),
     ]),
+    # The Elevation Builder's Save Model (EDITORS.ElevationBuilder js/ifc/rackToIfc.js): the rack is the same
+    # shape bench_ifc.py writes; these are the editor's own words a row carries that IFC has none for.
+    "APK_RackElevation": ("IfcProject", [
+        ("Schema", "P_SINGLEVALUE", "IfcIdentifier", "apk.rack_elevation/1: the rack_elevation block this model is the twin of."),
+        ("RackId", "P_SINGLEVALUE", "IfcIdentifier", "The block's id: every GlobalId is uuid5 of elevation/<RackId>/<role>."),
+        ("RackRef", "P_SINGLEVALUE", "IfcIdentifier", "The bench instance the rack is (racks-2 reference block): the rack assembly's Tag and every APK_RackPosition.Rack."),
+        ("Rig", "P_SINGLEVALUE", "IfcIdentifier", "The rig that instance is on (bench)."),
+    ]),
+    "APK_RackDevice": ("IfcElement", [
+        ("Category", "P_SINGLEVALUE", "IfcLabel", "The editor's rack category (Audio, Video, Network, Control, Test & Measurement, Power, Compute, Infrastructure, Filler, Discovered)."),
+        ("Part", "P_SINGLEVALUE", "IfcIdentifier", "The BIM part <maker>/<model> the device was installed from (its type's APK_Part.PartId)."),
+        ("PartRef", "P_SINGLEVALUE", "IfcIdentifier", "The part the BIM reference names, when it is not Part."),
+        ("PartUrl", "P_SINGLEVALUE", "IfcLabel", "The BIM reference's url (where the part was read)."),
+        ("PartRevision", "P_SINGLEVALUE", "IfcLabel", "The BIM reference's revision of the part."),
+        ("Filler", "P_SINGLEVALUE", "IfcBoolean", "A blank panel the editor filled a gap with."),
+        ("Identity", "P_SINGLEVALUE", "IfcIdentifier", "The discovered thing it is: its MAC, else serial, else agent. Never an IP."),
+        ("DeclaredPower", "P_SINGLEVALUE", "IfcPowerMeasure", "W the row states, on an element Pset_ElectricalDeviceCommon does not apply to."),
+        ("DeclaredHeatDissipation", "P_SINGLEVALUE", "IfcPowerMeasure", "Heat, W, the row states (BTU/hr / 3.412), likewise."),
+    ]),
 }
 
 QTO_POWER = {
-    "APK_RackQuantities": ("IfcElementAssembly", [
+    "APK_RackQuantities": ("IfcElementAssembly,IfcFurniture", [
+        ("GrossWeight", "Q_WEIGHT", "IfcMassMeasure", "The empty frame's own weight, kg (on the IfcFurniture frame; IFC4X3 has no Qto for IfcFurniture). It is in the rack's weight, not in its payload."),
         ("LoadedGrossWeight", "Q_WEIGHT", "IfcMassMeasure", "The rack and what it holds, kg, by the no-double-count rule (derived on export). kit_report.py reads GrossWeight only, so it sums the same parts."),
     ]),
 }

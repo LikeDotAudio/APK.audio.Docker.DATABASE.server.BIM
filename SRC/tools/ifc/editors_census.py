@@ -59,6 +59,7 @@ BY_TEST = {
     "EDITORS.RACI": (["node", "--test", "tests/raciIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.PowerChain": (["node", "--test", "test/powerIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.Acoustic.Like.audio": (["node", "--test", "tests/ifc.test.mjs"], "APK_IFC_PYTHON"),
+    "EDITORS.ElevationBuilder": (["node", "--test", "tests/rackIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.AdapterBuddy": (["node", "--test", "tests/adapterIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.PortBuddy": (["node", "--test", "tests/portIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.PortalBuddy": (["node", "--test", "tests/portalIfc.test.mjs"], "APK_IFC_PYTHON"),

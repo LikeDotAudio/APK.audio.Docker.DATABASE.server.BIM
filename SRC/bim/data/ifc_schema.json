@@ -1925,6 +1925,70 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_RackDevice": {
+   "applicable": "IfcElement",
+   "props": {
+    "Category": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "DeclaredHeatDissipation": [
+     "P_SINGLEVALUE",
+     "IfcPowerMeasure"
+    ],
+    "DeclaredPower": [
+     "P_SINGLEVALUE",
+     "IfcPowerMeasure"
+    ],
+    "Filler": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Identity": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Part": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "PartRef": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "PartRevision": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "PartUrl": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_RackElevation": {
+   "applicable": "IfcProject",
+   "props": {
+    "RackId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "RackRef": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Rig": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Schema": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_RackPosition": {
    "applicable": "IfcElement",
    "props": {
@@ -1948,8 +2012,12 @@
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
   "APK_RackQuantities": {
-   "applicable": "IfcElementAssembly",
+   "applicable": "IfcElementAssembly,IfcFurniture",
    "props": {
+    "GrossWeight": [
+     "Q_WEIGHT",
+     "IfcMassMeasure"
+    ],
     "LoadedGrossWeight": [
      "Q_WEIGHT",
      "IfcMassMeasure"
