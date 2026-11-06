@@ -1,0 +1,52 @@
+import ifcopenshell, ifcopenshell.api as A, ifcopenshell.validate as V, numpy as np, logging
+f=A.run("project.create_file",version="IFC4")
+p=A.run("root.create_entity",f,ifc_class="IfcProject",name="CAD doc")
+A.run("unit.assign_unit",f,length={"is_metric":True,"raw":"MILLIMETERS"})
+model=A.run("context.add_context",f,context_type="Model")
+body=A.run("context.add_context",f,context_type="Model",context_identifier="Body",target_view="MODEL_VIEW",parent=model)
+plan=A.run("context.add_context",f,context_type="Plan")
+ann=A.run("context.add_context",f,context_type="Plan",context_identifier="Annotation",target_view="PLAN_VIEW",parent=plan)
+fp=A.run("context.add_context",f,context_type="Plan",context_identifier="FootPrint",target_view="PLAN_VIEW",parent=plan)
+site=A.run("root.create_entity",f,ifc_class="IfcSite",name="Site")
+bld=A.run("root.create_entity",f,ifc_class="IfcBuilding",name="Bldg")
+st=A.run("root.create_entity",f,ifc_class="IfcBuildingStorey",name="Ground")
+sp=A.run("root.create_entity",f,ifc_class="IfcSpace",name="Control Room A")
+A.run("aggregate.assign_object",f,relating_object=p,products=[site])
+A.run("aggregate.assign_object",f,relating_object=site,products=[bld])
+A.run("aggregate.assign_object",f,relating_object=bld,products=[st])
+A.run("aggregate.assign_object",f,relating_object=st,products=[sp])
+for e in (site,bld,st,sp): A.run("geometry.edit_object_placement",f,product=e)
+wall=A.run("root.create_entity",f,ifc_class="IfcWall",name="W1",predefined_type="PARTITIONING")
+A.run("geometry.edit_object_placement",f,product=wall)
+A.run("spatial.assign_container",f,relating_structure=st,products=[wall])
+fprep=A.run("geometry.add_axis_representation",f,context=fp,axis=[(0.,0.),(6000.,0.)]) if hasattr(A,'run') else None
+A.run("geometry.assign_representation",f,product=wall,representation=fprep)
+t=A.run("root.create_entity",f,ifc_class="IfcAudioVisualApplianceType",name="genelec/8351",predefined_type="SPEAKER")
+A.run("project.assign_declaration",f,definitions=[t],relating_context=p)
+spk=A.run("root.create_entity",f,ifc_class="IfcAudioVisualAppliance",name="CR-S01",predefined_type="SPEAKER")
+A.run("type.assign_type",f,related_objects=[spk],relating_type=t)
+m=np.eye(4); m[0,3]=4000.; m[1,3]=3000.; m[2,3]=1200.
+A.run("geometry.edit_object_placement",f,product=spk,matrix=m,is_si=False)
+A.run("spatial.assign_container",f,relating_structure=sp,products=[spk])
+port=A.run("system.add_port",f,element=spk); port.FlowDirection="SINK"; port.PredefinedType="CABLE"; port.SystemType="AUDIOVISUAL"; port.Name="IN"
+f.createIfcRelConnectsElements(ifcopenshell.guid.new(),None,"mount",None,None,wall,spk)
+f.createIfcRelSpaceBoundary(ifcopenshell.guid.new(),None,None,None,sp,wall,None,"PHYSICAL","INTERNAL")
+an=A.run("root.create_entity",f,ifc_class="IfcAnnotation",name="label")
+an.ObjectType="TEXT"
+A.run("geometry.edit_object_placement",f,product=an)
+pl=f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((4000.,3200.,0.)))
+lit=f.createIfcTextLiteralWithExtent("Monitor L",pl,"RIGHT",f.createIfcPlanarExtent(800.,150.),"bottom-left")
+rep=f.createIfcShapeRepresentation(ann,"Annotation","Annotation2D",[lit])
+A.run("geometry.assign_representation",f,product=an,representation=rep)
+A.run("spatial.assign_container",f,relating_structure=st,products=[an])
+lay=A.run("layer.add_layer",f,name="A-WALL"); A.run("layer.assign_layer",f,items=[fprep],layer=lay)
+asm=A.run("root.create_entity",f,ifc_class="IfcElementAssembly",name="Rack 1",predefined_type="USERDEFINED"); asm.AssemblyPlace="SITE"; asm.ObjectType="RACK"
+g=A.run("group.add_group",f,name="L/R pair"); A.run("group.assign_group",f,products=[spk],group=g)
+sysm=A.run("system.add_system",f,ifc_class="IfcDistributionSystem"); sysm.PredefinedType="ELECTROACOUSTIC"
+# mirrored mapped item
+op=f.createIfcCartesianTransformationOperator3DnonUniform(None,None,f.createIfcCartesianPoint((0.,0.,0.)),-1.,None,1.,1.)
+print(op)
+ps2=A.run("pset.add_pset",f,product=sp,name="Pset_SpaceCommon"); A.run("pset.edit_pset",f,pset=ps2,properties={"Reference":"CR-A"})
+ps=A.run("pset.add_pset",f,product=spk,name="APK_Placement"); A.run("pset.edit_pset",f,pset=ps,properties={"Refdes":"CR-S01","MirrorOf":"CR-S02"})
+f.write("cadspine.ifc")
+lg=logging.getLogger("v"); h=V.json_logger(); V.validate(f,h,express_rules=True); print("errors",len(h.statements)); [print(x) for x in h.statements[:10]]

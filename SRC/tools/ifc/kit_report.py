@@ -27,11 +27,13 @@ def walk(el, depth=0, tally=None, unknown=None):
     w, src = own_weight(el)
     if el.is_a("IfcMechanicalFastener") or el.is_a("IfcDiscreteAccessory"):
         t = E.get_type(el)
-        tally[(el.is_a(), el.PredefinedType, (t.Name if t else el.Name))] += 1
+        pt = el.PredefinedType if el.PredefinedType not in (None, "NOTDEFINED") else (t.PredefinedType if t else None)
+        tally[(el.is_a(), pt, (t.Name if t else el.Name))] += 1
     child = [walk(p, depth + 1, tally, unknown)[0] for p in parts]
     if w is None:
         if parts and all(c is not None for c in child): w, src = sum(child), "sum of parts"
-        elif not parts: unknown.append(el)
+        elif parts: w, src = sum(c for c in child if c is not None), "PARTIAL: known parts only"
+        else: unknown.append(el)
     return w, src, tally, unknown
 
 def report(path):
@@ -41,7 +43,8 @@ def report(path):
         w, src, tally, unknown = walk(a)
         print(f"{a.Name} [{a.PredefinedType}]  weight: {('%.2f kg (%s)' % (w, src)) if w is not None else 'UNKNOWN'}")
         for (cls, pt, name), n in sorted(tally.items(), key=str): print(f"   {n:>3} × {cls}.{pt}  {name}")
-        for u in unknown: print(f"   ? no weight: {u.is_a()} {u.Name}")
+        miss = collections.Counter((u.is_a(), (E.get_type(u).Name if E.get_type(u) else u.Name)) for u in unknown)
+        for (cls, name), n in sorted(miss.items(), key=str): print(f"   ? no weight declared: {n} × {cls} {name}")
 
 if __name__ == "__main__":
     report(sys.argv[1])

@@ -34,8 +34,10 @@ def trace(model, routes=None):
             problems.append(f"{a.FlowDirection}->{b.FlowDirection}: {label(a)} = {label(b)}")
         if a.SystemType != b.SystemType:
             problems.append(f"system {a.SystemType} vs {b.SystemType}: {label(a)} = {label(b)}")
+    def fed(dev):  # does anything patched arrive at this device?
+        return any(q.FlowDirection == "SINK" and U.get_connected_port(q) for q in U.get_ports(dev) or [])
     starts = [p for p in model.by_type("IfcDistributionPort") if p.FlowDirection == "SOURCE"
-              and not any(q.FlowDirection == "SINK" for q in U.get_ports(U.get_port_element(p)) or [])]
+              and U.get_connected_port(p) and not fed(U.get_port_element(p))]
     paths = []
     def walk(port, path, seen):
         far = U.get_connected_port(port)

@@ -1,0 +1,258 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+    <info>
+        <title>APK.audio AV, power and rigging requirements</title>
+        <version>1</version>
+        <description>ISO 16739-1:2024. Standard Pset names first; APK_* only for what IFC has no word for.</description>
+    </info>
+    <specifications>
+        <specification name="Every AV / comms / instrument type names its maker" ifcVersion="IFC4X3_ADD2" description="Pset_ManufacturerTypeInformation on the type (the BIM part).">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <xs:restriction base="xs:string">
+                            <xs:enumeration value="IFCAUDIOVISUALAPPLIANCETYPE" />
+                            <xs:enumeration value="IFCCOMMUNICATIONSAPPLIANCETYPE" />
+                            <xs:enumeration value="IFCFLOWINSTRUMENTTYPE" />
+                            <xs:enumeration value="IFCELECTRICAPPLIANCETYPE" />
+                        </xs:restriction>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <property dataType="IFCLABEL" cardinality="required">
+                    <propertySet>
+                        <simpleValue>Pset_ManufacturerTypeInformation</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Manufacturer</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLABEL" cardinality="required">
+                    <propertySet>
+                        <simpleValue>Pset_ManufacturerTypeInformation</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>ModelReference</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="Mains power ports name their connector" ifcVersion="IFC4X3_ADD2" description="ELECTRICAL ports: ElectricalConnectionType (IEC C14, powerCON TRUE1, …) and gender.">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCDISTRIBUTIONPORT</simpleValue>
+                    </name>
+                </entity>
+                <attribute>
+                    <name>
+                        <simpleValue>SystemType</simpleValue>
+                    </name>
+                    <value>
+                        <simpleValue>ELECTRICAL</simpleValue>
+                    </value>
+                </attribute>
+            </applicability>
+            <requirements>
+                <property dataType="IFCLABEL" cardinality="required">
+                    <propertySet>
+                        <simpleValue>Pset_DistributionPortTypeCable</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>ElectricalConnectionType</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCLABEL" cardinality="required">
+                    <propertySet>
+                        <simpleValue>Pset_DistributionPortTypeCable</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>ConnectionGender</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="Audio, control and data terminals name their connector" ifcVersion="IFC4X3_ADD2" description="Euroblock / Phoenix, XLR, RJ45/etherCON … as ElectricalConnectionType + ConnectionSubtype.">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCDISTRIBUTIONPORT</simpleValue>
+                    </name>
+                </entity>
+                <attribute>
+                    <name>
+                        <simpleValue>SystemType</simpleValue>
+                    </name>
+                    <value>
+                        <xs:restriction base="xs:string">
+                            <xs:enumeration value="AUDIOVISUAL" />
+                            <xs:enumeration value="CONTROL" />
+                            <xs:enumeration value="DATA" />
+                        </xs:restriction>
+                    </value>
+                </attribute>
+            </applicability>
+            <requirements>
+                <property dataType="IFCLABEL" cardinality="required">
+                    <propertySet>
+                        <simpleValue>Pset_DistributionPortTypeCable</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>ElectricalConnectionType</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="Network ports list their protocols" ifcVersion="IFC4X3_ADD2" description="Dante, AES67, SMPTE ST 2110, PTPv2 … in Protocols (a list of IfcIdentifier).">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCDISTRIBUTIONPORT</simpleValue>
+                    </name>
+                </entity>
+                <attribute>
+                    <name>
+                        <simpleValue>SystemType</simpleValue>
+                    </name>
+                    <value>
+                        <simpleValue>DATA</simpleValue>
+                    </value>
+                </attribute>
+            </applicability>
+            <requirements>
+                <property dataType="IFCIDENTIFIER" cardinality="required">
+                    <propertySet>
+                        <simpleValue>Pset_DistributionPortTypeCable</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Protocols</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="Powered AV types carry their electrical ratings and heat" ifcVersion="IFC4X3_ADD2" description="RatedVoltage (bounded, V) and HeatDissipation (W) — standard names since ISO 16739-1:2024.">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <xs:restriction base="xs:string">
+                            <xs:enumeration value="IFCAUDIOVISUALAPPLIANCETYPE" />
+                            <xs:enumeration value="IFCCOMMUNICATIONSAPPLIANCETYPE" />
+                        </xs:restriction>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <property dataType="IFCELECTRICVOLTAGEMEASURE" cardinality="required">
+                    <propertySet>
+                        <simpleValue>Pset_ElectricalDeviceCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>RatedVoltage</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCPOWERMEASURE" cardinality="required">
+                    <propertySet>
+                        <simpleValue>Pset_ElectricalDeviceCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>HeatDissipation</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="Distribution boards carry their rating" ifcVersion="IFC4X3_ADD2" description="Board RatedCurrent and poles.">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <xs:restriction base="xs:string">
+                            <xs:enumeration value="IFCELECTRICDISTRIBUTIONBOARD" />
+                            <xs:enumeration value="IFCELECTRICDISTRIBUTIONBOARDTYPE" />
+                        </xs:restriction>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <property dataType="IFCELECTRICCURRENTMEASURE" cardinality="required">
+                    <propertySet>
+                        <simpleValue>Pset_ElectricalDeviceCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>RatedCurrent</simpleValue>
+                    </baseName>
+                </property>
+                <property dataType="IFCINTEGER" cardinality="required">
+                    <propertySet>
+                        <simpleValue>Pset_ElectricalDeviceCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>NumberOfPoles</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="Circuit breakers carry breaking capacity" ifcVersion="IFC4X3_ADD2" description="ICU60947 in A (25 kA = 25000).">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <xs:restriction base="xs:string">
+                            <xs:enumeration value="IFCPROTECTIVEDEVICE" />
+                            <xs:enumeration value="IFCPROTECTIVEDEVICETYPE" />
+                        </xs:restriction>
+                    </name>
+                    <predefinedType>
+                        <simpleValue>CIRCUITBREAKER</simpleValue>
+                    </predefinedType>
+                </entity>
+            </applicability>
+            <requirements>
+                <property dataType="IFCELECTRICCURRENTMEASURE" cardinality="required">
+                    <propertySet>
+                        <simpleValue>Pset_ProtectiveDeviceTypeCircuitBreaker</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>ICU60947</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="Fasteners are sized occurrences, never a quantity string" ifcVersion="IFC4X3_ADD2" description="One IfcMechanicalFastener per bolt/screw with NominalDiameter (mm).">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCMECHANICALFASTENER</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <attribute cardinality="required">
+                    <name>
+                        <simpleValue>NominalDiameter</simpleValue>
+                    </name>
+                </attribute>
+            </requirements>
+        </specification>
+        <specification name="Flown or rigging elements carry a safe working load" ifcVersion="IFC4X3_ADD2" description="APK_Rigging.SafeWorkingLoad (kg): IFC4.3 has no SWL property.">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <xs:restriction base="xs:string">
+                            <xs:enumeration value="IFCDISCRETEACCESSORY" />
+                            <xs:enumeration value="IFCTRANSPORTELEMENT" />
+                        </xs:restriction>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <property dataType="IFCMASSMEASURE" cardinality="required">
+                    <propertySet>
+                        <simpleValue>APK_Rigging</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>SafeWorkingLoad</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+    </specifications>
+</ids>

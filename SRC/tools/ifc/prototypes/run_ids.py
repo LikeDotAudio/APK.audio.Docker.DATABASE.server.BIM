@@ -1,0 +1,15 @@
+import sys; sys.dont_write_bytecode=True
+import ifcopenshell, ifctester, ifctester.ids as I, ifctester.reporter as R
+ids = I.Ids(title="APK.audio part rules")
+s = I.Specification(name="AV types carry RatedVoltage", ifcVersion=["IFC4"])
+s.applicability.append(I.Entity(name="IFCAUDIOVISUALAPPLIANCETYPE"))
+s.requirements.append(I.Property(propertySet="Pset_ElectricalDeviceCommon", baseName="RatedVoltage", dataType="IFCELECTRICVOLTAGEMEASURE"))
+s.requirements.append(I.Property(propertySet="Pset_ManufacturerTypeInformation", baseName="Manufacturer", dataType="IFCLABEL"))
+ids.specifications.append(s)
+s2 = I.Specification(name="power ports name their connector", ifcVersion=["IFC4"])
+s2.applicability.append(I.Entity(name="IFCDISTRIBUTIONPORT")); s2.applicability.append(I.Attribute(name="SystemType", value="ELECTRICAL"))
+s2.requirements.append(I.Property(propertySet="Pset_DistributionPortTypeCable", baseName="ConnectionType", dataType="IFCLABEL"))
+ids.specifications.append(s2)
+ids.to_xml("apk.ids")
+f = ifcopenshell.open("proto.ifc"); ids2 = I.open("apk.ids"); ids2.validate(f)
+for sp in ids2.specifications: print(sp.name, sp.status, len(sp.failed_entities))
