@@ -52,6 +52,7 @@ import json
 import re
 import unicodedata
 
+from . import connectors
 from . import ifc_block
 from .data import ifc_vocab as V
 
@@ -170,8 +171,9 @@ def stage_of(part):
 
 
 def normalise(part):
-    """Order the keys, fill the derived ones, drop the unknowns."""
-    part = dict(part)
+    """Order the keys, fill the derived ones, drop the unknowns. Every port connector the vocabulary
+    knows becomes its canonical id (bim/connectors.py, the one pass every writer runs)."""
+    part = connectors.canonicalise(dict(part))[0]
     part["schema"] = SCHEMA
     phys = part.get("physical") or {}
     ru = phys.get("rack_units")
@@ -186,6 +188,12 @@ def normalise(part):
     # decision 2); ext.ifc folds into the block (ROAD-3580 / bim-core-2)
     block, part["power"], part["physical"] = ifc_block.derive(part)
     part.pop("ifc", None)
+    if block.get("predefined_type") == "USERDEFINED" and block.get("entity") and not block.get("element_type"):
+        # the word a USERDEFINED type needs, as the IFC writer derives it (class, else category)
+        word = V.ifc_type_for({**part, "ifc": block}).get("element_type")
+        if word:
+            block = {**block, "element_type": word}
+            block = {k: block[k] for k in ifc_block.TOP if k in block} | {k: v for k, v in block.items() if k not in ifc_block.TOP}
     if block:
         part["ifc"] = block
     if isinstance(part.get("ext"), dict) and "ifc" in part["ext"]:
@@ -262,18 +270,21 @@ def problems(part):
 
 def warnings(part):
     """What a part may be saved with but should not keep (problems() is what blocks a save): a port
-    connector the closed vocabulary (contracts/ifc/connectors.json) cannot resolve. Its twin keeps the
+    connector the closed vocabulary (contracts/ifc/connectors.json) cannot resolve — its twin keeps the
     spelling as ConnectionSubtype with no ElectricalConnectionType; the fix is an alias in the
-    vocabulary, then importers/canonical_connectors.py rewrites it to the id."""
+    vocabulary — and a spelling that resolves but is not the canonical id (normalise() rewrites it, on
+    the port's domain: bim/connectors.py)."""
     out = []
     if not isinstance(part, dict):
         return out
-    for i, port in enumerate(part.get("ports") or []):
-        text = port.get("connector") if isinstance(port, dict) else None
-        if isinstance(text, str) and text.strip() and not V.resolve_connectors(text):
-            out.append(f"ports[{i}].connector {text!r} is not in the connector vocabulary "
-                       f"(contracts/ifc/connectors.json): add an alias, or name a canonical id")
-    return out
+    spelled, unknown = connectors.report(part)
+    for i, text, ids in spelled:
+        out.append(f"ports[{i}].connector {text!r} is not the canonical id: it is {ids!r} "
+                   f"(contracts/ifc/connectors.json); a save stores {ids!r} and keeps {text!r} as connector_as_declared")
+    for i, text in unknown:
+        out.append(f"ports[{i}].connector {text!r} is not in the connector vocabulary "
+                   f"(contracts/ifc/connectors.json): add an alias, or name a canonical id")
+    return sorted(out, key=lambda s: int(s[6:s.index("]")]))
 
 
 def merge(base, extra):

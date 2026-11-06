@@ -55,25 +55,25 @@ class Lenses(unittest.TestCase):
     def test_table_rows_carry_ports_by_side_ru_and_connectors(self):
         row = next(p for p in self.body(view="table", per=50)["parts"] if p["id"] == "keysight/34400a")
         self.assertEqual(row["sides"], {"in": 2, "out": 0, "control": 1, "power": 0})
-        self.assertEqual((row["rack_units"], row["connectors"]), (2, {"banana": 2, "IEEE-488": 1}))
+        self.assertEqual((row["rack_units"], row["connectors"]), (2, {"BANANA": 2, "GPIB": 1}))   # canonical ids (bim/connectors.py)
 
     def test_connectors_rack_and_quality_are_counted_over_the_whole_result(self):
         m = self.body(view="connectors", per=1)["matrix"]
-        self.assertEqual({c["connector"]: c["parts"] for c in m["columns"]}, {"banana": 12, "IEEE-488": 12, "XLR": 1})
-        self.assertEqual(next(c for c in m["columns"] if c["connector"] == "XLR")["ports"], 8)
+        self.assertEqual({c["connector"]: c["parts"] for c in m["columns"]}, {"BANANA": 12, "GPIB": 12, "XLR3": 1})
+        self.assertEqual(next(c for c in m["columns"] if c["connector"] == "XLR3")["ports"], 8)
         rack = self.body(view="rack", per=1)["rack"]
         self.assertEqual((rack["racked"], rack["unracked"], rack["ru_total"]), (4, 9, 8))
         q = {f["field"]: f for f in self.body(view="quality", per=1)["quality"]["fields"]}
         self.assertEqual((q["ports"]["declared"], q["ports"]["seeded"], q["ports"]["missing"]), (12, 1, 0))
         self.assertEqual((q["rack_units"]["declared"], q["rack_units"]["missing"]), (4, 9))
         self.assertEqual((q["power"]["seeded"], q["power"]["declared"]), (1, 0), "a seeded part's field counts as seeded")
-        filtered = self.body(view="connectors", per=1, f_connector="XLR")
+        filtered = self.body(view="connectors", per=1, f_connector="XLR3")
         self.assertEqual(filtered["total"], 1, "a matrix cell is the drawer's connector filter")
 
     def test_compare_aligns_the_pinned_parts_ports(self):
         r = self.body(view="compare", ids="keysight/34400a,acme/mixer-8,nope/none")
         self.assertEqual([p["id"] for p in r["parts"]], ["keysight/34400a", "acme/mixer-8"])
-        self.assertEqual(r["parts"][0]["ports"][0]["connector"], "banana")
+        self.assertEqual(r["parts"][0]["ports"][0]["connector"], "BANANA")
 
     def test_the_snapshot_finds_what_the_live_index_finds(self):
         hay = {}
@@ -86,7 +86,7 @@ class Lenses(unittest.TestCase):
             snap = {pid for pid, r in recs.items() if all(w in offline(r) for w in words)}
             self.assertEqual(snap, live, q)
         mixer = recs["acme/mixer-8"]
-        self.assertEqual((mixer["w"], mixer["ports"][0]["connector"]), (40, "XLR"))
+        self.assertEqual((mixer["w"], mixer["ports"][0]["connector"]), (40, "XLR3"))
         self.assertIn("p", mixer["has"])
 
 

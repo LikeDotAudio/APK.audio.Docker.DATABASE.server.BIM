@@ -8,7 +8,9 @@
   "Most AV connectors have no ISO word (speakON, Euroblock, fibre, SFP, EDAC): ElectricalConnectionType OTHER and the precision lives in ConnectionSubtype. Mains connectors are ACPLUG, DC barrels and batteries DCPLUG.",
   "`placeholder: true` marks an importer word that names no connector (Jack, Video, Data, '8-pin connector'): it resolves, NOTKNOWN, and is counted apart in the census. An unknown spelling resolves to nothing and goes into the census; it is never silently OTHER.",
   "Lookup: normalise (below), try the whole text, then the text with trailing parentheticals removed; failing that split on ' / ' and ';' and resolve each part (a port that offers two connectors).",
-  "Gender words: P / plug / male / M = MALE; S / socket / jack / receptacle / R (NEMA) / female / F = FEMALE. An entry with no stated gender is NOTKNOWN."
+  "Gender words: P / plug / male / M = MALE; S / socket / jack / receptacle / R (NEMA) / female / F = FEMALE. An entry with no stated gender is NOTKNOWN.",
+  "`domain_aliases` {domain: [spelling]}: a spelling that names a different connector on a port of that domain (contracts part DOMAINS). '3.5 mm male' is the TRS jack on an audio port and the precision APC-3.5 coaxial on an rf port, so it is a plain alias of TRS-3.5-M and an rf alias of COAX-APC-3.5-M. A reader given the port's domain tries that domain's aliases first, then the plain ones; without a domain only the plain ones count. A spelling is a domain alias of at most one id per domain.",
+  "`combos`: one declared spelling that names two connectors at once with no ' / ' between them (an adapter: '3-pin WE/XLR Adapter' is the Western Electric socket and the XLR it adapts to). It resolves to its `ids` in order, exactly as their ' / ' combo does; a combo spelling is never also an alias."
  ],
  "normalise": [
   "Unicode NFKC, then lower case.",
@@ -2704,6 +2706,11 @@
     "Shield"
    ],
    "standard": "IEEE 287",
+   "domain_aliases": {
+    "rf": [
+     "3.5 mm"
+    ]
+   },
    "aliases": [
     "3.5 mm precision",
     "APC 3.5 mm"
@@ -2721,9 +2728,36 @@
     "Shield"
    ],
    "standard": "IEEE 287",
+   "domain_aliases": {
+    "rf": [
+     "3.5 mm male"
+    ]
+   },
    "aliases": [
     "3.5 mm male with Option C35",
     "APC 3.5 mm male"
+   ]
+  },
+  {
+   "id": "COAX-APC-3.5-F",
+   "subtype": "3.5 mm (precision RF)",
+   "family": "Coaxial",
+   "ElectricalConnectionType": "COAXIAL",
+   "ConnectionGender": "FEMALE",
+   "pins": 2,
+   "pinout": [
+    "Centre signal",
+    "Shield"
+   ],
+   "standard": "IEEE 287",
+   "domain_aliases": {
+    "rf": [
+     "3.5 mm female"
+    ]
+   },
+   "aliases": [
+    "3.5 mm female precision",
+    "APC 3.5 mm female"
    ]
   },
   {
@@ -7552,6 +7586,23 @@
    ]
   },
   {
+   "id": "LOW-THERMAL-34420",
+   "subtype": "34420A low-thermal copper input",
+   "family": "Low-thermal",
+   "ElectricalConnectionType": "OTHER",
+   "ConnectionGender": "NOTKNOWN",
+   "pins": null,
+   "pinout": null,
+   "note": "The HP/Agilent/Keysight 34420A nanovoltmeter's front input: low-thermal copper contacts, multi-pin, coupling nut, body and shield earthed; mates the 34102A input cable, 34103A 4-wire shorting plug and 34104A blank (the part's own manual text). Its maker family and pin count are not stated there, so neither is claimed: not a LEMO entry.",
+   "aliases": [
+    "34420A input",
+    "34420A low-thermal input",
+    "low-thermal copper multi-pin input connector",
+    "low-thermal copper multi-pin input connector with coupling nut",
+    "low-thermal copper multi-pin input connector with coupling nut (34102A cable / 34104A blank / 34103A 4-wire shorting plug); body and shield earthed"
+   ]
+  },
+  {
    "id": "BINDING-POST",
    "subtype": "Binding post (4 mm)",
    "family": "Banana",
@@ -10297,6 +10348,32 @@
     "blanking plate",
     "XBEZ"
    ]
+  }
+ ],
+ "combos": [
+  {
+   "spelling": "3-pin WE/XLR Adapter",
+   "ids": [
+    "WE-4069",
+    "XLR3"
+   ],
+   "note": "Western Electric 618A / 639A: the microphone's 3-pin WE socket, worn with a WE-to-XLR adapter."
+  },
+  {
+   "spelling": "RCA terminal block / XLR adapter",
+   "ids": [
+    "SCREW-TERMINAL",
+    "XLR3"
+   ],
+   "note": "RCA 44-A: the screw terminal block in the yoke base (RCA the maker, not the phono jack), worn with an XLR adapter."
+  },
+  {
+   "spelling": "XLR pigtail / RCA screw terminal",
+   "ids": [
+    "XLR3",
+    "SCREW-TERMINAL"
+   ],
+   "note": "RCA 44-BX: an XLR pigtail on the RCA screw terminals (RCA the maker, not the phono jack)."
   }
  ]
 }

@@ -103,7 +103,7 @@ class LibraryApp(unittest.TestCase):
         self.assertEqual(cats, {"Test & Measurement": 30, "Audio": 1})
         racked = json.load(self.get("/api/bim/search?per=5&f_rack_units=2%20RU"))
         self.assertEqual(racked["total"], 15)
-        self.assertEqual({r["value"]: r["count"] for r in racked["facets"]["connector"]}, {"BNC": 15})
+        self.assertEqual({r["value"]: r["count"] for r in racked["facets"]["connector"]}, {"COAX-BNC": 15})   # stored as its canonical id
         self.assertEqual({r["value"]: r["count"] for r in racked["facets"]["rack_units"]}, {"2 RU": 15, "not rack": 16},
                          "a column is counted with every OTHER filter, so it still shows its alternatives")
         seeded = json.load(self.get("/api/bim/search?f_stage=seeded"))

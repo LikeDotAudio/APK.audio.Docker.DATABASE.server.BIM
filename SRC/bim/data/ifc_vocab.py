@@ -93,10 +93,14 @@ def _strip_parens(t: str) -> str:
 
 
 @lru_cache(maxsize=1)
-def _index() -> tuple[dict, dict]:
+def _index() -> tuple[dict, dict, dict, dict]:
+    """(by id, by alias, by domain -> alias, by combo spelling -> ids)."""
     by_id: dict = {}
     by_alias: dict = {}
-    for e in connectors()["connectors"]:
+    by_domain: dict = {}
+    by_combo: dict = {}
+    doc = connectors()
+    for e in doc["connectors"]:
         by_id[e["id"]] = e
         keys = [e["id"], *e["aliases"], *([e["cad"]] if e.get("cad") else [])]
         for k in keys:
@@ -104,7 +108,23 @@ def _index() -> tuple[dict, dict]:
             if n in by_alias and by_alias[n] != e["id"]:
                 raise ValueError(f"connectors.json: alias {k!r} names both {by_alias[n]} and {e['id']}")
             by_alias[n] = e["id"]
-    return by_id, by_alias
+    for e in doc["connectors"]:
+        for dom, spellings in (e.get("domain_aliases") or {}).items():
+            table = by_domain.setdefault(dom, {})
+            for k in spellings:
+                n = normalise(k)
+                if n in table and table[n] != e["id"]:
+                    raise ValueError(f"connectors.json: {dom} alias {k!r} names both {table[n]} and {e['id']}")
+                table[n] = e["id"]
+    for c in doc.get("combos") or []:
+        n = normalise(c["spelling"])
+        if n in by_alias:
+            raise ValueError(f"connectors.json: combo {c['spelling']!r} is also an alias of {by_alias[n]}")
+        missing = [i for i in c["ids"] if i not in by_id]
+        if missing or len(c["ids"]) < 2:
+            raise ValueError(f"connectors.json: combo {c['spelling']!r} needs two known ids (unknown: {missing})")
+        by_combo[n] = list(c["ids"])
+    return by_id, by_alias, by_domain, by_combo
 
 
 def connector(id_: str) -> dict | None:
@@ -112,34 +132,44 @@ def connector(id_: str) -> dict | None:
     return _index()[0].get(id_)
 
 
-def resolve_connector(text: object) -> dict | None:
-    """The one entry a spelling names (whole text, then without trailing parentheticals), or None."""
+def resolve_connector(text: object, domain: str | None = None) -> dict | None:
+    """The one entry a spelling names (whole text, then without trailing parentheticals), or None.
+    With the port's `domain`, that domain's aliases (connectors.json `domain_aliases`) win."""
     if not isinstance(text, str) or not text.strip():
         return None
-    by_id, by_alias = _index()
+    by_id, by_alias, by_domain, _ = _index()
     n = normalise(text)
-    hit = by_alias.get(n) or by_alias.get(_strip_parens(n))
-    return by_id[hit] if hit else None
+    for table in ((by_domain.get(domain) or {}) if domain else {}, by_alias):
+        hit = table.get(n) or table.get(_strip_parens(n))
+        if hit:
+            return by_id[hit]
+    return None
 
 
-def resolve_connectors(text: object) -> list[dict]:
-    """Every connector a port's text offers: one entry, or one per ' / ' / ';' part when the
-    whole text is not an alias. [] when any part is unknown (an unknown never half-resolves)."""
-    one = resolve_connector(text)
+def resolve_connectors(text: object, domain: str | None = None) -> list[dict]:
+    """Every connector a port's text offers: one entry, a declared combo's (connectors.json `combos`),
+    or one per ' / ' / ';' part when the whole text is not an alias. [] when any part is unknown (an
+    unknown never half-resolves). `domain` as for resolve_connector, for every part."""
+    one = resolve_connector(text, domain)
     if one:
         return [one]
     if not isinstance(text, str):
         return []
-    parts = [p for p in _SPLIT.split(normalise(text)) if p]
+    by_id, _, _, by_combo = _index()
+    n = normalise(text)
+    combo = by_combo.get(n) or by_combo.get(_strip_parens(n))
+    if combo:
+        return [by_id[i] for i in combo]
+    parts = [p for p in _SPLIT.split(n) if p]
     if len(parts) < 2:
         return []
-    out = [resolve_connector(p) for p in parts]
+    out = [resolve_connector(p, domain) for p in parts]
     return out if all(out) else []
 
 
-def port_words(text: object) -> dict | None:
+def port_words(text: object, domain: str | None = None) -> dict | None:
     """Pset_DistributionPortTypeCable values for a connector spelling, or None when unknown."""
-    e = resolve_connector(text)
+    e = resolve_connector(text, domain)
     if not e:
         return None
     w = {"ElectricalConnectionType": e["ElectricalConnectionType"], "ConnectionSubtype": e["subtype"],
