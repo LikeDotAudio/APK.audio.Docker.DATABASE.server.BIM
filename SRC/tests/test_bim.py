@@ -137,5 +137,24 @@ class StoreAndServer(unittest.TestCase):
         self.assertEqual(self.call("/parts/shure/sm58")[0], 404)
 
 
+
+class HandEdit(unittest.TestCase):
+    def test_a_part_edited_in_place_shows_on_the_next_request(self):
+        import os
+        with tempfile.TemporaryDirectory() as root:
+            lib = Library(root)
+            lib.save(dict(CORE))
+            lib.every = 0   # no throttle in a test
+            path = lib.path_of(CORE["id"])
+            folder = os.stat(path.parent)
+            doc = json.loads(path.read_text("utf-8"))
+            doc["description"] = "edited by hand, in place"
+            with open(path, "w", encoding="utf-8") as fh:   # in place: the folder's mtime does not move
+                fh.write(json.dumps(doc))
+            os.utime(path.parent, ns=(folder.st_atime_ns, folder.st_mtime_ns))
+            lib.maybe_reload()
+            self.assertEqual(lib.get(CORE["id"])["description"], "edited by hand, in place")
+
+
 if __name__ == "__main__":
     unittest.main()

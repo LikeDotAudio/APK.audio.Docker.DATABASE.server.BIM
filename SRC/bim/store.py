@@ -8,7 +8,10 @@
 The disk is the truth. The index is rebuilt from it at start and patched on
 every write this process makes, so a save is visible to the next request. A
 file edited by hand (or by `git pull`) is picked up by `reload()` — the server
-calls it when the library's newest mtime moves.
+calls it when the library's SIGNATURE moves: the count, newest mtime and total size
+of the files inside every maker folder (ROAD-3562). A folder's own mtime is not
+enough: an in-place edit never moves it. The signature is taken at most once every
+APK_BIM_RELOAD_SECS (default 2) so a burst of requests costs one scan.
 """
 import json
 import os
@@ -30,22 +33,34 @@ class Library:
         self.parts = {}
         self.makers = {}
         self.hay = {}
-        self.stamp = 0.0
+        self.sig = None
+        self.checked = 0.0
+        self.every = float(os.environ.get("APK_BIM_RELOAD_SECS", "2"))
         self.reload()
 
     # ---- loading ---------------------------------------------------------
-    def _newest(self):
-        newest = 0.0
+    def _signature(self):
+        """(files, newest mtime_ns, total bytes) over every maker folder's JSON files —
+        moved by an in-place edit, an added or removed file, and a git pull alike."""
+        count = newest = size = 0
         try:
-            for entry in os.scandir(self.root):
-                if entry.is_dir():
-                    newest = max(newest, entry.stat().st_mtime)
+            for maker in os.scandir(self.root):
+                if not maker.is_dir() or maker.name.startswith("."):
+                    continue
+                for f in os.scandir(maker.path):
+                    if f.name.endswith(".json"):
+                        st = f.stat()
+                        count, newest, size = count + 1, max(newest, st.st_mtime_ns), size + st.st_size
         except FileNotFoundError:
             pass
-        return newest
+        return count, newest, size
 
     def maybe_reload(self):
-        if self._newest() > self.stamp:
+        now = time.monotonic()
+        if now - self.checked < self.every:
+            return
+        self.checked = now
+        if self._signature() != self.sig:
             self.reload()
 
     def reload(self):
@@ -67,7 +82,7 @@ class Library:
         with self.lock:
             self.parts, self.makers = parts, makers
             self.hay = {pid: self._haystack(p) for pid, p in parts.items()}
-            self.stamp = max(self._newest(), time.time() - 1)
+            self.sig = self._signature()
 
     @staticmethod
     def _haystack(part):
@@ -216,7 +231,7 @@ class Library:
         with self.lock:
             self.parts[part["id"]] = part
             self.hay[part["id"]] = self._haystack(part)
-            self.stamp = time.time()
+            self.sig = self._signature()   # this process's own write is already in the index
         return part
 
     def delete(self, pid):
@@ -227,5 +242,5 @@ class Library:
         with self.lock:
             self.parts.pop(pid, None)
             self.hay.pop(pid, None)
-            self.stamp = time.time()
+            self.sig = self._signature()   # this process's own write is already in the index
         return True
