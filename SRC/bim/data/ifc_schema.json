@@ -108,6 +108,328 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_CadBlock": {
+   "applicable": "IfcAnnotation",
+   "props": {
+    "Attributes": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "BlockName": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "InstanceId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "Layer": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "MirrorOf": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Protected": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Rotation": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "Scale": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "Uuid": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_CadEdge": {
+   "applicable": "IfcAnnotation,IfcWall",
+   "props": {
+    "EdgeId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "GroupId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "Layer": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Protected": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "V1": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "V2": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_CadFill": {
+   "applicable": "IfcAnnotation",
+   "props": {
+    "Color": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "FillId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "FillType": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "HatchPattern": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "HostHash": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "HostKey": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Layer": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Opacity": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "PaletteId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "PointCount": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "Protected": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_CadMirror": {
+   "applicable": "IfcAnnotation",
+   "props": {
+    "AxisX": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "GlowColor": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "MirrorId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Name": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "ReflectedFrom": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Selected": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_CadSession": {
+   "applicable": "IfcProject",
+   "props": {
+    "ActiveLayer": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "DocKey": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "FileName": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "GridMode": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "GridSize": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "Layers": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "MirrorEnabled": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "MirrorSelected": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "MirrorX": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "Native": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "NextBlockInstanceId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "NextEdgeId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "NextFillId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "NextGroupId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "NextTextId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "NextVertexId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "Schema": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "ShapeMode": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "SnapToGrid": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Units": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_CadSpace": {
+   "applicable": "IfcSpace",
+   "props": {
+    "Declared": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Height": [
+     "P_SINGLEVALUE",
+     "IfcPositiveLengthMeasure"
+    ],
+    "Kind": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Layer": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Name": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Points": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "RoomType": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "SpaceKey": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_CadText": {
+   "applicable": "IfcAnnotation",
+   "props": {
+    "Align": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Color": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Height": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "HostHash": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "HostKey": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Layer": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Protected": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Rotation": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "TextId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "VAlign": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Connection": {
    "applicable": "IfcElement,IfcDistributionPort",
    "props": {
@@ -222,6 +544,76 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_Placement": {
+   "applicable": "IfcElement",
+   "props": {
+    "BimRef": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "HostHash": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "HostKey": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "HostRef": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Layer": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Mac": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "MirrorOf": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "MountedOnEdge": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "MountingHeight": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "PlacementId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "PortLabels": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Portals": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Refdes": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Resource": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Rotation": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "Scale": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Rigging": {
    "applicable": "IfcElement,IfcElementType",
    "props": {
@@ -232,6 +624,24 @@
     "WindLoadCoefficient": [
      "P_SINGLEVALUE",
      "IfcReal"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_Symmetry": {
+   "applicable": "IfcElement,IfcAnnotation",
+   "props": {
+    "AxisX": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "PartnerGlobalId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "ReflectedFrom": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
