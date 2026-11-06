@@ -766,6 +766,32 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_DeviceEditor": {
+   "applicable": "IfcElementType",
+   "props": {
+    "Category": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Depth": [
+     "P_SINGLEVALUE",
+     "IfcPositiveLengthMeasure"
+    ],
+    "EditorId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "SlotCount": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "Slots": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_DrawingSheet": {
    "applicable": "IfcAnnotation",
    "props": {
@@ -1479,6 +1505,36 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_NetworkDevice": {
+   "applicable": "IfcElement",
+   "props": {
+    "DeviceId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "DeviceType": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "EntityId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "ParentId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Role": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Status": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_NetworkPort": {
    "applicable": "IfcDistributionPort",
    "props": {
@@ -1505,6 +1561,10 @@
     "TaggedVlans": [
      "P_LISTVALUE",
      "IfcInteger"
+    ],
+    "TerminationType": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
     ],
     "Vlan": [
      "P_SINGLEVALUE",
@@ -2031,6 +2091,54 @@
     "StageCode": [
      "P_SINGLEVALUE",
      "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_RfCarrier": {
+   "applicable": "IfcDistributionPort",
+   "props": {
+    "AntennaZone": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "CarrierId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Channel": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Coordination": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Frequency": [
+     "P_SINGLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "Group": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "TransmitPower": [
+     "P_SINGLEVALUE",
+     "IfcPowerMeasure"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_RfPlan": {
+   "applicable": "IfcDistributionSystem",
+   "props": {
+    "MaxFrequency": [
+     "P_SINGLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "MinFrequency": [
+     "P_SINGLEVALUE",
+     "IfcFrequencyMeasure"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
@@ -2811,6 +2919,20 @@
      "IfcLabel"
     ],
     "TerminalId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_Topology": {
+   "applicable": "IfcProject",
+   "props": {
+    "ConnectionCount": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "TopologyId": [
      "P_SINGLEVALUE",
      "IfcIdentifier"
     ]

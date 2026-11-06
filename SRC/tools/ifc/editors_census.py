@@ -10,9 +10,10 @@ editor's own tests, held to oracle.py.
 Each editor's IFC test already writes its files somewhere: the CAD and FloorPlan / DrawingSheet to
 CAD_IFC_OUT / IFC_OUT, the others to the python they spawn as APK_IFC_PYTHON (a stand-in here copies
 every .ifc it is handed, then runs the real interpreter). SurfaceDesigner and Wirelist are written by a
-node one-liner over their own writer; IPAM, Switch, MoipBuddy and Device have no writer of their own (the
-BIM server writes their bench / site / part .ifc), so the bench with the network plan and a part stand for
-them. Every file must have 0 schema + EXPRESS statements, no set problem (every APK_ set and property
+node one-liner over their own writer; IPAM, Switch and MoipBuddy save the bench's site.ifc as their twin
+and Device exports the part's .ifc (the BIM server writes both), so the bench with the network plan and a part
+stand for them (Device's own twin of an unsaved device, js/deviceIfc.js, is its test's). Every file must
+have 0 schema + EXPRESS statements, no set problem (every APK_ set and property
 declared in apk_psets.py, on an entity it applies to) and every IfcRelConnectsPorts SOURCE -> SINK
 (oracle.connection_problems, when the oracle has it); the STRUCTURAL apk-av.ids specifications must pass
 (the others are the library's data gaps, tests/test_ifc_oracle.py DATA_GAPS, printed with --ids only).
@@ -47,7 +48,9 @@ sys.path.insert(0, str(HERE))
 # apk-av.ids specifications every produced file must pass (no library data behind them)
 STRUCTURAL = ("Every port a schematic joins says which way the signal runs",
               "Planned subnets carry their prefix",
-              "Every space is part of a storey")
+              "Every space is part of a storey",
+              "Planned VLANs carry their 802.1Q id",
+              "Planned media streams name their multicast destination")
 
 # editor -> (test command, how the files come out: "CAD_IFC_OUT" | "IFC_OUT" | "APK_IFC_PYTHON")
 BY_TEST = {
@@ -65,6 +68,10 @@ BY_TEST = {
     "EDITORS.PortalBuddy": (["node", "--test", "tests/portalIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.KiCad": (["node", "--test", "test/netlistIfc.test.mjs"], "APK_IFC_PYTHON"),
     "DATATYPE.KiCad": (["node", "--test", "tests/netlistIfc.test.mjs"], "APK_IFC_PYTHON"),
+    "EDITORS.WirelessBuddy": (["node", "--test", "tests/rfIfc.test.mjs"], "IFC_OUT"),
+    "EDITORS.Device": (["node", "--test", "tests/deviceIfc.test.mjs"], "IFC_OUT"),
+    "DATATYPE.NetBox": (["node", "--test", "tests/netboxIfc.test.mjs"], "IFC_OUT"),
+    "DATATYPE.TopologyManifest": (["node", "--test", "test/topologyIfc.test.mjs"], "IFC_OUT"),
     "EDITORS.Crosspoint": (["node", "--test", "tests/crosspointIfc.test.mjs"], "IFC_OUT"),
     "EDITORS.DSPmockUp": (["node", "--test", "test/dspIfc.test.mjs"], "IFC_OUT"),
     "EDITORS.TouchPanelBuilder": (["node", "--test", "tests/touchPanelIfc.test.mjs"], "IFC_OUT"),

@@ -340,6 +340,14 @@ _control = _module("apk_psets_control")  # Crosspoint, DSPmockUp, TouchPanelBuil
 APK.update(_control.APK_CONTROL)
 SECONDARY.update(_control.SECONDARY)
 
+_network = _module("apk_psets_network")  # WirelessBuddy, NetBox, TopologyManifest, Device (ROAD-3583)
+APK.update(_network.APK_NETWORK)
+for _name, (_applies, _props) in _network.APK_NETWORK_EXTEND.items():
+    _was_applies, _was_props = APK[_name]
+    _have = {row[0] for row in _was_props}
+    APK[_name] = (",".join(dict.fromkeys(_was_applies.split(",") + _applies.split(","))),
+                  _was_props + [row for row in _props if row[0] not in _have])
+
 _schematic = _module("apk_psets_schematic")  # the CAD's Flow schematic (cad-6)
 APK.update(_schematic.APK_SCHEMATIC)
 for _name, (_applies, _props) in _schematic.APK_SCHEMATIC_EXTEND.items():

@@ -81,6 +81,27 @@ def build():
              "Each DATA system with ObjectType SUBNET carries APK_Subnet.Cidr (IFC has no IP vocabulary).",
              [ids.Entity(name="IFCDISTRIBUTIONSYSTEM", predefinedType="DATA"), ids.Attribute(name="ObjectType", value="SUBNET")],
              [P("APK_Subnet", "Cidr", "IFCLABEL")]),
+        # a VLAN is an IfcDistributionSystem DATA, ObjectType 'VLAN' (bim/network.py; the IPAM and Switch editors
+        # plan it on the bench): its 802.1Q id in APK_Vlan, its Reference 'vlan/<id>'
+        spec("Planned VLANs carry their 802.1Q id",
+             "Each DATA system with ObjectType VLAN carries APK_Vlan.VlanId (1..4094) and Pset_DistributionSystemCommon.Reference vlan/<id>.",
+             [ids.Entity(name="IFCDISTRIBUTIONSYSTEM", predefinedType="DATA"), ids.Attribute(name="ObjectType", value="VLAN")],
+             [P("APK_Vlan", "VlanId", "IFCINTEGER",
+                value=ids.Restriction(options={"minInclusive": 1, "maxInclusive": 4094}, base="integer")),
+              P("Pset_DistributionSystemCommon", "Reference", "IFCIDENTIFIER",
+                value=ids.Restriction(options={"pattern": "vlan/[0-9]+"}))]),
+        # a planned media stream is an IfcDistributionCircuit carrying APK_MediaStream (bim/network.py, the MoIP
+        # editor; SNP sender legs): AUDIOVISUAL, a multicast destination group and a UDP port. Live routing stays IS-05.
+        spec("Planned media streams name their multicast destination",
+             "Each IfcDistributionCircuit with APK_MediaStream is AUDIOVISUAL and carries MulticastGroup (an IPv4 224/4 "
+             "or IPv6 ff00::/8 group) and UdpPort (1..65535).",
+             [ids.Entity(name="IFCDISTRIBUTIONCIRCUIT"),
+              ids.Property(propertySet="APK_MediaStream", baseName=ids.Restriction(options={"pattern": "[A-Za-z]+"}))],
+             [ids.Attribute(name="PredefinedType", value="AUDIOVISUAL"),
+              P("APK_MediaStream", "MulticastGroup", "IFCLABEL",
+                value=ids.Restriction(options={"pattern": "(22[4-9]|23[0-9])(\\.[0-9]{1,3}){3}|[fF][fF][0-9a-fA-F:.]+"})),
+              P("APK_MediaStream", "UdpPort", "IFCINTEGER",
+                value=ids.Restriction(options={"minInclusive": 1, "maxInclusive": 65535}, base="integer"))]),
         # a space inside a space is fine: ifctester walks the aggregation up to the storey
         spec("Every space is part of a storey",
              "Each IfcSpace is aggregated (IfcRelAggregates, directly or through a parent space) under an IfcBuildingStorey.",

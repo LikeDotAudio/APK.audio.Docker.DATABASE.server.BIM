@@ -315,6 +315,111 @@
                 </property>
             </requirements>
         </specification>
+        <specification name="Planned VLANs carry their 802.1Q id" ifcVersion="IFC4X3_ADD2" description="Each DATA system with ObjectType VLAN carries APK_Vlan.VlanId (1..4094) and Pset_DistributionSystemCommon.Reference vlan/&lt;id&gt;.">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue>
+                    </name>
+                    <predefinedType>
+                        <simpleValue>DATA</simpleValue>
+                    </predefinedType>
+                </entity>
+                <attribute>
+                    <name>
+                        <simpleValue>ObjectType</simpleValue>
+                    </name>
+                    <value>
+                        <simpleValue>VLAN</simpleValue>
+                    </value>
+                </attribute>
+            </applicability>
+            <requirements>
+                <property dataType="IFCINTEGER" cardinality="required">
+                    <propertySet>
+                        <simpleValue>APK_Vlan</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>VlanId</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction base="xs:integer">
+                            <xs:minInclusive value="1" fixed="false" />
+                            <xs:maxInclusive value="4094" fixed="false" />
+                        </xs:restriction>
+                    </value>
+                </property>
+                <property dataType="IFCIDENTIFIER" cardinality="required">
+                    <propertySet>
+                        <simpleValue>Pset_DistributionSystemCommon</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Reference</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction base="xs:string">
+                            <xs:pattern value="vlan/[0-9]+" />
+                        </xs:restriction>
+                    </value>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="Planned media streams name their multicast destination" ifcVersion="IFC4X3_ADD2" description="Each IfcDistributionCircuit with APK_MediaStream is AUDIOVISUAL and carries MulticastGroup (an IPv4 224/4 or IPv6 ff00::/8 group) and UdpPort (1..65535).">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCDISTRIBUTIONCIRCUIT</simpleValue>
+                    </name>
+                </entity>
+                <property>
+                    <propertySet>
+                        <simpleValue>APK_MediaStream</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <xs:restriction base="xs:string">
+                            <xs:pattern value="[A-Za-z]+" />
+                        </xs:restriction>
+                    </baseName>
+                </property>
+            </applicability>
+            <requirements>
+                <attribute cardinality="required">
+                    <name>
+                        <simpleValue>PredefinedType</simpleValue>
+                    </name>
+                    <value>
+                        <simpleValue>AUDIOVISUAL</simpleValue>
+                    </value>
+                </attribute>
+                <property dataType="IFCLABEL" cardinality="required">
+                    <propertySet>
+                        <simpleValue>APK_MediaStream</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>MulticastGroup</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction base="xs:string">
+                            <xs:pattern value="(22[4-9]|23[0-9])(\.[0-9]{1,3}){3}|[fF][fF][0-9a-fA-F:.]+" />
+                        </xs:restriction>
+                    </value>
+                </property>
+                <property dataType="IFCINTEGER" cardinality="required">
+                    <propertySet>
+                        <simpleValue>APK_MediaStream</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>UdpPort</simpleValue>
+                    </baseName>
+                    <value>
+                        <xs:restriction base="xs:integer">
+                            <xs:minInclusive value="1" fixed="false" />
+                            <xs:maxInclusive value="65535" fixed="false" />
+                        </xs:restriction>
+                    </value>
+                </property>
+            </requirements>
+        </specification>
         <specification name="Every space is part of a storey" ifcVersion="IFC4X3_ADD2" description="Each IfcSpace is aggregated (IfcRelAggregates, directly or through a parent space) under an IfcBuildingStorey.">
             <applicability minOccurs="0" maxOccurs="unbounded">
                 <entity>
