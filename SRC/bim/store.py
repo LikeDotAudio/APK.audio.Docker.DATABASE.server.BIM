@@ -21,6 +21,7 @@ from collections import Counter
 from pathlib import Path
 
 from . import part as P
+from . import twin
 
 MAKER_FILE = "_maker.json"
 SUFFIX = ".bim.json"
@@ -375,14 +376,11 @@ class Library:
         if errors:
             raise ValueError("; ".join(errors))
         path = self.path_of(part["id"])
-        path.parent.mkdir(parents=True, exist_ok=True)
+        twin.write_part(part, path)   # <model>.bim.json and its <model>.ifc twin, both or neither
         maker_file = path.parent / MAKER_FILE
         if not maker_file.exists():
             maker_file.write_text(json.dumps({"id": part["maker"], "name": part["manufacturer"]}, indent=1) + "\n", "utf-8")
             self.makers[part["maker"]] = {"id": part["maker"], "name": part["manufacturer"]}
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(P.dumps(part), "utf-8")
-        os.replace(tmp, path)
         with self.lock:
             self.parts[part["id"]] = part
             self.hay[part["id"]] = self._haystack(part)
@@ -391,9 +389,8 @@ class Library:
 
     def delete(self, pid):
         path = self.path_of(pid)
-        if not path.is_file():
+        if not twin.remove_part(path):   # the part and its .ifc twin
             return False
-        path.unlink()
         with self.lock:
             self.parts.pop(pid, None)
             self.hay.pop(pid, None)

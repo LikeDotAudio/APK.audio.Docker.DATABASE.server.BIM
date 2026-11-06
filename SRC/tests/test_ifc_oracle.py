@@ -352,5 +352,21 @@ class Oracle(unittest.TestCase):
                 self.assertEqual(self.text[label].encode("utf-8"), again.encode("utf-8"))
 
 
+@unittest.skipUnless(LIBRARY.is_dir() and any(LIBRARY.glob("*/*.bim.json")), "SRC/library (nested repo) is not checked out")
+class StoredTwins(unittest.TestCase):
+    """Owner decision 1: every committed part has its <model>.ifc twin, byte-equal to ifc.build(<the JSON>)
+    (tools/ifc/write_twins.py --check). Standard library only, so it runs without IfcOpenShell too."""
+
+    def test_every_twin_is_current(self):
+        import io
+        from contextlib import redirect_stdout
+        import write_twins
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = write_twins.main(["--library", str(LIBRARY), "--check"])
+        self.assertEqual(0, code, "stale IFC twins — run SRC/tools/ifc/write_twins.py and commit the library:\n"
+                         + out.getvalue()[:3000])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -14,7 +14,7 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/makers[?q=&sort=name|parts&limit=N] every maker with its part count
   GET    /api/bim/makers/<maker>                 one maker record
   GET    /api/bim/parts/<maker>/<model>          the part (apk.bim.part/1)
-  GET    /api/bim/parts/<maker>/<model>.ifc      IFC4X3_ADD2, built on request
+  GET    /api/bim/parts/<maker>/<model>.ifc      IFC4X3_ADD2, equal to the stored <model>.ifc twin (bim/twin.py)
   GET    /api/bim/parts/<maker>/<model>.svg      the front panel, mm
   GET    /api/bim/parts/<maker>/<model>.oca      the OcaBin the OS BIM window reads
   GET    /api/bim/schema                         categories, sides, domains
@@ -67,6 +67,7 @@ from . import libraryapp
 from .instances import Instances
 from .panels import BusPanels, _key as fold
 from .store import Library
+from .twin import TwinError
 
 PREFIX = "/api/bim"
 HEAVY = ("panel", "protocols")
@@ -123,8 +124,8 @@ class Handler(BaseHTTPRequestHandler):
     PROBLEM = {400: "bad_input", 404: "http_not_found", 409: "bad_input", 413: "bad_input",
                422: "bad_input", 500: "http_server_error"}
 
-    def _error(self, code, message):
-        self._send(code, {"error": message, "code": self.PROBLEM.get(code, "http_server_error"), "status": code})
+    def _error(self, code, message, problem=None):
+        self._send(code, {"error": message, "code": problem or self.PROBLEM.get(code, "http_server_error"), "status": code})
 
     def _route(self):
         url = urlsplit(self.path)
@@ -292,6 +293,8 @@ class Handler(BaseHTTPRequestHandler):
             body["sources"] = sources + ["edited"]
         try:
             saved = self.library.save(body)
+        except TwinError as exc:   # the IFC twin could not be built or placed: nothing was written
+            return self._error(500, str(exc), exc.code)
         except ValueError as exc:
             return self._error(422, str(exc))
         return self._send(200, saved)

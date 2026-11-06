@@ -1,6 +1,10 @@
 # Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
 # MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
-"""A part as an IFC4X3_ADD2 TYPE object (ISO 16739-1:2024, ISO 10303-21), built on request (ROAD-3580).
+"""A part as an IFC4X3_ADD2 TYPE object (ISO 16739-1:2024, ISO 10303-21) (ROAD-3580).
+
+STORED, not only a view (owner decision 1): every save writes the part's JSON and this file's output
+beside it as library/<maker>/<model>.ifc, both or neither (bim/twin.py); the twins are committed in the
+library repo and held byte-equal to build(<the JSON>) by tools/ifc/write_twins.py --check.
 
 The file is a library of one type:
 
