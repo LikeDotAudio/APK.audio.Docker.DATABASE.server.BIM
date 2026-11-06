@@ -70,6 +70,9 @@ BY_TEST = {
     "EDITORS.SnpWrangler": (["node", "--test", "test/snpIfc.test.mjs"], "IFC_OUT"),
     "DATATYPE.CableLabels": (["node", "--test", "tests/cableIfc.test.mjs"], "IFC_OUT"),
     "TIME.gantt": (["node", "--test", "tests/projectIfc.test.js"], "IFC_OUT"),
+    "EDITORS.BlockBuddy": (["node", "--test", "tests/blockIfc.test.mjs"], "IFC_OUT"),
+    "EDITORS.GroupBuddy": (["node", "--test", "tests/groupIfc.test.mjs"], "IFC_OUT"),
+    "EDITORS.ComputerBuddy": (["node", "--test", "tests/computerIfc.test.mjs"], "IFC_OUT"),
 }
 
 # editor -> an ES module run in the editor's folder that prints one .ifc (its writer, its test's model)

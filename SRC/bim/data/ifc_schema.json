@@ -268,6 +268,40 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_Block": {
+   "applicable": "IfcDistributionElement",
+   "props": {
+    "BimRef": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Kind": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Mount": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Source": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "SymbolHeight": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "SymbolWidth": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "ThingId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_CableLabel": {
    "applicable": "IfcCableSegment",
    "props": {
@@ -646,6 +680,44 @@
     "Vertices": [
      "P_LISTVALUE",
      "IfcInteger"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_Computer": {
+   "applicable": "IfcCommunicationsAppliance",
+   "props": {
+    "FormFactor": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Graphics": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Memory": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "OperatingSystem": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Processor": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Services": [
+     "P_LISTVALUE",
+     "IfcLabel"
+    ],
+    "Source": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Storage": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
@@ -1030,6 +1102,50 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_Group": {
+   "applicable": "IfcSite,IfcBuilding,IfcSpace,IfcElementAssembly,IfcGroup",
+   "props": {
+    "Classification": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Colour": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "GroupId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "LineStyle": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Padding": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "ParentId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_GroupContainment": {
+   "applicable": "IfcProject",
+   "props": {
+    "BlockId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "NextId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Identity": {
    "applicable": "IfcElement",
    "props": {
@@ -1366,9 +1482,33 @@
   "APK_NetworkPort": {
    "applicable": "IfcDistributionPort",
    "props": {
+    "IpAddress": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "LinkSpeed": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "MacAddress": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Role": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "SubnetMask": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
     "TaggedVlans": [
      "P_LISTVALUE",
      "IfcInteger"
+    ],
+    "Vlan": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
@@ -2591,6 +2731,14 @@
      "IfcElectricResistanceMeasure"
     ],
     "Status": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "SymbolColour": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "SymbolSide": [
      "P_SINGLEVALUE",
      "IfcLabel"
     ],

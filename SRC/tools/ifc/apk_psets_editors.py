@@ -41,6 +41,18 @@ apk_psets.APK: (name, TemplateType, measure, description).
       IfcRelSequence); places IfcSpace, tools IfcDistributionElement, crew IfcLaborResource, assigned to the
       tasks that use them (IfcRelAssignsToProcess). APK_GanttProject / APK_GanttTask / APK_GanttItem hold the
       project file's own words so Open Model gives the same file back.
+  EDITORS.BlockBuddy  js/blockIfc.js: one schematic block is one occurrence (the entity its kind is: an AV or
+      communications appliance, a flow instrument, else an IfcDistributionElement) typed by its BIM part
+      (GlobalId part/<id>) or its own type; each pin an IfcDistributionPort nested on it. APK_Block holds the
+      editor's words and the symbol's size; a pin's side and colour on the symbol are added to APK_Terminal.
+  EDITORS.GroupBuddy  js/groupIfc.js: nested boundaries. Campus / Building / Room are IfcSite / IfcBuilding
+      (with one storey) / IfcSpace where IFC's spatial order allows it, Rack / Bay an IfcElementAssembly,
+      the rest an IfcGroup; nesting is IfcRelAggregates / ContainedInSpatialStructure / AssignsToGroup /
+      AssignsToProduct. APK_Group is each group's row in the editor, APK_GroupContainment the block's own.
+  EDITORS.ComputerBuddy  js/computerIfc.js: a computer is an IfcCommunicationsAppliance COMPUTER typed by an
+      IfcCommunicationsApplianceType COMPUTER; each NIC an IfcDistributionPort DATA. APK_Computer holds the
+      build as the editor words it (IFC has no CPU / RAM / OS words); a NIC's addressing is added to
+      APK_NetworkPort (configured or reported values, never identity).
 """
 L, ID, R = "IfcLabel", "IfcIdentifier", "IfcReal"
 LEN, POS, FREQ = "IfcLengthMeasure", "IfcPositiveLengthMeasure", "IfcFrequencyMeasure"
@@ -162,12 +174,53 @@ APK_EDITORS = {
         ("Quantity", S, "IfcCountMeasure", "How many of the tool the project has (qty)."),
         ("Extra", S, "IfcText", "The place's / tool's / crew member's other keys as JSON."),
     ]),
+    "APK_Block": ("IfcDistributionElement", [
+        ("Kind", S, L, "The editor's device kind word (Audio DSP, Stage Box ...); the entity and PredefinedType are IFC's for it."),
+        ("Mount", S, L, "The rack / mount text as the editor holds it (1U Rackmount); APK_AVDevice.RackUnits is its number."),
+        ("SymbolWidth", S, R, "The block symbol's width on the schematic sheet, in the sheet's drawing units (not a length of the device)."),
+        ("SymbolHeight", S, R, "The block symbol's height on the schematic sheet, in the sheet's drawing units (not a length of the device)."),
+        ("Source", S, L, "custom | library | discovered: where the block came from."),
+        ("ThingId", S, ID, "A discovered device's bus thing id (MAC, else serial, else agent). Never an IP."),
+        ("BimRef", S, "IfcText", "The BIM reference it was picked with (apk.bim.library@1 ref: part, url, rev), as JSON."),
+    ]),
+    "APK_Group": ("IfcSite,IfcBuilding,IfcSpace,IfcElementAssembly,IfcGroup", [
+        ("GroupId", S, "IfcInteger", "The group's id in the containment block."),
+        ("ParentId", S, "IfcInteger", "The id of the group it sits in (none: a root). The IFC relationships say the same."),
+        ("Classification", S, L, "The editor's word for it (Campus, Building, Room, Zone, Rack, Bay, Sub-System, Boundary ...)."),
+        ("Colour", S, L, "The tint it is drawn in, #rrggbb."),
+        ("LineStyle", S, L, "solid | dashed | dotted: its outline on the containment diagram."),
+        ("Padding", S, "IfcInteger", "Inset of its children on the containment diagram, in the diagram's units (not a length)."),
+    ]),
+    "APK_GroupContainment": ("IfcProject", [
+        ("BlockId", S, ID, "The containment block's id (the uuid5 key of every GlobalId in the file)."),
+        ("NextId", S, "IfcInteger", "The id the editor gives the next group."),
+    ]),
+    "APK_Computer": ("IfcCommunicationsAppliance", [
+        ("FormFactor", S, L, "Chassis as the editor words it (1U Rackmount, Laptop, Single-Board Computer ...); the type is named for it."),
+        ("OperatingSystem", S, L, "The operating system it runs."),
+        ("Processor", S, L, "The CPU, as worded (AMD EPYC 7302P 16-Core)."),
+        ("Memory", S, L, "The RAM, as worded (64 GB ECC DDR4)."),
+        ("Graphics", S, L, "The GPU, as worded (None (Headless))."),
+        ("Storage", S, L, "The storage, as worded (2x 1TB NVMe RAID-1); Pset_CommunicationsApplianceTypeComputer.StorageCapacity is bytes and is not guessed from it."),
+        ("Services", LIST, L, "The services it runs (dante-daemon, nmos-node, ptp4l ...)."),
+        ("Source", S, L, "Who said so: 'network' for a machine taken live from the bus, else none (drawn by hand)."),
+    ]),
 }
 
 # Sets declared elsewhere that an editor adds to: their applicability and properties are ADDED to.
 APK_EDITORS_EXTEND = {
     "APK_Terminal": ("IfcDistributionPort", [
         ("Normalling", S, L, "A patch-bay jack: half | full | none | parallel ..., how it is normalled to its pair's other jack."),
+        ("SymbolSide", S, L, "left | right | top | bottom: the side of the block symbol the pin is drawn on (EDITORS.BlockBuddy)."),
+        ("SymbolColour", S, L, "The colour the pin is drawn in on the block symbol, #rrggbb."),
+    ]),
+    "APK_NetworkPort": ("IfcDistributionPort", [
+        ("IpAddress", S, L, "The interface's address as configured or reported (EDITORS.ComputerBuddy): addressing, never identity."),
+        ("SubnetMask", S, L, "Its subnet mask (255.255.255.0) or prefix."),
+        ("MacAddress", S, ID, "The interface's MAC, as given."),
+        ("LinkSpeed", S, L, "Its link speed as worded (1 Gbps, 10 Gbps)."),
+        ("Role", S, L, "What the interface is for (Management, Dante Primary ...)."),
+        ("Vlan", S, L, "The access VLAN it sits in, as the editor holds it (TaggedVlans is the trunk list)."),
     ]),
 }
 
