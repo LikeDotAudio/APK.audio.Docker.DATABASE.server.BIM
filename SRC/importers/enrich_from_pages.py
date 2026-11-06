@@ -173,7 +173,8 @@ def is_pdf(url):
 
 
 def is_candidate(part):
-    return part.get("stage") == "stub" and not any(s in PROTECTED for s in part.get("sources") or [])
+    """A stub, or a part only an unverified seed described (stage "seeded"): the maker's page may say better."""
+    return part.get("stage") in ("stub", "seeded") and not any(s in PROTECTED for s in part.get("sources") or [])
 
 
 # ------------------------------------------------------------------ fetching
@@ -488,7 +489,15 @@ def enrich(part, found, url, day):
     if not extra:
         return None
     extra["sources"] = [SOURCE]
-    out = merge(part, extra)  # the stub wins every field it already has
+    # a value an unverified seed filled gives way to the maker's own (sync_symbols_seeds.py)
+    seeded = set((part.get("seeded") or {}).get("fields") or [])
+    base = {k: v for k, v in part.items() if not (k in seeded and k in extra)}
+    left = sorted(seeded - set(extra))
+    if left:
+        base["seeded"] = dict(part["seeded"], fields=left)
+    else:
+        base.pop("seeded", None)
+    out = merge(base, extra)  # the part wins every field it already has
     if all(out.get(k) == part.get(k) for k in ("physical", "power", "ports")) and SOURCE in (part.get("sources") or []):
         return None  # read before, nothing new: the part and its note stay as they are
     out["note"] = (f"{out['note']} · " if out.get("note") else "") + \

@@ -17,7 +17,8 @@ the path IS the id and no index can disagree with the disk.
       "model": "Core 110f DSP", "part_number": "CORE-110F",
       "name": "Q-SYS Core 110f DSP", "description": "...",
       "category": "Audio", "class": "DSP", "symbol": "🎛️",
-      "stage": "declared" | "stub",
+      "stage": "declared" | "seeded" | "stub",
+      "seeded": {"from": "...", "fields": [...]},   # what an unverified seed corpus filled
       "physical": {"rack_units", "width_mm", "height_mm", "depth_mm", "weight_kg", "mount"},
       "power": {"watts", "btu_hr", "voltage_v", "current_a"},
       "ports": [{"group", "side", "terminal", "domain", "connector", "signal", "count", "labels", "face",
@@ -40,7 +41,7 @@ SCHEMA = "apk.bim.part/1"
 
 SIDES = ("input", "output", "connection", "supply")
 DOMAINS = ("audio", "video", "midi", "signal", "network", "control", "clock", "power", "rf", "usb", "mechanical")
-STAGES = ("declared", "stub")
+STAGES = ("declared", "seeded", "stub")
 
 # The store's departments — what the catalogue's left rail lists. A source's
 # own category words map onto these in the importers; `class` keeps the finer word.
@@ -55,7 +56,7 @@ RACK_WIDTH_MM = 482.6
 TOP_KEYS = (
     "schema", "id", "manufacturer", "maker", "model", "part_number", "name",
     "description", "category", "class", "symbol", "stage", "physical", "power",
-    "ports", "slots", "media", "ext", "aka", "model_aka", "sources", "note", "updated_at",
+    "ports", "slots", "media", "ext", "aka", "model_aka", "sources", "seeded", "note", "updated_at",
 )
 
 
@@ -110,13 +111,23 @@ def prune(obj):
 SEEN_ONLY = {"bench", "discovered"}
 
 
+def _described(part):
+    return bool(part.get("ports") or (part.get("physical") or {}).get("rack_units") or
+                len(part.get("physical") or {}) >= 2 or part.get("ext"))
+
+
 def stage_of(part):
+    """declared: described by a source that states it. seeded: described ONLY by what an
+    unverified seed corpus filled (part["seeded"]["fields"]: AI-enriched, not the maker's
+    word), so the Store and the BOM can say so. stub: make, model, description."""
     if set(part.get("sources") or []) and set(part.get("sources") or []) <= SEEN_ONLY:
         return "stub"
-    if part.get("ports") or (part.get("physical") or {}).get("rack_units") or \
-       len(part.get("physical") or {}) >= 2 or part.get("ext"):
-        return "declared"
-    return "stub"
+    if not _described(part):
+        return "stub"
+    filled = set((part.get("seeded") or {}).get("fields") or [])
+    if filled and not _described({k: v for k, v in part.items() if k not in filled}):
+        return "seeded"
+    return "declared"
 
 
 def normalise(part):

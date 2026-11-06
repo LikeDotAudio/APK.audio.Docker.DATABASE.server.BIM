@@ -80,6 +80,8 @@ SRC/bim/           the server — standard library only
     server.py      HTTP routes
 SRC/importers/     import_all.py — folds every source into the library (allowlist + audit)
                    enrich_from_pages.py — fills a stub from its maker's own page (never a reseller, never an edited part)
+                   sync_symbols_seeds.py <Seeds> — every Symbols seed a part; fills only gaps, marked stage 'seeded' (AI-enriched, unverified)
+                   reclassify_other.py — files 'Other' parts from their own words, ports or maker
 SRC/library/       THE DATA — its own git repository (one part per file)
 SRC/tests/         python3 -m unittest discover -s SRC/tests
 ```

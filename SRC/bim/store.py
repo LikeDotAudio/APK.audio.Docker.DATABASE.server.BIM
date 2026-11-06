@@ -190,6 +190,7 @@ class Library:
             "makers": len({p.get("maker") for p in parts}),
             "declared": sum(p.get("stage") == "declared" for p in parts),
             "stub": sum(p.get("stage") == "stub" for p in parts),
+            "seeded": sum(p.get("stage") == "seeded" for p in parts),
             "with_images": sum(bool((p.get("media") or {}).get("images")) for p in parts),
             "ports": sum(sum(x.get("count", 1) for x in p.get("ports") or []) for p in parts),
             "by_category": dict(Counter(p.get("category") or "Other" for p in parts).most_common()),

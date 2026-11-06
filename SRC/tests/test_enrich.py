@@ -47,6 +47,15 @@ class Enrich(unittest.TestCase):
         once = E.enrich(STUB, E.read_page(PAGE), "https://www.acmepro.com/p", "2026-11-05")
         self.assertIsNone(E.enrich(once, E.read_page(PAGE), "https://www.acmepro.com/p", "2026-11-06"))
 
+    def test_a_makers_page_replaces_what_a_seed_filled(self):
+        seeded = dict(STUB, physical={"weight_kg": 9.9, "height_mm": 1.0},
+                      seeded={"from": "symbols-seed (AI-enriched 2026-01)", "fields": ["physical"]})
+        self.assertTrue(E.is_candidate(dict(seeded, stage="seeded")))
+        new = E.enrich(seeded, E.read_page(PAGE), "https://www.acmepro.com/p", "2026-11-05")
+        self.assertEqual(new["physical"]["weight_kg"], 1.134)
+        self.assertNotIn("seeded", new)
+        self.assertEqual(new["stage"], "declared")
+
     def test_a_family_page_is_not_this_part(self):
         self.assertTrue(E.names_the_model(PAGE, "https://www.acmepro.com/x", "RX-100"))
         self.assertFalse(E.names_the_model("<title>KS28 subwoofer</title>", "https://l-acoustics.com/ks28/", "KS28-BUMP"))
