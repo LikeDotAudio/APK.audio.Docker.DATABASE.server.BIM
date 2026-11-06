@@ -309,6 +309,14 @@ for _name, (_applies, _props) in _editors.APK_EDITORS_EXTEND.items():  # sets th
     APK[_name] = (",".join(dict.fromkeys(_was_applies.split(",") + _applies.split(","))),
                   _was_props + [row for row in _props if row[0] not in _have])
 
+_plans = _module("apk_psets_plans")  # the CAD's walls and views, DrawingSheet, FloorPlan, BOM, Readiness
+APK.update(_plans.APK_PLANS)
+for _name, (_applies, _props) in _plans.APK_PLANS_EXTEND.items():
+    _was_applies, _was_props = APK[_name]
+    _have = {row[0] for row in _was_props}
+    APK[_name] = (",".join(dict.fromkeys(_was_applies.split(",") + _applies.split(","))),
+                  _was_props + [row for row in _props if row[0] not in _have])
+
 _acoustic = _module("apk_psets_acoustic")
 APK.update(_acoustic.APK_ACOUSTIC)
 for _name, (_applies, _props) in _acoustic.APK_ACOUSTIC_EXTEND.items():  # sets the room adds to

@@ -8,7 +8,8 @@
   pset_problems(f)              every Pset_/Qto_ against the ISO 16739-1:2024 templates (name, the entity it
                                 applies to, each property's name, IfcProperty class, measure and enum value);
                                 every other set must be APK_* (Pset_ is reserved) and declared, property by
-                                property, in apk_psets.py (ROAD-3580)
+                                property, in apk_psets.py (ROAD-3580), on an entity its ApplicableEntity names;
+                                an APK_ set no relationship attaches is held to its declaration too
   ids_results(f, path)          the buildingSMART IDS (apk-av.ids) through ifctester, one row per specification
   connection_problems(f)        every IfcRelConnectsPorts runs SOURCE -> SINK: RelatingPort SOURCE (or
                                 SOURCEANDSINK), RelatedPort SINK (or SOURCEANDSINK), never a port to itself, and
@@ -96,6 +97,26 @@ def _apk():
     return out
 
 
+@lru_cache(maxsize=1)
+def _apk_applies():
+    """set -> the IFC entities apk_psets.py declares it for (its ApplicableEntity, comma-separated)."""
+    import apk_psets
+    return {name: tuple(e.strip() for e in applies.split(",") if e.strip())
+            for table in (apk_psets.APK, apk_psets.QTO) for name, (applies, _) in table.items()}
+
+
+def _check_apk_owner(pdef, owner, where):
+    """An APK_ set on an entity its declaration does not apply to (an IfcElement set on an IfcTask ...)."""
+    applies = _apk_applies().get(pdef.Name)
+    if not applies or any(owner.is_a(e) for e in applies):
+        return []
+    return ["%s: apk_psets.py declares it for %s only" % (where, ",".join(applies))]
+
+
+def _attached(pdef):
+    return bool(getattr(pdef, "DefinesOccurrence", None) or getattr(pdef, "DefinesType", None))
+
+
 def _check_apk(pdef, where):
     decl = _apk().get(pdef.Name)
     if decl is None:
@@ -138,7 +159,7 @@ def _check_set(pdef, owner):
     name = pdef.Name or ""
     where = "%s on %s" % (name, owner.is_a())
     if name.startswith("APK_"):
-        return _check_apk(pdef, where)
+        return _check_apk(pdef, where) + _check_apk_owner(pdef, owner, where)
     if not name.startswith(("Pset_", "Qto_")):
         return []  # the APK_ naming rule is checked once per set in pset_problems
     tmpl = _templates().get_by_name(name)
@@ -189,6 +210,8 @@ def pset_problems(f):
     for pdef in f.by_type("IfcPropertySetDefinition"):  # attached or not
         if not (pdef.Name or "").startswith(("Pset_", "Qto_", "APK_")):
             out.append("%s: a set outside ISO must be named APK_*" % pdef.Name)
+        elif pdef.Name.startswith("APK_") and not _attached(pdef):
+            out += _check_apk(pdef, "%s (attached to nothing)" % pdef.Name)
     return out
 
 

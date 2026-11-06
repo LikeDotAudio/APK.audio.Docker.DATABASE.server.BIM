@@ -76,6 +76,16 @@ def build():
              "APK_Rigging.SafeWorkingLoad (kg): IFC4.3 has no SWL property.",
              [ids.Entity(name=ids.Restriction(options={"enumeration": ["IFCDISCRETEACCESSORY", "IFCTRANSPORTELEMENT"]}))],
              [P("APK_Rigging", "SafeWorkingLoad", "IFCMASSMEASURE")]),
+        # the network plan (bim/network.py): a subnet is an IfcDistributionSystem DATA, ObjectType 'SUBNET'
+        spec("Planned subnets carry their prefix",
+             "Each DATA system with ObjectType SUBNET carries APK_Subnet.Cidr (IFC has no IP vocabulary).",
+             [ids.Entity(name="IFCDISTRIBUTIONSYSTEM", predefinedType="DATA"), ids.Attribute(name="ObjectType", value="SUBNET")],
+             [P("APK_Subnet", "Cidr", "IFCLABEL")]),
+        # a space inside a space is fine: ifctester walks the aggregation up to the storey
+        spec("Every space is part of a storey",
+             "Each IfcSpace is aggregated (IfcRelAggregates, directly or through a parent space) under an IfcBuildingStorey.",
+             [ids.Entity(name="IFCSPACE")],
+             [ids.PartOf(name="IFCBUILDINGSTOREY", relation="IFCRELAGGREGATES")]),
     ]
     return i
 

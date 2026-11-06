@@ -222,6 +222,22 @@
     "SameBoxAs": [
      "P_SINGLEVALUE",
      "IfcIdentifier"
+    ],
+    "SheetHeight": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "SheetWidth": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "SheetX": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "SheetY": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
@@ -471,6 +487,10 @@
      "P_SINGLEVALUE",
      "IfcBoolean"
     ],
+    "EdgeIds": [
+     "P_LISTVALUE",
+     "IfcInteger"
+    ],
     "Height": [
      "P_SINGLEVALUE",
      "IfcPositiveLengthMeasure"
@@ -548,6 +568,28 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_CadWall": {
+   "applicable": "IfcWall",
+   "props": {
+    "EdgeIds": [
+     "P_LISTVALUE",
+     "IfcInteger"
+    ],
+    "Edges": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Layer": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Vertices": [
+     "P_LISTVALUE",
+     "IfcInteger"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Connection": {
    "applicable": "IfcElement,IfcDistributionPort",
    "props": {
@@ -578,6 +620,168 @@
     "Medium": [
      "P_SINGLEVALUE",
      "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_DrawingSheet": {
+   "applicable": "IfcAnnotation",
+   "props": {
+    "CurrentInRevisions": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Height": [
+     "P_SINGLEVALUE",
+     "IfcPositiveLengthMeasure"
+    ],
+    "ScaleText": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Schema": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "SheetId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "SheetNumber": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "SheetSize": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "SheetTotal": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "Width": [
+     "P_SINGLEVALUE",
+     "IfcPositiveLengthMeasure"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_FloorPlan": {
+   "applicable": "IfcProject",
+   "props": {
+    "ActiveFloorId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Extra": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Height": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "PixelsPerMetre": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "PlanId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "ScaleRatio": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "Schema": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Width": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_FloorPlanDrop": {
+   "applicable": "IfcElement",
+   "props": {
+    "BimId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "BimRef": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Category": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Circuit": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "DropId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Extra": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Room": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Stage": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_FloorPlanRoom": {
+   "applicable": "IfcSpace",
+   "props": {
+    "Color": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Extra": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Name": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "RoomId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_FloorPlanStorey": {
+   "applicable": "IfcBuildingStorey",
+   "props": {
+    "ElevationAssumed": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Extra": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "FloorId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Level": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
@@ -1153,6 +1357,24 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_Procurement": {
+   "applicable": "IfcCostItem",
+   "props": {
+    "LeadTime": [
+     "P_SINGLEVALUE",
+     "IfcDuration"
+    ],
+    "QuoteReference": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Status": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Rack": {
    "applicable": "IfcFurniture,IfcFurnitureType",
    "props": {
@@ -1211,6 +1433,16 @@
    },
    "template": "QTO_TYPEDRIVENOVERRIDE"
   },
+  "APK_Readiness": {
+   "applicable": "IfcTask",
+   "props": {
+    "StageCode": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Rigging": {
    "applicable": "IfcElement,IfcElementType",
    "props": {
@@ -1255,6 +1487,24 @@
     "RightMaterial": [
      "P_SINGLEVALUE",
      "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_RoomAcoustics": {
+   "applicable": "IfcSpace",
+   "props": {
+    "MeanAbsorption": [
+     "P_SINGLEVALUE",
+     "IfcNormalisedRatioMeasure"
+    ],
+    "NCRating": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "TargetRT60": [
+     "P_SINGLEVALUE",
+     "IfcTimeMeasure"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
@@ -1921,6 +2171,40 @@
      "IfcLabel"
     ],
     "TerminalId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_View": {
+   "applicable": "IfcAnnotation",
+   "props": {
+    "Bounds": [
+     "P_LISTVALUE",
+     "IfcLengthMeasure"
+    ],
+    "Host": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Name": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Projection": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Scale": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "Subtitle": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "ViewId": [
      "P_SINGLEVALUE",
      "IfcIdentifier"
     ]

@@ -285,5 +285,53 @@
                 </property>
             </requirements>
         </specification>
+        <specification name="Planned subnets carry their prefix" ifcVersion="IFC4X3_ADD2" description="Each DATA system with ObjectType SUBNET carries APK_Subnet.Cidr (IFC has no IP vocabulary).">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCDISTRIBUTIONSYSTEM</simpleValue>
+                    </name>
+                    <predefinedType>
+                        <simpleValue>DATA</simpleValue>
+                    </predefinedType>
+                </entity>
+                <attribute>
+                    <name>
+                        <simpleValue>ObjectType</simpleValue>
+                    </name>
+                    <value>
+                        <simpleValue>SUBNET</simpleValue>
+                    </value>
+                </attribute>
+            </applicability>
+            <requirements>
+                <property dataType="IFCLABEL" cardinality="required">
+                    <propertySet>
+                        <simpleValue>APK_Subnet</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>Cidr</simpleValue>
+                    </baseName>
+                </property>
+            </requirements>
+        </specification>
+        <specification name="Every space is part of a storey" ifcVersion="IFC4X3_ADD2" description="Each IfcSpace is aggregated (IfcRelAggregates, directly or through a parent space) under an IfcBuildingStorey.">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCSPACE</simpleValue>
+                    </name>
+                </entity>
+            </applicability>
+            <requirements>
+                <partOf relation="IFCRELAGGREGATES" cardinality="required">
+                    <entity>
+                        <name>
+                            <simpleValue>IFCBUILDINGSTOREY</simpleValue>
+                        </name>
+                    </entity>
+                </partOf>
+            </requirements>
+        </specification>
     </specifications>
 </ids>
