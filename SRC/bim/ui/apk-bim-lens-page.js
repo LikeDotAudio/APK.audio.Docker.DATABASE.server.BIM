@@ -63,7 +63,8 @@
         bar.className = 'abl-lensbar';
         bar.setAttribute('aria-label', 'Lenses');
         bar.innerHTML = L.LENSES.map((l) => `<button type="button" class="abl-lens-btn${l.slot ? ' is-slot' : ''}" data-lens="${l.id}" title="${L.esc(l.hint)}">${l.icon} <span>${L.esc(l.name)}</span></button>`).join('')
-            + '<span class="abl-lens-pins" hidden></span>';
+            + '<span class="abl-lens-pins" hidden></span>'
+            + '<button type="button" class="abl-lens-btn abl-popout" title="Pop out: this library, full window, with the same query, filters and lens">⤢</button>';
         page.parentNode.insertBefore(bar, page);
         doc.body.classList.add('has-lenses');
 
@@ -118,6 +119,8 @@
                 a.remove();
             },
             openPart: (id) => openPart(id),
+            /* 📖 Catalog's side list: the same words and maker, one category (a page per category) */
+            chooseCategory: (cat) => { const st = browser.state(); return browser.choose({ q: st.q, maker: st.maker, category: cat || '', title: cat || st.title || 'BIM library' }); },
             unpinAll: () => { ctx.pinned = []; pinsChanged(); },
         };
 
@@ -146,6 +149,7 @@
                 const part = r && r.parts && r.parts[0];
                 if (!part) return;
                 opts.show(part);
+                if (opts.mode && opts.mode !== 'browse') return;     // embedded to pick: the host has it
                 for (const v of Object.values(ctx.viz || {})) if (v && v.select) v.select([id]);
                 partPane.classList.add('is-over');
                 partPane.hidden = false;
@@ -191,7 +195,23 @@
         }
         bar.addEventListener('click', (e) => {
             const b = e.target.closest('.abl-lens-btn');
-            if (b) setLens(b.dataset.lens);
+            if (!b) return;
+            if (b.classList.contains('abl-popout')) { popOut(); return; }
+            setLens(b.dataset.lens);
+        });
+        /* ⤢ THE POP-OUT (ROAD-3603): the same app full-window — its own address (8160, the gateway,
+           or the published copy) with the query, filters and lens this page already keeps in its URL */
+        function popOut() {
+            writeUrl(browser.state());
+            const u = new URL(root.location.href);
+            for (const k of ['mode', 'k', 'multiple']) u.searchParams.delete(k);
+            root.open(u.href, '_blank', 'noopener');
+        }
+        /* a host asks for a lens (apk.bim.library@1 toLibrary `lens`): 📚 Library → part, 📖 Catalog → catalog */
+        root.addEventListener('message', (e) => {
+            const m = e.data;
+            if (e.source !== root.parent || !m || m.protocol !== 'apk.bim.library@1' || m.type !== 'lens') return;
+            if (typeof m.lens === 'string' && L.byId[m.lens]) setLens(m.lens);
         });
         lensPane.addEventListener('click', (e) => {
             const pin = e.target.closest('[data-pin]');

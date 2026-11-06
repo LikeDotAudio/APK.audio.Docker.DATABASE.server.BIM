@@ -536,7 +536,12 @@
                 cols.classList.toggle('mode-scrolling', b.dataset.mode !== 'stacked');
             };
         });
-        const close = () => { aside.classList.remove('open'); backdrop.classList.remove('open'); };
+        const close = () => {
+            const was = aside.classList.contains('open');
+            aside.classList.remove('open');
+            backdrop.classList.remove('open');
+            if (was && hooks.wide) hooks.wide(false);
+        };
         $('.abl-drawer-close').onclick = close;
         backdrop.onclick = close;
         doc.addEventListener('keydown', (e) => { if (e.key === 'Escape' && aside.classList.contains('open')) close(); });
@@ -560,6 +565,7 @@
                 $('.abl-within-input').value = within;
                 $('.abl-sort-select').value = cur.sort || 'model';
                 $('.abl-crumb-last').textContent = hooks.title();
+                if (!aside.classList.contains('open') && hooks.wide) hooks.wide(true);
                 aside.classList.add('open');
                 backdrop.classList.add('open');
                 preview();
@@ -608,7 +614,7 @@
         let page = 1;
         let last = null;
         /* the lens page (apk-bim-lens-page.js) listens here: each page drawn, each query asked */
-        const listeners = { results: [], state: [] };
+        const listeners = { results: [], state: [], drawer: [] };
 
         const draw = (r) => {
             last = r;
@@ -670,6 +676,8 @@
             return run();
         };
         const drawer = filterDrawer(doc, {
+            /* the drawer opened / closed: a host that docks this app narrow widens it (ROAD-3603) */
+            wide: (on) => { for (const fn of listeners.drawer) fn(on); },
             title: () => query.title || 'BIM library',
             /* counts for a selection not applied yet: one row of the same query */
             preview: (filters, q) => src.search({ q, category: query.category, maker: query.maker, page: 1, per: 1, filters, sort: query.sort }),

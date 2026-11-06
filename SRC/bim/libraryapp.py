@@ -68,6 +68,7 @@ UI_DIR = Path(__file__).resolve().parent / "ui"
 APP_FILES = {"apk-bim-library.js": "text/javascript; charset=utf-8",
              "apk-bim-library.css": "text/css; charset=utf-8",
              "apk-bim-lenses.js": "text/javascript; charset=utf-8",          # the lenses (ROAD-3573)
+             "apk-bim-catalog.js": "text/javascript; charset=utf-8",         # 📖 Catalog's face (ROAD-3603)
              "apk-bim-lens-page.js": "text/javascript; charset=utf-8",       # lens bar, URL state, theme
              "library.html": "text/html; charset=utf-8",
              "picker.js": "text/javascript; charset=utf-8"}

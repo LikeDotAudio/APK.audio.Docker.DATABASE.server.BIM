@@ -90,3 +90,10 @@ test('the bench\'s boxes of a part, and opening one\'s own panel (ROAD-3596)', a
     } finally { globalThis.fetch = was; }
     assert.strictEqual(L.openDefaultGui({ name: 'x' }), false, 'no panel, nothing to open');
 });
+
+test('wide {on} and lens {lens} fit the contract; a wide without `on` does not (ROAD-3603)', () => {
+    assert.deepStrictEqual(validateMessage(schema, 'toHost', { protocol: 'apk.bim.library@1', type: 'wide', on: false }), []);
+    assert.ok(validateMessage(schema, 'toHost', { protocol: 'apk.bim.library@1', type: 'wide' }).length > 0);
+    assert.deepStrictEqual(validateMessage(schema, 'toLibrary', { protocol: 'apk.bim.library@1', type: 'lens', lens: 'part' }), []);
+    assert.ok(validateMessage(schema, 'toLibrary', { protocol: 'apk.bim.library@1', type: 'lens' }).length > 0);
+});

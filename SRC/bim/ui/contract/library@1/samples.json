@@ -105,6 +105,18 @@
         "rev": "3f1c0a9be27d4410",
         "source": "live"
       }
+    },
+    {
+      "protocol": "apk.bim.library@1",
+      "type": "wide",
+      "on": true
+    }
+  ],
+  "toLibrary": [
+    {
+      "protocol": "apk.bim.library@1",
+      "type": "lens",
+      "lens": "catalog"
     }
   ],
   "pick": [

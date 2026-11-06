@@ -10,6 +10,7 @@
    snapshot path in apk-bim-library.js counts them by the same rules.
 
      📄 Part         the rail, a list and one part's ports and panel (ROAD-3570's view)
+     📖 Catalog      the engineering catalogue (apk-bim-catalog.js, ROAD-3603)
      🧱 Blocks       the page as BIM blocks — on the CAD sheet where the CAD is this page's
                      origin (host@1 is same-origin), drawn here as SVG anywhere else
      📋 Table        sortable rows: ports in / out / control / power, RU, W, connectors,
@@ -30,6 +31,7 @@
 
     const LENSES = [
         { id: 'part', icon: '📄', name: 'Part', view: 'blocks', per: 50, hint: 'The list and one part: its ports and front panel' },
+        { id: 'catalog', icon: '📖', name: 'Catalog', view: 'table', per: 60, sort: 'catalog', hint: 'The engineering catalogue: category › class, a Visual Catalog or an Engineering Specs Table' },
         { id: 'blocks', icon: '🧱', name: 'Blocks', view: 'blocks', per: 60, hint: 'The page as BIM blocks on a CAD sheet' },
         { id: 'table', icon: '📋', name: 'Table', view: 'table', per: 100, hint: 'Sortable rows; download the whole result as CSV' },
         { id: 'cards', icon: '🗂', name: 'Cards', view: 'cards', per: 48, hint: 'Media, key specs, seeded badge' },
@@ -454,6 +456,7 @@
         const lens = byId[id] || byId.part;
         el.dataset.lens = lens.id;
         if (lens.slot) return slot(el, r, ctx, lens);
+        if (lens.id === 'catalog') { if (r && r.parts) root.APKBimCatalog.render(el, r, ctx); return null; }
         const f = RENDER[lens.id];
         if (!f) return null;
         if (!r || !r.parts) { el.innerHTML = empty('…'); return null; }

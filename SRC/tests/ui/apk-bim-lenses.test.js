@@ -11,6 +11,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 require('../../bim/ui/apk-bim-library.js');
+require('../../bim/ui/apk-bim-catalog.js');
 require('../../bim/ui/apk-bim-lenses.js');
 const L = globalThis.APKBimLibrary;
 const Z = globalThis.APKBimLenses;
@@ -108,4 +109,19 @@ test('🔌 Vocabulary: a part\'s connector words resolve to the closed vocabular
     assert.deepStrictEqual(['XLR male', '3-pin XLR male (x2)', 'BNC female', 'RJ45', 'IEC C14 inlet', 'banana', 'no such plug'].map(i.resolve),
                            ['XLR3-M', 'XLR3-M', 'COAX-BNC-F', 'RJ45', 'IEC-C14', 'BANANA', null]);
     assert.strictEqual(Z.normaliseConnector('  XLR \u2013 3  mm. '), 'xlr - 3 mm');
+});
+
+test('📖 Catalog draws the engineering face without ownership: grid by category › class, then the specs table (ROAD-3603)', async () => {
+    globalThis.fetch = fetchSnap([]);
+    const src = offline();
+    await src.tree();
+    const r = await src.search({ view: 'table', sort: 'catalog' });
+    const el = stubEl();
+    const c = ctx({ state: () => ({ category: '' }), chooseCategory() {} });
+    Z.render(el, 'catalog', r, c);
+    assert.match(el.innerHTML, /BIM Library <span>›<\/span> Catalog[\s\S]*🖼 Visual Catalog[\s\S]*Test &amp; Measurement › DMM[\s\S]*data-part="keysight\/34401a"/);
+    assert.doesNotMatch(el.innerHTML, /owned|missing|data-own=/, 'no have / missing, no +1 / −1');
+    c.catalogMode = 'table';
+    Z.render(el, 'catalog', r, c);
+    assert.match(el.innerHTML, /<table class="abl-table abl-mc-spec">[\s\S]*Part number[\s\S]*<td class="abl-mono">acme\/s1<\/td>/);
 });

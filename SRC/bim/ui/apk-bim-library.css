@@ -39,6 +39,15 @@ body.abl-app { margin: 0; height: 100vh; display: flex; flex-direction: column; 
 .abl-empty { color: var(--abl-dim); }
 body.is-embedded.mode-sheet .abl-browser, body.is-embedded.mode-pick .abl-browser { width: 100%; max-width: none; border-right: 0; }
 body.is-embedded.mode-sheet .abl-part, body.is-embedded.mode-pick .abl-part { display: none; }
+/* embedded with another lens than 📄 Part (📖 Catalog…): the search and the pager across the top,
+   the lens below them, the whole width of the sash (ROAD-3603) */
+body.is-embedded.mode-sheet:not([data-lens="part"]) .abl-page, body.is-embedded.mode-pick:not([data-lens="part"]) .abl-page { flex-direction: column; }
+body.is-embedded.mode-sheet:not([data-lens="part"]) .abl-browser, body.is-embedded.mode-pick:not([data-lens="part"]) .abl-browser { width: auto; max-width: none; height: auto; flex: 0 0 auto; border-right: 0; border-bottom: 1px solid var(--abl-line); }
+body.is-embedded:not([data-lens="part"]) .abl-browser :is(.abl-tree, .abl-list, .abl-total) { display: none; }
+body.is-embedded:not([data-lens="part"]) .abl-lens { flex: 1 1 auto; min-height: 0; }
+body.is-embedded:not([data-lens="part"]) .abl-mc-side { width: 180px; }
+.abl-popout { margin-left: auto; font-size: 14px; }
+.abl-lens-pins:not([hidden]) + .abl-popout { margin-left: 6px; }
 @media (max-width: 640px) { .abl-page { flex-direction: column; } .abl-browser { width: auto; max-width: none; height: 55%; border-right: 0; border-bottom: 1px solid var(--abl-line); } }
 
 /* ---- the browser (rail, pager, results) ---- */
@@ -65,7 +74,7 @@ body.is-embedded.mode-sheet .abl-part, body.is-embedded.mode-pick .abl-part { di
 /* ---- the parametric filter drawer (the owner's Digi-Key-style reference) ---- */
 .abl-drawer-backdrop { position: fixed; inset: 0; background: rgba(5, 8, 15, .6); backdrop-filter: blur(2px); z-index: 1190; opacity: 0; pointer-events: none; transition: opacity .28s cubic-bezier(.16, 1, .3, 1); }
 .abl-drawer-backdrop.open { opacity: 1; pointer-events: auto; }
-.abl-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(980px, calc(100vw - 20px)); z-index: 1200; background: var(--abl-bg); color: var(--abl-text); font: 13px/1.4 var(--abl-font);
+.abl-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: calc(100vw - 20px); max-width: 3400px; z-index: 1200; background: var(--abl-bg); color: var(--abl-text); font: 13px/1.4 var(--abl-font);
   border-left: 1px solid var(--abl-line); box-shadow: -10px 0 35px rgba(0, 0, 0, .45); transform: translateX(100%); transition: transform .28s cubic-bezier(.16, 1, .3, 1);
   display: flex; flex-direction: column; overflow: hidden; visibility: hidden; pointer-events: none; }
 .abl-drawer.open { transform: translateX(0); visibility: visible; pointer-events: auto; }
@@ -88,6 +97,8 @@ body.is-embedded.mode-sheet .abl-part, body.is-embedded.mode-pick .abl-part { di
 .abl-cols.mode-scrolling { display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; align-items: flex-start; }
 .abl-cols.mode-stacked { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; align-content: start; }
 .abl-col { background: var(--abl-panel); border: 1px solid var(--abl-line); border-radius: 4px; display: flex; flex-direction: column; min-width: 200px; max-width: 235px; height: 240px; flex-shrink: 0; overflow: hidden; }
+/* wide (the host widened its sash, or the app has the window): as many columns side by side as fit (ROAD-3603) */
+.abl-cols.mode-scrolling .abl-col { flex: 1 0 200px; max-width: 300px; height: auto; min-height: 220px; align-self: stretch; }
 .abl-cols.mode-stacked .abl-col { min-width: 0; max-width: none; height: 210px; }
 .abl-col-head { background: var(--abl-raise); border-bottom: 1px solid var(--abl-line); padding: 6px 10px; font-size: 12px; font-weight: 800; display: flex; justify-content: space-between; }
 .abl-col-n { background: var(--abl-accent); color: var(--abl-accent-ink); border-radius: 9px; min-width: 18px; text-align: center; font-size: 11px; padding: 0 5px; }
@@ -213,8 +224,41 @@ i.is-missing { background: #3a3a3a; }
 .abl-vocab-table tr:not(.is-named) td { color: var(--abl-dim); }
 .abl-vocab-table tr.is-named { cursor: pointer; }
 .abl-vocab-table tr.is-placeholder td:first-child { font-style: italic; }
-.abl-mc-group-row th { background: var(--abl-raise); text-align: left; }
 .abl-toast { position: fixed; bottom: 14px; left: 50%; transform: translate(-50%, 20px); background: var(--abl-raise); color: var(--abl-text); border: 1px solid var(--abl-line); border-radius: 6px; padding: 7px 14px; opacity: 0; pointer-events: none; transition: all .2s; z-index: 1300; }
 .abl-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 
 @media (max-width: 640px) { .abl-q-row { grid-template-columns: 110px 1fr; } .abl-q-n { display: none; } }
+
+/* ---- 📖 the engineering catalogue face (apk-bim-catalog.js, ROAD-3603): Catalog now, Collection later ---- */
+.abl-mc { border: 1px solid var(--abl-line); border-radius: 6px; overflow: hidden; background: var(--abl-panel); }
+.abl-mc-accent { height: 3px; background: var(--abl-accent); }
+.abl-mc-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--abl-line); flex-wrap: wrap; }
+.abl-mc-head strong { color: var(--abl-accent); }
+.abl-mc-body { display: flex; min-height: 0; }
+.abl-mc-side { width: 220px; flex-shrink: 0; border-right: 1px solid var(--abl-line); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.abl-mc-side-title { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--abl-dim); margin: 2px 4px 6px; font-weight: 700; }
+.abl-mc-side-btn { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; background: transparent; color: var(--abl-text); border: 1px solid transparent; border-radius: 4px; padding: 5px 7px; text-align: left; cursor: pointer; font: 12px var(--abl-font); }
+.abl-mc-side-btn:hover { background: var(--abl-raise); }
+.abl-mc-side-btn.is-on { border-color: var(--abl-accent); background: rgba(244, 144, 44, .08); }
+.abl-mc-badge { color: var(--abl-dim); font-variant-numeric: tabular-nums; font-size: 11px; }
+.abl-mc-main { flex: 1; min-width: 0; padding: 10px 14px; background: var(--abl-bg); }
+.abl-mc-banner { border-bottom: 1px solid var(--abl-line); padding-bottom: 8px; margin-bottom: 10px; }
+.abl-mc-title { font-size: 17px; font-weight: 800; }
+.abl-mc-stats { color: var(--abl-dim); }
+.abl-mc-group { margin-bottom: 18px; }
+.abl-mc-h2 { display: flex; justify-content: space-between; font-size: 13px; border-bottom: 2px solid var(--abl-line); padding-bottom: 4px; margin: 0 0 8px; }
+.abl-mc-counts { color: var(--abl-dim); font-weight: 400; }
+.abl-mc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.abl-mc-card { border: 1px solid var(--abl-line); border-radius: 4px; background: var(--abl-panel); cursor: pointer; overflow: hidden; }
+.abl-mc-card:hover { border-color: var(--abl-accent); }
+.abl-mc-card.is-seeded { border-style: dashed; }
+.abl-mc-thumb { height: 84px; background: #0e0e0e; display: grid; grid-template-rows: auto 1fr auto; padding: 4px 6px; }
+.abl-mc-id { font-family: ui-monospace, monospace; font-size: 10px; color: var(--abl-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abl-mc-sym { font-size: 28px; text-align: center; align-self: center; }
+.abl-mc-status { font-size: 10px; font-weight: 700; color: var(--abl-dim); }
+.abl-mc-caption { padding: 5px 7px; display: flex; flex-direction: column; gap: 3px; }
+.abl-mc-name { font-weight: 700; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abl-mc-sub { color: var(--abl-dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abl-mc-group-row th { background: var(--abl-raise); text-align: left; }
+.abl-mc-card.is-seeded-status .abl-mc-status { color: var(--abl-warn); }
+@media (max-width: 640px) { .abl-mc-body { flex-direction: column; } .abl-mc-side { width: auto; border-right: 0; border-bottom: 1px solid var(--abl-line); } }

@@ -26,7 +26,7 @@
      the library snapshot (OS/system/bim/library/), where it finds no API and reads the
      snapshot files beside it instead. One codebase for all of it.
 
-     LENSES (browse mode, ROAD-3573): ?lens=part|blocks|table|cards|connectors|rack|compare|
+     LENSES (every mode; ROAD-3573, ROAD-3603): ?lens=part|catalog|blocks|table|cards|connectors|rack|compare|
      quality|2d|3d|4d|analyzer  ?page=  ?pins=a,b — the URL is the state (apk-bim-lens-page.js).
      THEME: dark by default; a host passes
      ?theme=dark|light&tokens=<JSON> or posts {type: 'theme', theme, tokens}.
@@ -50,6 +50,7 @@
   <div class="abl-part"><p class="abl-empty">Choose a category or a maker on the left, or search; then a part.</p></div>
 </div>
 <script src="apk-bim-library.js"></script>
+<script src="apk-bim-catalog.js"></script>
 <script src="apk-bim-lenses.js"></script>
 <script src="apk-bim-lens-page.js"></script>
 <script src="picker.js"></script>
@@ -131,7 +132,7 @@
         shownParts = {};
         (r.parts || []).forEach(function (p) { shownParts[p.id] = p; });
         document.querySelectorAll('.abl-browser .abl-row').forEach(function (row) { if (shownParts[row.title]) row.draggable = true; });
-        if (mode !== 'sheet') return;
+        if (mode !== 'sheet' || (r.view && r.view !== 'blocks')) return;   // another lens's page is not a sheet of blocks
         var s = APKBimLibrary.schematic(r.parts, k, { page: r.title + '|' + r.page });
         tell({ type: 'results', title: r.title, page: r.page, pages: r.pages, total: r.total, parts: r.parts, schematic: s });
       }
@@ -145,8 +146,10 @@
       e.dataTransfer.setData(APKLibrary.MIME, APKLibrary.dragPayload(item));
       e.dataTransfer.setData('text/plain', part.id);
     });
-    /* THE LENSES (ROAD-3573): browse mode — sheet and pick stay one list (apk-bim-lens-page.js) */
-    if (mode === 'browse' && window.APKBimLensPage) APKBimLensPage.attach(browser, { api: api, snapshot: snapshot, show: show });
+    /* THE LENSES (ROAD-3573), in every mode since ROAD-3603 — a host asks for 📖 Catalog as for 📚 Library (apk-bim-lens-page.js) */
+    if (window.APKBimLensPage) APKBimLensPage.attach(browser, { api: api, snapshot: snapshot, show: show, mode: mode });
+    /* the filter drawer opened / closed: a host with a narrow sash widens it (ROAD-3603, library@1 `wide`) */
+    browser.on('drawer', function (on) { tell({ type: 'wide', on: !!on }); });
     browser.ready.then(function () {
       document.querySelector('.abl-via').textContent = browser.source === 'snapshot' ? 'offline snapshot' : 'live';
       tell({ type: 'ready', source: browser.source });
