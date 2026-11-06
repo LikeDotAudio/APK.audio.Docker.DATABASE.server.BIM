@@ -93,6 +93,11 @@ class Bench:
         except ValueError:
             return
         by_ref = {i.get("ref"): i for i in seed.get("instances") or []}
+        # A device DECLARED in the seed after the state was first written (the L2042
+        # console, 2026-11-06) joins the bench: appended, never over a ref the state has.
+        have = {i.get("ref") for i in doc.get("instances") or []}
+        doc.setdefault("instances", []).extend(
+            json.loads(json.dumps(i)) for ref, i in by_ref.items() if ref and ref not in have)
         for inst in doc.get("instances") or []:
             src = by_ref.get(inst.get("ref")) or {}
             for key in ("identity", "no_live", "same_box_as"):

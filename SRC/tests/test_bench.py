@@ -95,6 +95,21 @@ class BenchSeed(unittest.TestCase):
         t = u1["terminals"][0]
         self.assertEqual((t["bay"], t["topic"], t["id"]), ("card 1 · BNC 3", "APK.audio/System/CapturePoints/Generator/MY48000299/OUTPUT", "O1"))
 
+    def test_a_device_declared_in_the_seed_after_the_state_joins_the_bench(self):
+        bench = Bench(self.lib, self.state, self.seed)
+        bench.put_connection("P1", {"a": {"ref": "U1", "pin": "U1:O1"}, "b": {"ref": "U3", "pin": "U3:I1"}, "domain": "signal"})
+        doc = json.loads(Path(self.seed).read_text("utf-8"))
+        doc["instances"].append({"ref": "U900", "name": "Console", "part": doc["instances"][0]["part"],
+                                 "kind": "device", "terminals": []})
+        doc["instances"][0]["name"] = "renamed in the seed"
+        Path(self.seed).write_text(json.dumps(doc), "utf-8")
+        again = Bench(self.lib, self.state, self.seed)
+        refs = [i["ref"] for i in again.doc["instances"]]
+        self.assertEqual(again.doc["source"], "state")
+        self.assertEqual(refs.count("U900"), 1)                           # the new device joined, once
+        self.assertIn("P1", [c["id"] for c in again.doc["connections"]])  # the state's patch survived
+        self.assertNotEqual(again.doc["instances"][0]["name"], "renamed in the seed")  # never over the state's
+
     def test_a_patch_is_written_back_to_state_and_an_assumed_link_is_not_a_patch(self):
         bench = Bench(self.lib, self.state, self.seed)
         row = bench.put_connection("P1", {"a": {"ref": "U1", "pin": "U1:O1"}, "b": {"ref": "U3", "pin": "U3:I1"}, "domain": "signal"})
