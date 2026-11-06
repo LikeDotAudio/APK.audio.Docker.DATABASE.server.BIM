@@ -54,7 +54,7 @@ class Words(unittest.TestCase):
     def test_exact_words_only(self):
         rows = DANTE["ports"]
         self.assertEqual(["DANTE"], port_signal.protocols(rows[0]))          # the whole group
-        self.assertEqual(["DANTE"], port_signal.protocols(rows[1]))          # one list item of the signal
+        self.assertEqual(["DANTE", "AES67"], port_signal.protocols(rows[1])) # each list item of the signal
         self.assertIsNone(port_signal.protocols(rows[2]))                    # prose is never searched
         self.assertIsNone(port_signal.protocols(rows[3]))                    # SAP is a DATA protocol, not a video port's
         self.assertEqual({"Codec": ["H.264"], "Container": ["MPEG-TS"]},
@@ -64,8 +64,18 @@ class Words(unittest.TestCase):
 
     def test_resolve_is_case_and_space_blind_only(self):
         self.assertEqual("ST2110-30", port_signal.resolve("st 2110-30")["id"])
-        self.assertIsNone(port_signal.resolve("Dante network"))
+        self.assertIsNone(port_signal.resolve("64 ch Network Audio Dante"))   # prose is not an alias
         self.assertIsNone(port_signal.resolve(""))
+
+    def test_one_protocol_one_canonical_id(self):
+        """ROAD-3598 answer 9: aliases and the CAD's flow variants write the protocol's canonical id."""
+        for word in ("AES67", "aes-67", "Dante / AES67", "Ravenna / AES67", "AES67-RX", "DANTE-AES67"):
+            self.assertEqual("AES67", port_signal.resolve(word)["id"], word)
+        self.assertEqual("DANTE", port_signal.resolve("DANTE-TX8")["id"])
+        self.assertEqual("ST2110-30", port_signal.resolve("ST2110-30-RX16")["id"])
+        self.assertEqual(["AES67"], port_signal.protocols({"group": "DANTE / AES67", "domain": "network"}))
+        self.assertEqual(["DANTE", "AES67"], port_signal.protocols({"group": "NET", "signal": "Dante / AES67",
+                                                                     "domain": "network"}))
 
     def test_power_and_earth_ports_carry_nothing(self):
         self.assertEqual({}, port_signal.formats({"group": "DANTE", "domain": "power"}))
@@ -75,7 +85,8 @@ class Words(unittest.TestCase):
 class Twin(unittest.TestCase):
     def test_protocols_and_signal_written(self):
         text = ifc.build(DANTE)
-        self.assertEqual(2, text.count("IFCPROPERTYLISTVALUE('Protocols',$,(IFCIDENTIFIER('DANTE')),$)"))
+        self.assertEqual(1, text.count("IFCPROPERTYLISTVALUE('Protocols',$,(IFCIDENTIFIER('DANTE')),$)"))
+        self.assertEqual(1, text.count("IFCPROPERTYLISTVALUE('Protocols',$,(IFCIDENTIFIER('DANTE'),IFCIDENTIFIER('AES67')),$)"))
         self.assertIn("IFCPROPERTYLISTVALUE('Protocols',$,(IFCIDENTIFIER('AES67'),IFCIDENTIFIER('PTPv2')),$)", text)
         self.assertIn("IFCPROPERTYLISTVALUE('Codec',$,(IFCIDENTIFIER('H.264')),$)", text)
         self.assertIn("IFCPROPERTYLISTVALUE('Container',$,(IFCIDENTIFIER('MPEG-TS')),$)", text)

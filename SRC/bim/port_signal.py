@@ -9,7 +9,9 @@ format has an id, a slot and the SystemType of the port that carries it. A port 
   * one list item of its `signal` text (split on / , ; | + &), or
   * its whole `group`
 
-is EXACTLY a format's id or one of its `aliases` — case and white space aside, nothing else. Free prose
+is EXACTLY a format's id or one of its `aliases` — case and white space aside, nothing else ('Dante / AES67',
+'Ravenna / AES67' and 'AES-67' are AES67). The id written is the format's CANONICAL one: a CAD flow variant
+(DANTE-TX8, AES67-RX, ST2110-30-RX16) names its protocol in `canonical` (owner, ROAD-3598 answer 9). Free prose
 ("64 ch Network Audio Dante (2x 2 RJ45)", "LXI-C, sockets and VXI-11") is never searched for words:
 a guess would put a protocol on a port that the maker did not say carries it.
 
@@ -24,41 +26,17 @@ A port's explicit `protocols` list is its own statement and is written as it is 
 DERIVED, so ifc_read.py does not read them back into the part.
 """
 import re
-from functools import lru_cache
 
 from .data import ifc_vocab as V
 
 SIGNAL_SLOTS = ("Codec", "Container", "MediaFormat")   # APK_Signal properties filled from a port's words
 _ITEMS = re.compile(r"\s*[/,;|+&]\s*")
-_WS = re.compile(r"\s+")
-
-
-def _key(text):
-    return _WS.sub("", str(text)).upper()
-
-
-@lru_cache(maxsize=1)
-def _index():
-    """{normalised id or alias: format}; a word two formats claim names neither."""
-    out, clash = {}, set()
-    for f in V.signal_formats()["formats"]:
-        for word in [f["id"]] + [a for a in (f.get("aliases") or []) if isinstance(a, str)]:
-            k = _key(word)
-            if not k:
-                continue
-            if k in out and out[k]["id"] != f["id"]:
-                clash.add(k)
-            out.setdefault(k, f)
-    for k in clash:
-        out.pop(k)
-    return out
 
 
 def resolve(word):
-    """The format a word is exactly (id or alias, case and spaces aside), else None."""
-    if not isinstance(word, str) or not word.strip():
-        return None
-    return _index().get(_key(word))
+    """The CANONICAL format a word is exactly (id or alias, case and spaces aside), else None — the
+    contracts reader's rule (ifc_vocab.canonical_signal_format), so the TS twin agrees."""
+    return V.canonical_signal_format(word)
 
 
 def _words(row):

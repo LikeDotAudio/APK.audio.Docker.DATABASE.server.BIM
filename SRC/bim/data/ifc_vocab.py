@@ -48,17 +48,53 @@ def units() -> dict:
     return _load("units.json")
 
 
+@lru_cache(maxsize=1)
 def signal_formats() -> dict:
     """ifc/signal-formats.json: what a port carries when it is not a connector (ROAD-3588)."""
     return _load("signal-formats.json")
 
 
+_SIG_WS = re.compile(r"\s+")
+
+
+def _signal_key(text: str) -> str:
+    return _SIG_WS.sub("", text).upper()
+
+
+@lru_cache(maxsize=1)
+def _signal_index() -> tuple[dict, dict]:
+    """({key of an id or alias: format}, {id: format}); a key two formats claim names neither."""
+    out, by_id, clash = {}, {}, set()
+    for f in signal_formats()["formats"]:
+        by_id[f["id"]] = f
+        for w in [f["id"], *(f.get("aliases") or [])]:
+            k = _signal_key(w)
+            if not k:
+                continue
+            if k in out and out[k]["id"] != f["id"]:
+                clash.add(k)
+            else:
+                out.setdefault(k, f)
+    for k in clash:
+        out.pop(k, None)
+    return out, by_id
+
+
 def resolve_signal_format(text: object) -> dict | None:
-    """The signal format a word names (case-insensitive id), or None. Connectors: resolve_connector."""
+    """The signal format a word names: its id or one of its aliases, whole, case and white space aside
+    ('Dante / AES67' is AES67), or None. Connectors: resolve_connector."""
     if not isinstance(text, str) or not text.strip():
         return None
-    want = text.strip().upper()
-    return next((f for f in signal_formats()["formats"] if f["id"].upper() == want), None)
+    return _signal_index()[0].get(_signal_key(text))
+
+
+def canonical_signal_format(text: object) -> dict | None:
+    """The canonical format a word names: a flow variant's `canonical` (DANTE-TX8 -> DANTE), else the
+    format itself. Pset_DistributionPortTypeCable.Protocols carries this id (ROAD-3598 answer 9)."""
+    f = resolve_signal_format(text)
+    if not f or not f.get("canonical"):
+        return f
+    return _signal_index()[1].get(f["canonical"], f)
 
 
 # ------------------------------------------------------------------ connectors
@@ -177,6 +213,13 @@ def port_words(text: object, domain: str | None = None) -> dict | None:
     if e.get("ConductorFunction"):
         w["ConductorFunction"] = e["ConductorFunction"]
     return w
+
+
+def connector_presentation(gender) -> str:
+    """PLUG / SOCKET / NOTKNOWN for a ConnectionGender word or a connector entry (connectors.json
+    `presentation`, owner ROAD-3598 answer 16). IFC files always carry the ConnectionGender word."""
+    g = gender.get("ConnectionGender") if isinstance(gender, dict) else gender
+    return (connectors().get("presentation") or {}).get(g, "NOTKNOWN") if isinstance(g, str) else "NOTKNOWN"
 
 
 def census(values) -> dict:
