@@ -10,7 +10,7 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/health                         liveness + part count
   GET    /api/bim/stats                          the census
   GET    /api/bim/facets?<filters>[&facet_limit=N] left-rail counts (0 = every value)
-  GET    /api/bim/parts?<filters>&sort&offset&limit[&full=1]
+  GET    /api/bim/parts?<filters>&sort&offset&limit[&full=1[&panel=1]]   (panel/protocols only with panel=1)
   GET    /api/bim/makers[?q=&sort=name|parts&limit=N] every maker with its part count
   GET    /api/bim/makers/<maker>                 one maker record
   GET    /api/bim/parts/<maker>/<model>          the part (apk.bim.part/1)
@@ -59,6 +59,7 @@ from .panels import BusPanels, _key as fold
 from .store import Library
 
 PREFIX = "/api/bim"
+HEAVY = ("panel", "protocols")
 UI_DIR = Path(__file__).resolve().parent / "ui"
 MAX_BODY = 4 * 1024 * 1024
 PART_RE = re.compile(r"^/parts/([a-z0-9-]+)/([a-z0-9-]+)(\.ifc|\.svg|\.oca|\.json)?$")
@@ -146,7 +147,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, target.read_bytes(), ctype, "max-age=60")
         if path in ("/", "/health"):
             return self._send(200, {"ok": True, "parts": len(lib.parts), "library": str(lib.root),
-                                    "panels": self.panels.status() if self.panels else None})
+                                    "panels": self.panels.status() if self.panels else None,
+                                    "invalid": dict(list((getattr(lib, "invalid", {}) or {}).items())[:20])})
         if path == "/stats":
             return self._send(200, lib.stats())
         if path == "/schema":
@@ -173,6 +175,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(400, "offset and limit are whole numbers")
             full = qs.get("full", ["0"])[0] in ("1", "true")
             page = lib.search(filters(qs), offset, limit, qs.get("sort", ["featured"])[0], full)
+            if full and qs.get("panel", ["0"])[0] not in ("1", "true"):
+                # a part's panel and protocols run to hundreds of KB: a page of 60 carries them
+                # only when asked (?panel=1); /parts/<id> always does (ROAD-3565)
+                page["items"] = [{k: v for k, v in item.items() if k not in HEAVY} for item in page["items"]]
             if self.panels:   # a model some live device presents its own panel for
                 live = self.panels.models()
                 # a copy: with full=1 the items ARE the library's parts, and a flag

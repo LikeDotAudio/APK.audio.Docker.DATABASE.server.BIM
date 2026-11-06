@@ -79,7 +79,12 @@ class Library:
                     except ValueError:
                         continue
                     parts[part.get("id") or f"{maker_dir.name}/{f.name[:-len(SUFFIX)]}"] = part
+        # what a part holds of its panel / protocols / roles is checked on load (ROAD-3565):
+        # a part that fails keeps loading — the library is the truth — and is counted and named
+        invalid = {pid: P.problems(p) for pid, p in parts.items() if p.get("panel") or p.get("protocols") or p.get("roles")}
+        invalid = {pid: errs for pid, errs in invalid.items() if errs}
         with self.lock:
+            self.invalid = invalid
             self.parts, self.makers = parts, makers
             self.hay = {pid: self._haystack(p) for pid, p in parts.items()}
             self.sig = self._signature()
@@ -191,6 +196,10 @@ class Library:
             "declared": sum(p.get("stage") == "declared" for p in parts),
             "stub": sum(p.get("stage") == "stub" for p in parts),
             "seeded": sum(p.get("stage") == "seeded" for p in parts),
+            "with_panel": sum(bool(p.get("panel")) for p in parts),
+            "with_protocols": sum(bool(p.get("protocols")) for p in parts),
+            "with_roles": sum(bool(p.get("roles")) for p in parts),
+            "invalid": len(getattr(self, "invalid", {}) or {}),
             "with_images": sum(bool((p.get("media") or {}).get("images")) for p in parts),
             "ports": sum(sum(x.get("count", 1) for x in p.get("ports") or []) for p in parts),
             "by_category": dict(Counter(p.get("category") or "Other" for p in parts).most_common()),

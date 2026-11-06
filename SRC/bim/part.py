@@ -26,13 +26,22 @@ the path IS the id and no index can disagree with the disk.
       "slots": [...],
       "media": {"images": [{"view", "url"}], "manuals": [{"type", "url"}], "product_page"},
       "ext": {"patch_panel": {...}, "microphone": {...}, "ifc": {...}},
-      "aka": [...], "sources": [...], "note": "..."
+      "aka": [...], "sources": [...], "note": "...",
+      "panel": {"template", "frames": {file: frames}, "descriptor", "origin", "hash"},
+      "protocols": {"scpi": {"set", "do", "rig", "nab", "hash"}, "verbs": [...], "bus": {"reads", "writes"}},
+      "roles": ["inputs" | "metering" | "monitoring" | "source"]
     }
+
+THE BIM IS THE TOP LEVEL (owner 2026-11-05, ROAD-3565): a part also holds the touch panel
+the device presents (its family template's frames, verbatim), the protocols it speaks
+(the model's KOMAND set, a plugin's verbs, its bus topics) and its roles. contracts
+src/bim-part.ts is the schema; `problems()` below is the server's own check of it.
 
 Every dimension is millimetres (the CAD rule), weight kilograms, power watts.
 A field nobody knows is ABSENT, never null and never 0 — "unknown" and "zero"
 are different answers and the store must not blur them.
 """
+import hashlib
 import json
 import re
 import unicodedata
@@ -56,7 +65,8 @@ RACK_WIDTH_MM = 482.6
 TOP_KEYS = (
     "schema", "id", "manufacturer", "maker", "model", "part_number", "name",
     "description", "category", "class", "symbol", "stage", "physical", "power",
-    "ports", "slots", "media", "ext", "aka", "model_aka", "sources", "seeded", "note", "updated_at",
+    "ports", "slots", "media", "ext", "roles", "protocols", "panel",
+    "aka", "model_aka", "sources", "seeded", "note", "updated_at",
 )
 
 
@@ -109,6 +119,25 @@ def prune(obj):
 # What a device SHOWED on the bench is not a declaration: a part known only from
 # there stays a stub however many terminals it showed (import_bench.py).
 SEEN_ONLY = {"bench", "discovered"}
+
+
+ROLES = ("inputs", "metering", "monitoring", "source")
+SCPI_VERBS = ("set", "do", "rig", "nab")
+
+
+def canonical_hash(obj):
+    """sha-256 of a value's canonical JSON (sorted keys, no spaces, UTF-8)."""
+    text = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def panel_hash(panel):
+    """What a GUI certificate keys on: the frames and the descriptor, not where they came from."""
+    return canonical_hash({k: panel.get(k) for k in ("template", "frames", "descriptor")})
+
+
+def scpi_hash(scpi):
+    return canonical_hash({k: scpi.get(k) for k in SCPI_VERBS})
 
 
 def _described(part):
@@ -164,6 +193,25 @@ def problems(part):
         out.append(f"id must be {part_id(part.get('maker'), part.get('model'))!r}")
     if part.get("category") and part["category"] not in CATEGORIES:
         out.append(f"category must be one of {', '.join(CATEGORIES)}")
+    panel = part.get("panel")
+    if panel is not None:
+        if not isinstance(panel, dict) or not panel.get("template") or not isinstance(panel.get("frames"), dict) \
+                or not panel["frames"]:
+            out.append("panel needs a template and its frames")
+        elif panel.get("hash") != panel_hash(panel):
+            out.append("panel.hash is not the hash of its frames and descriptor")
+    protocols = part.get("protocols")
+    if protocols is not None:
+        scpi = (protocols or {}).get("scpi") if isinstance(protocols, dict) else None
+        if not isinstance(protocols, dict):
+            out.append("protocols is an object")
+        elif scpi is not None and scpi.get("hash") != scpi_hash(scpi):
+            out.append("protocols.scpi.hash is not the hash of its verb tables")
+        elif any(not isinstance(v, str) or not v for v in protocols.get("verbs") or []):
+            out.append("protocols.verbs are verb names")
+    for role in part.get("roles") or []:
+        if role not in ROLES:
+            out.append(f"roles must be among {', '.join(ROLES)}")
     for i, port in enumerate(part.get("ports") or []):
         if port.get("side") not in SIDES:
             out.append(f"ports[{i}].side must be one of {', '.join(SIDES)}")

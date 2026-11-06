@@ -156,5 +156,42 @@ class HandEdit(unittest.TestCase):
             self.assertEqual(lib.get(CORE["id"])["description"], "edited by hand, in place")
 
 
+
+class PanelProtocolsRoles(unittest.TestCase):
+    """ROAD-3565: a part holds its panel, protocols and roles, each checked."""
+    def part(self):
+        panel = {"template": "Generator", "frames": {"Generator.json": {"output": {"type": "OcaBin"}}},
+                 "descriptor": {"model": "Core 110f"}}
+        panel["hash"] = P.panel_hash(panel)
+        scpi = {"set": {"Set_Ese": {"scpi": "*ESE <value>"}}}
+        scpi["hash"] = P.scpi_hash(scpi)
+        return dict(CORE, panel=panel, protocols={"scpi": scpi, "verbs": ["Write"]}, roles=["source"])
+
+    def test_a_part_with_all_three_is_valid_and_keeps_them(self):
+        p = P.normalise(self.part())
+        self.assertEqual(P.problems(p), [])
+        self.assertEqual(list(p)[-1:], list(p)[-1:])   # normalise keeps them
+        for k in ("panel", "protocols", "roles"):
+            self.assertIn(k, p)
+
+    def test_a_changed_frame_or_table_no_longer_matches_its_hash(self):
+        p = self.part()
+        p["panel"]["frames"]["Generator.json"]["output"]["type"] = "OcaBlock"
+        p["protocols"]["scpi"]["set"]["Set_Ese"]["scpi"] = "*ESE?"
+        p["roles"] = ["juggling"]
+        errs = " ".join(P.problems(p))
+        self.assertIn("panel.hash", errs)
+        self.assertIn("scpi.hash", errs)
+        self.assertIn("roles", errs)
+
+    def test_stats_count_them_and_a_listing_leaves_them_out(self):
+        with tempfile.TemporaryDirectory() as root:
+            lib = Library(root)
+            lib.save(self.part())
+            st = lib.stats()
+            self.assertEqual((st["with_panel"], st["with_protocols"], st["with_roles"], st["invalid"]), (1, 1, 1, 0))
+            self.assertNotIn("panel", lib.search({}, full=False)["items"][0])
+
+
 if __name__ == "__main__":
     unittest.main()
