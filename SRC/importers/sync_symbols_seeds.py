@@ -4,6 +4,7 @@
 """Synchronise the library with the Symbols seed corpus — every seed a part, seeded data marked unverified.
 
     python3 SRC/importers/sync_symbols_seeds.py <Seeds dir> [--dry-run]
+    python3 SRC/importers/sync_symbols_seeds.py --relabel-symbols [--dry-run]   # ROAD-3564
     APK_SYMBOLS_SEEDS=<Seeds dir> python3 SRC/importers/sync_symbols_seeds.py
     (or [symbols] seeds = <dir> in SRC/importers/sync_symbols_seeds.ini, git-ignored)
 
@@ -230,12 +231,52 @@ def sync(seeds, library, dry_run=False):
     return tally, stages
 
 
+CORPUS = {"symbols", "symbols-stub", SOURCE}   # every source that is this AI-enriched corpus
+CORPUS_FIELDS = ("physical", "power", "ports", "media")
+
+
+def relabel(library, dry_run=False):
+    """ROAD-3564 (owner, 2026-11-05: relabel). A part import_all.py took from the same corpus
+    (source "symbols": pr_argo / SUNK blocks, AI-generated) whose sources are ONLY that corpus
+    has its describing fields listed as seeded, so it reads stage "seeded", not "declared".
+    A part any person, maker or other list described (any other source) is left as it is."""
+    parts, paths, _index = load_library(library)
+    tally = Counter()
+    for pid, part in parts.items():
+        src = set(part.get("sources") or [])
+        if "symbols" not in src or not src <= CORPUS:
+            continue
+        fields = sorted(set((part.get("seeded") or {}).get("fields") or []) | {k for k in CORPUS_FIELDS if part.get(k)})
+        if not fields:
+            continue   # a stub: nothing the corpus described to mark
+        new = dict(part, sources=sorted(src | {SOURCE}, key=lambda s: (A.PRECEDENCE.index(s) if s in A.PRECEDENCE else len(A.PRECEDENCE), s)))
+        if fields:
+            new["seeded"] = {"from": FROM, "fields": fields}
+        new = P.normalise(new)
+        if P.dumps(new) == P.dumps(part):
+            tally["unchanged"] += 1
+            continue
+        tally[f"{part.get('stage')} -> {new.get('stage')}"] += 1
+        if not dry_run:
+            tmp = paths[pid] + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                fh.write(P.dumps(new))
+            os.replace(tmp, paths[pid])
+    return tally
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("seeds", nargs="?", help="the Seeds folder (one folder per maker of JSON records)")
     ap.add_argument("--library", default=LIBRARY)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--relabel-symbols", action="store_true",
+                    help="mark parts described only by the symbols corpus as seeded (ROAD-3564); no seeds needed")
     a = ap.parse_args(argv)
+    if a.relabel_symbols:
+        tally = relabel(a.library, a.dry_run)
+        print(("would relabel" if a.dry_run else "relabelled") + ": " + ", ".join(f"{k} {v}" for k, v in sorted(tally.items())))
+        return 0
     seeds = seeds_dir(a.seeds)
     if not seeds or not os.path.isdir(seeds):
         ap.error("name the Seeds folder: an argument, APK_SYMBOLS_SEEDS, or sync_symbols_seeds.ini [symbols] seeds")

@@ -73,6 +73,19 @@ class SeedSync(unittest.TestCase):
             S.sync(str(self.seeds), str(self.lib))
             self.assertEqual(self.part("rx-100"), stub)
 
+    def test_relabel_marks_corpus_only_parts_seeded_and_spares_the_rest(self):
+        ports = [{"group": "IN", "side": "input", "count": 1}]
+        for model, src in (("rx-300", ["symbols"]), ("rx-400", ["manual", "symbols"])):
+            (self.lib / "acme-pro" / f"{model}.bim.json").write_text(dumps(normalise(
+                {"id": f"acme-pro/{model}", "maker": "acme-pro", "manufacturer": "Acme Pro", "model": model.upper(),
+                 "category": "Audio", "ports": ports, "sources": src})))
+        self.assertEqual(self.part("rx-300")["stage"], "declared")
+        S.relabel(str(self.lib))
+        self.assertEqual(self.part("rx-300")["stage"], "seeded")
+        self.assertEqual(self.part("rx-300")["seeded"]["fields"], ["ports"])
+        self.assertEqual(self.part("rx-400")["stage"], "declared")      # a manual stated it
+        self.assertEqual(S.relabel(str(self.lib)).get("seeded -> seeded", 0), 0)   # idempotent
+        self.assertNotIn("declared -> seeded", S.relabel(str(self.lib)))
 
 if __name__ == "__main__":
     unittest.main()
