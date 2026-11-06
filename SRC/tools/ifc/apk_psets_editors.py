@@ -22,6 +22,17 @@ apk_psets.APK: (name, TemplateType, measure, description).
       each pin an IfcDistributionPort nested on it; each net an IfcDistributionCircuit with its pins' ports
       assigned (IfcRelAssignsToGroup), aggregated in one IfcDistributionSystem 'Netlist'. APK_KiCadComponent
       holds the KiCad words IFC has none for, APK_KiCadPin the pin's electrical type, APK_KiCadNet the net code.
+  EDITORS.AdapterBuddy  js/adapterIfc.js: one adapter is a TYPE (a part, not a placed unit): a passive one an
+      IfcCableFittingType TRANSITION, a powered media converter an IfcCommunicationsApplianceType
+      TRANSITIONCOMPONENT (contracts ifc/mapping.json's two rules); its two ends IfcDistributionPort nested on
+      it, connectors by the closed vocabulary. APK_Adapter holds the editor's words and its pin map's status /
+      signal columns (the From / To pins are each end's APK_Terminal.Pinout).
+  EDITORS.PortBuddy  js/portIfc.js: one port is an IfcDistributionPort nested on an IfcDistributionElementType
+      'Port terminal'; connector by the closed vocabulary, level and impedance as APK_Terminal measures when the
+      text reads as one. APK_PortTerminal keeps the editor's own words as typed and the pin table's columns.
+  EDITORS.PortalBuddy  js/portalIfc.js: a portal is a drawing device: each end an IfcAnnotation SYMBOL on its
+      sheet (APK_SheetSeat.Sheet), its bundled channels IfcDistributionPort (SystemType SIGNAL, no jack
+      claimed) joined end to end by IfcRelConnectsPorts once paired. APK_Portal holds the portal's words.
 """
 L, ID, R = "IfcLabel", "IfcIdentifier", "IfcReal"
 LEN, POS, FREQ = "IfcLengthMeasure", "IfcPositiveLengthMeasure", "IfcFrequencyMeasure"
@@ -85,6 +96,30 @@ APK_EDITORS = {
     ]),
     "APK_KiCadNet": ("IfcDistributionCircuit", [
         ("Code", S, "IfcInteger", "The KiCad net code (net (code N))."),
+    ]),
+    "APK_Adapter": ("IfcCableFittingType,IfcCommunicationsApplianceType", [
+        ("Category", S, L, "The editor's category: Media Converter | Audio Balun | Barrel Turnaround | Gender Changer | Pin Translation | Attenuator / Pad."),
+        ("Architecture", S, L, "active | passive: powered (re-clocking, a TRANSITIONCOMPONENT) or not (a cable fitting TRANSITION)."),
+        ("Attenuation", S, R, "The pad the adapter puts in the signal path, dB (0: none)."),
+        ("PinStatus", LIST, L, "The pin map's translation status per row (Mapped, Inverted, Resistor-Drop, Ignored, Ground); row i joins end A's APK_Terminal.Pinout[i] to end B's."),
+        ("PinSignal", LIST, L, "The pin map's signal type per row, one per PinStatus entry."),
+    ]),
+    "APK_PortTerminal": ("IfcDistributionPort", [
+        ("SignalFormat", S, L, "The signal format as the editor names it (SystemType is its ISO word)."),
+        ("Level", S, L, "The level as typed (+4 dBu); APK_Terminal.NominalLevel carries it as a number with its unit when it reads as one."),
+        ("Impedance", S, L, "The impedance as typed (2.4 kOhm (Bridging)); APK_Terminal.InputImpedance / SourceImpedance carry it in ohm when it reads as one."),
+        ("PhantomPower", S, "IfcBoolean", "48 V phantom power on the port."),
+        ("PoEClass", S, L, "The Power over Ethernet class the port supplies or draws (None, Class 4 ...)."),
+        ("OpticalWavelength", S, L, "An optical port's wavelength as typed (1310 nm, N/A)."),
+        ("PinIds", LIST, ID, "The pin table's pin / terminal number per row, beside APK_Terminal.Pinout (each pin's function)."),
+        ("PinColours", LIST, L, "The pin table's conductor colour per row, one per PinIds entry."),
+    ]),
+    "APK_Portal": ("IfcAnnotation", [
+        ("Role", S, L, "source | target: which end of the portal this symbol is."),
+        ("Zone", S, L, "The drawing zone of the sheet the symbol sits in (C-4)."),
+        ("Shape", S, L, "Chevron Arrow | Hexagon | Flag: the symbol drawn (on the source end)."),
+        ("Direction", S, L, "Source | Destination | Bidirectional: which way the signal runs through the source end."),
+        ("Signal", S, L, "The signal the portal carries, as the editor names it (on the source end)."),
     ]),
 }
 

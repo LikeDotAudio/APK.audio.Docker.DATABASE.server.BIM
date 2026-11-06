@@ -160,6 +160,32 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_Adapter": {
+   "applicable": "IfcCableFittingType,IfcCommunicationsApplianceType",
+   "props": {
+    "Architecture": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Attenuation": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "Category": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "PinSignal": [
+     "P_LISTVALUE",
+     "IfcLabel"
+    ],
+    "PinStatus": [
+     "P_LISTVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_BaseQuantities": {
    "applicable": "IfcElementAssemblyType,IfcFurnitureType,IfcDiscreteAccessoryType,IfcMechanicalFastenerType,IfcBuildingElementProxyType,IfcDistributionBoardType,IfcMobileTelecommunicationsApplianceType",
    "props": {
@@ -1391,6 +1417,70 @@
     "Scale": [
      "P_SINGLEVALUE",
      "IfcReal"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_PortTerminal": {
+   "applicable": "IfcDistributionPort",
+   "props": {
+    "Impedance": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Level": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "OpticalWavelength": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "PhantomPower": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "PinColours": [
+     "P_LISTVALUE",
+     "IfcLabel"
+    ],
+    "PinIds": [
+     "P_LISTVALUE",
+     "IfcIdentifier"
+    ],
+    "PoEClass": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "SignalFormat": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_Portal": {
+   "applicable": "IfcAnnotation",
+   "props": {
+    "Direction": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Role": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Shape": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Signal": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Zone": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
