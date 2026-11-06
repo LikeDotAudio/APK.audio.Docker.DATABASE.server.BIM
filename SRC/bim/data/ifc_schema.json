@@ -928,6 +928,14 @@
      "P_SINGLEVALUE",
      "IfcText"
     ],
+    "DefinitionId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Extra": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
     "HostHash": [
      "P_SINGLEVALUE",
      "IfcIdentifier"
@@ -1159,6 +1167,114 @@
      "IfcIdentifier"
     ],
     "RightMaterial": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_SchematicGroup": {
+   "applicable": "IfcGroup,IfcElementAssembly",
+   "props": {
+    "GroupId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "HostKey": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Layer": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "SourceId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "SourceKind": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_SchematicLayout": {
+   "applicable": "IfcGroup,IfcElementAssembly",
+   "props": {
+    "Collapsed": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "LabelWidth": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "Pad": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_SchematicPort": {
+   "applicable": "IfcDistributionPort",
+   "props": {
+    "PortId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_SchematicWire": {
+   "applicable": "IfcAnnotation",
+   "props": {
+    "Cable": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Connection": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "ConnectorId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "FromPlacement": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "FromPort": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "HostKey": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Label": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Layer": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Reversed": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "RoutePoints": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "ToPlacement": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "ToPort": [
      "P_SINGLEVALUE",
      "IfcIdentifier"
     ]

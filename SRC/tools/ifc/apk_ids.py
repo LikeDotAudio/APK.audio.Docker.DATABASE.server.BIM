@@ -66,6 +66,12 @@ def build():
              "One IfcMechanicalFastener per bolt/screw with NominalDiameter (mm).",
              [ids.Entity(name="IFCMECHANICALFASTENER")],
              [ids.Attribute(name="NominalDiameter")]),
+        # the other half of the schematic rule (every IfcRelConnectsPorts SOURCE -> SINK) is oracle.connection_problems:
+        # IDS 1.0 cannot reach a relationship's ports
+        spec("Every port a schematic joins says which way the signal runs",
+             "SOURCE, SINK or SOURCEANDSINK on each port the CAD schematic names (APK_SchematicPort), never NOTDEFINED.",
+             [ids.Entity(name="IFCDISTRIBUTIONPORT"), P("APK_SchematicPort", "PortId", "IFCIDENTIFIER")],
+             [ids.Attribute(name="FlowDirection", value=ids.Restriction(options={"enumeration": ["SOURCE", "SINK", "SOURCEANDSINK"]}))]),
         spec("Flown or rigging elements carry a safe working load",
              "APK_Rigging.SafeWorkingLoad (kg): IFC4.3 has no SWL property.",
              [ids.Entity(name=ids.Restriction(options={"enumeration": ["IFCDISCRETEACCESSORY", "IFCTRANSPORTELEMENT"]}))],

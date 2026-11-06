@@ -232,6 +232,37 @@
                 </attribute>
             </requirements>
         </specification>
+        <specification name="Every port a schematic joins says which way the signal runs" ifcVersion="IFC4X3_ADD2" description="SOURCE, SINK or SOURCEANDSINK on each port the CAD schematic names (APK_SchematicPort), never NOTDEFINED.">
+            <applicability minOccurs="0" maxOccurs="unbounded">
+                <entity>
+                    <name>
+                        <simpleValue>IFCDISTRIBUTIONPORT</simpleValue>
+                    </name>
+                </entity>
+                <property dataType="IFCIDENTIFIER">
+                    <propertySet>
+                        <simpleValue>APK_SchematicPort</simpleValue>
+                    </propertySet>
+                    <baseName>
+                        <simpleValue>PortId</simpleValue>
+                    </baseName>
+                </property>
+            </applicability>
+            <requirements>
+                <attribute cardinality="required">
+                    <name>
+                        <simpleValue>FlowDirection</simpleValue>
+                    </name>
+                    <value>
+                        <xs:restriction base="xs:string">
+                            <xs:enumeration value="SOURCE" />
+                            <xs:enumeration value="SINK" />
+                            <xs:enumeration value="SOURCEANDSINK" />
+                        </xs:restriction>
+                    </value>
+                </attribute>
+            </requirements>
+        </specification>
         <specification name="Flown or rigging elements carry a safe working load" ifcVersion="IFC4X3_ADD2" description="APK_Rigging.SafeWorkingLoad (kg): IFC4.3 has no SWL property.">
             <applicability minOccurs="0" maxOccurs="unbounded">
                 <entity>

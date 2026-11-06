@@ -10,6 +10,10 @@
                                 every other set must be APK_* (Pset_ is reserved) and declared, property by
                                 property, in apk_psets.py (ROAD-3580)
   ids_results(f, path)          the buildingSMART IDS (apk-av.ids) through ifctester, one row per specification
+  connection_problems(f)        every IfcRelConnectsPorts runs SOURCE -> SINK: RelatingPort SOURCE (or
+                                SOURCEANDSINK), RelatedPort SINK (or SOURCEANDSINK), never a port to itself, and
+                                a RealizingElement, when there is one, is a cable (IFC-CORE-DELTAS cad-6; IDS 1.0
+                                cannot reach a relationship's ports, so this half of the rule is the oracle's)
 
 Used by SRC/tests/test_ifc_oracle.py (the fixture corpus) and census.py (the whole library).
 """
@@ -201,3 +205,26 @@ def ids_results(f, path=IDS_PATH):
                 reasons.append(str(x.get("reason") if isinstance(x, dict) else getattr(x, "reason", x)))
         rows.append((sp.name, bool(sp.status), len(sp.applicable_entities), reasons))
     return rows
+
+
+RELATING_FLOW = ("SOURCE", "SOURCEANDSINK")
+RELATED_FLOW = ("SINK", "SOURCEANDSINK")
+
+
+def connection_problems(f):
+    """Each IfcRelConnectsPorts that does not run SOURCE -> SINK (the schematic rule, cad-6)."""
+    out = []
+    for rel in f.by_type("IfcRelConnectsPorts"):
+        a, z = rel.RelatingPort, rel.RelatedPort
+        where = "IfcRelConnectsPorts %s (%s)" % (rel.GlobalId, rel.Name or "")
+        if a == z:
+            out.append("%s: joins a port to itself" % where)
+            continue
+        if a.is_a("IfcDistributionPort") and a.FlowDirection not in RELATING_FLOW:
+            out.append("%s: RelatingPort %r is %s, not a SOURCE" % (where, a.Name, a.FlowDirection))
+        if z.is_a("IfcDistributionPort") and z.FlowDirection not in RELATED_FLOW:
+            out.append("%s: RelatedPort %r is %s, not a SINK" % (where, z.Name, z.FlowDirection))
+        r = rel.RealizingElement
+        if r is not None and not r.is_a("IfcCableSegment") and not r.is_a("IfcCableFitting"):
+            out.append("%s: realized by %s, not a cable" % (where, r.is_a()))
+    return out

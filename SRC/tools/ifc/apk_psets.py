@@ -309,6 +309,16 @@ for _name, (_applies, _props) in _acoustic.APK_ACOUSTIC_EXTEND.items():  # sets 
     APK[_name] = (",".join(dict.fromkeys(_was_applies.split(",") + _applies.split(","))),
                   _was_props + [row for row in _props if row[0] not in _have])
 SECONDARY = dict(_acoustic.SECONDARY)  # (set, property) -> a P_TABLEVALUE's SecondaryMeasureType
+
+_schematic = _module("apk_psets_schematic")  # the CAD's Flow schematic (cad-6)
+APK.update(_schematic.APK_SCHEMATIC)
+for _name, (_applies, _props) in _schematic.APK_SCHEMATIC_EXTEND.items():
+    _was_applies, _was_props = APK[_name]
+    _have = {row[0] for row in _was_props}
+    APK[_name] = (",".join(dict.fromkeys(_was_applies.split(",") + _applies.split(","))),
+                  _was_props + [row for row in _props if row[0] not in _have])
+PROPERTY_UNITS = dict(_acoustic.PROPERTY_UNITS)  # (set, property) -> the conversion-based unit on the property
+CONVERSION_UNITS = dict(_acoustic.CONVERSION_UNITS)  # name -> (UnitType, dims, factor measure, factor, (prefix, SI name))
 PROPERTY_UNITS = dict(_acoustic.PROPERTY_UNITS)  # (set, property) -> the conversion-based unit on the property
 CONVERSION_UNITS = dict(_acoustic.CONVERSION_UNITS)  # name -> (UnitType, dims, factor measure, factor, (prefix, SI name))
 
