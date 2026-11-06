@@ -767,7 +767,7 @@ def fold_spellings(parts, counts):
 DERIVED_SECTOR = re.compile(r"^.+ — \d+ of its \d+ parts? in the library$")
 DEPARTMENT_ICON = {
     "Audio": "🎚️", "Microphones": "🎙️", "Video": "🎬", "Network": "🌐", "Control": "🕹️", "Power": "🔌",
-    "Infrastructure": "🗄️", "Test & Measurement": "📈", "Computing": "💻", "Accessories": "🧰", "Other": "📦",
+    "Infrastructure": "🗄️", "Test & Measurement": "📈", "Computing": "💻", "Accessories": "🧰", "Concepts": "💡", "Other": "📦",
 }
 
 
