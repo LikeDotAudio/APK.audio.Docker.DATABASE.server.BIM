@@ -281,20 +281,34 @@ QTO = {
     ]),
 }
 
-# The power chain's sets live in their own module (apk_psets_power.py), loaded by path so this file runs
-# under python -I as well as imported by the oracle.
-def _power_sets():
+# The power chain's sets live in their own module (apk_psets_power.py), the room's in apk_psets_acoustic.py,
+# each loaded by path so this file runs under python -I as well as imported by the oracle.
+def _module(name):
     import importlib.util, os
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "apk_psets_power.py")
-    spec = importlib.util.spec_from_file_location("apk_psets_power", path)
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
+    spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    return mod
+
+
+def _power_sets():
+    mod = _module("apk_psets_power")
     return mod.APK_POWER, mod.QTO_POWER
 
 
 _p, _q = _power_sets()
 APK.update(_p)
 QTO.update(_q)
+
+_acoustic = _module("apk_psets_acoustic")
+APK.update(_acoustic.APK_ACOUSTIC)
+for _name, (_applies, _props) in _acoustic.APK_ACOUSTIC_EXTEND.items():  # sets the room adds to
+    _was_applies, _was_props = APK[_name]
+    _have = {row[0] for row in _was_props}
+    APK[_name] = (",".join(dict.fromkeys(_was_applies.split(",") + _applies.split(","))),
+                  _was_props + [row for row in _props if row[0] not in _have])
+SECONDARY = dict(_acoustic.SECONDARY)  # (set, property) -> a P_TABLEVALUE's SecondaryMeasureType
 
 # contracts/ifc/units.json: Vrms is the project volt; these are declared once and referenced through
 # IfcPropertySingleValue.Unit. Dimension order L, M, T, I, Theta, N, J.
@@ -334,6 +348,8 @@ def build(path):
                 p = A.run("pset_template.add_prop_template", f, pset_template=t, name=pn, description=desc,
                           template_type=tt, primary_measure_type=measure)
                 p.GlobalId = _gid(name, pn)
+                if (name, pn) in SECONDARY:
+                    p.SecondaryMeasureType = SECONDARY[(name, pn)]
             f.create_entity("IfcRelDeclares", GlobalId=_gid(name, "declared"), RelatingContext=lib, RelatedDefinitions=[t])
     f.write(path)
     log = V.json_logger(); V.validate(f, log, express_rules=True)

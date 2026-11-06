@@ -26,6 +26,140 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_AcousticMaterial": {
+   "applicable": "IfcMaterial",
+   "props": {
+    "Colour": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "MaterialId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Scattering": [
+     "P_TABLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "SoundAbsorption": [
+     "P_TABLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "SoundAbsorptionExtended": [
+     "P_TABLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "SoundTransmissionLoss": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "Source": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_AcousticResult": {
+   "applicable": "IfcSpace,IfcAudioVisualAppliance,IfcVirtualElement",
+   "props": {
+    "Band": [
+     "P_SINGLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "Bands": [
+     "P_LISTVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "C50": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "C80": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "CentreTime": [
+     "P_SINGLEVALUE",
+     "IfcTimeMeasure"
+    ],
+    "D50": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "EarlyDecayTime": [
+     "P_SINGLEVALUE",
+     "IfcTimeMeasure"
+    ],
+    "Method": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "ModelHash": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "ReverberationTimeEyring": [
+     "P_TABLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "ReverberationTimeSabine": [
+     "P_TABLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "STI": [
+     "P_SINGLEVALUE",
+     "IfcNormalisedRatioMeasure"
+    ],
+    "SoundPressureLevel": [
+     "P_SINGLEVALUE",
+     "IfcSoundPressureLevelMeasure"
+    ],
+    "T20": [
+     "P_SINGLEVALUE",
+     "IfcTimeMeasure"
+    ],
+    "T30": [
+     "P_SINGLEVALUE",
+     "IfcTimeMeasure"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_AcousticSession": {
+   "applicable": "IfcProject",
+   "props": {
+    "DrawingFile": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Elevations": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Format": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "KeptIds": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Layers": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Locked": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Settings": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_BaseQuantities": {
    "applicable": "IfcElementAssemblyType,IfcFurnitureType,IfcDiscreteAccessoryType,IfcMechanicalFastenerType,IfcBuildingElementProxyType,IfcDistributionBoardType,IfcMobileTelecommunicationsApplianceType",
    "props": {
@@ -448,6 +582,20 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_Furniture": {
+   "applicable": "IfcFurniture",
+   "props": {
+    "PaletteId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Rotation": [
+     "P_SINGLEVALUE",
+     "IfcPlaneAngleMeasure"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Identity": {
    "applicable": "IfcElement",
    "props": {
@@ -502,6 +650,130 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_Listener": {
+   "applicable": "IfcVirtualElement",
+   "props": {
+    "IsMixPosition": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Kind": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "PairId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Pattern": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Side": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Tier": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "Weight": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_LoudspeakerType": {
+   "applicable": "IfcAudioVisualApplianceType",
+   "props": {
+    "CentreHeight": [
+     "P_SINGLEVALUE",
+     "IfcPositiveLengthMeasure"
+    ],
+    "CoverageHorizontal": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "CoverageVertical": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "CrossoverFrequency": [
+     "P_SINGLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "Driver": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "EnclosureType": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "EnclosureVolume": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "FiguresTypical": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "FrequencyHigh": [
+     "P_SINGLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "FrequencyLow": [
+     "P_SINGLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "LowPass": [
+     "P_SINGLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "MainMonitor": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "MaxSpl": [
+     "P_SINGLEVALUE",
+     "IfcSoundPressureLevelMeasure"
+    ],
+    "MidField": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "NearField": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "NominalImpedance": [
+     "P_SINGLEVALUE",
+     "IfcElectricResistanceMeasure"
+    ],
+    "OmniBelow": [
+     "P_SINGLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "Pattern": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "PowerHandling": [
+     "P_SINGLEVALUE",
+     "IfcPowerMeasure"
+    ],
+    "Sensitivity": [
+     "P_SINGLEVALUE",
+     "IfcSoundPressureLevelMeasure"
+    ],
+    "WooferHeight": [
+     "P_SINGLEVALUE",
+     "IfcPositiveLengthMeasure"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_MediaStream": {
    "applicable": "IfcDistributionSystem",
    "props": {
@@ -532,6 +804,32 @@
     "UdpPort": [
      "P_SINGLEVALUE",
      "IfcInteger"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_MicOccurrence": {
+   "applicable": "IfcAudioVisualAppliance",
+   "props": {
+    "IsMixPosition": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Kind": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "PairId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Pattern": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Side": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
@@ -572,6 +870,48 @@
     "Symbol": [
      "P_SINGLEVALUE",
      "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_Patch": {
+   "applicable": "IfcElement",
+   "props": {
+    "AtX": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "AtY": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "Host": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "LayerId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "OutlineX": [
+     "P_LISTVALUE",
+     "IfcLengthMeasure"
+    ],
+    "OutlineY": [
+     "P_LISTVALUE",
+     "IfcLengthMeasure"
+    ],
+    "PaletteId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "PatchId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Rotation": [
+     "P_SINGLEVALUE",
+     "IfcPlaneAngleMeasure"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
@@ -646,6 +986,132 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_PowerChain": {
+   "applicable": "IfcProject",
+   "props": {
+    "ChainId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Schema": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_PowerCircuit": {
+   "applicable": "IfcDistributionCircuit",
+   "props": {
+    "CircuitId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "PlannedApparentPowerVA": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_PowerLoad": {
+   "applicable": "IfcElement",
+   "props": {
+    "DeclaredHeatDissipation": [
+     "P_SINGLEVALUE",
+     "IfcPowerMeasure"
+    ],
+    "DeclaredPower": [
+     "P_SINGLEVALUE",
+     "IfcPowerMeasure"
+    ],
+    "DeclaredPowerFactor": [
+     "P_SINGLEVALUE",
+     "IfcNormalisedRatioMeasure"
+    ],
+    "LoadId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Part": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_PowerRollup": {
+   "applicable": "IfcDistributionSystem,IfcElement",
+   "props": {
+    "ApparentPowerVA": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "Derived": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Heat": [
+     "P_SINGLEVALUE",
+     "IfcPowerMeasure"
+    ],
+    "HeatAssumed": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "HeatPartial": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Load": [
+     "P_SINGLEVALUE",
+     "IfcPowerMeasure"
+    ],
+    "LoadPartial": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Method": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Planned": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "PowerFactorAssumed": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "UnknownLoadCount": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "UnknownWeightCount": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "Weight": [
+     "P_SINGLEVALUE",
+     "IfcMassMeasure"
+    ],
+    "WeightPartial": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_RackQuantities": {
+   "applicable": "IfcElementAssembly",
+   "props": {
+    "LoadedGrossWeight": [
+     "Q_WEIGHT",
+     "IfcMassMeasure"
+    ]
+   },
+   "template": "QTO_TYPEDRIVENOVERRIDE"
+  },
   "APK_Rigging": {
    "applicable": "IfcElement,IfcElementType",
    "props": {
@@ -656,6 +1122,40 @@
     "WindLoadCoefficient": [
      "P_SINGLEVALUE",
      "IfcReal"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_RoomAcoustic": {
+   "applicable": "IfcSpace",
+   "props": {
+    "BackMaterial": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "CeilingMaterial": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "FloorMaterial": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "FrontDirection": [
+     "P_SINGLEVALUE",
+     "IfcPlaneAngleMeasure"
+    ],
+    "FrontMaterial": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "LeftMaterial": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "RightMaterial": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
@@ -700,6 +1200,206 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_Space": {
+   "applicable": "IfcSpace",
+   "props": {
+    "Height": [
+     "P_SINGLEVALUE",
+     "IfcPositiveLengthMeasure"
+    ],
+    "IsMain": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "IsOpenPlan": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "IsVirtual": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "LayerId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "RoomId": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_SpeakerOccurrence": {
+   "applicable": "IfcAudioVisualAppliance",
+   "props": {
+    "CatalogueTag": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "CentreHeight": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "Colour": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "CoverageHorizontal": [
+     "P_SINGLEVALUE",
+     "IfcPlaneAngleMeasure"
+    ],
+    "CoverageVertical": [
+     "P_SINGLEVALUE",
+     "IfcPlaneAngleMeasure"
+    ],
+    "CrossoverFrequency": [
+     "P_SINGLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "DelayTime": [
+     "P_SINGLEVALUE",
+     "IfcTimeMeasure"
+    ],
+    "Depth": [
+     "P_SINGLEVALUE",
+     "IfcPositiveLengthMeasure"
+    ],
+    "Drive": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "DrivePower": [
+     "P_SINGLEVALUE",
+     "IfcPowerMeasure"
+    ],
+    "Driver": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "EnclosureVolume": [
+     "P_SINGLEVALUE",
+     "IfcVolumeMeasure"
+    ],
+    "FrequencyHigh": [
+     "P_SINGLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "FrequencyLow": [
+     "P_SINGLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "Gain": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "Height": [
+     "P_SINGLEVALUE",
+     "IfcPositiveLengthMeasure"
+    ],
+    "Kind": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Level": [
+     "P_SINGLEVALUE",
+     "IfcSoundPressureLevelMeasure"
+    ],
+    "LowPass": [
+     "P_SINGLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "MainMonitor": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Maker": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "MaxSpl": [
+     "P_SINGLEVALUE",
+     "IfcSoundPressureLevelMeasure"
+    ],
+    "MetricDatasheet": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "MidField": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "MirrorPair": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Mount": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Mute": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "NearField": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "OmniBelow": [
+     "P_SINGLEVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "PairId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Part": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Pattern": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "PolarityInverted": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Role": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Sensitivity": [
+     "P_SINGLEVALUE",
+     "IfcSoundPressureLevelMeasure"
+    ],
+    "Side": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Solo": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "SpeakerSet": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Trim": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "Width": [
+     "P_SINGLEVALUE",
+     "IfcPositiveLengthMeasure"
+    ],
+    "WooferHeight": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Subnet": {
    "applicable": "IfcDistributionSystem",
    "props": {
@@ -722,6 +1422,28 @@
     "Gateway": [
      "P_SINGLEVALUE",
      "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_Surface": {
+   "applicable": "IfcWall",
+   "props": {
+    "Face": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Material": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Note": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "WallKey": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
@@ -761,9 +1483,29 @@
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
   "APK_Symmetry": {
-   "applicable": "IfcElement,IfcAnnotation",
+   "applicable": "IfcElement,IfcAnnotation,IfcSpace",
    "props": {
     "AxisX": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "Back": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Enabled": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Front": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "MirrorAxes": [
+     "P_LISTVALUE",
+     "IfcLengthMeasure"
+    ],
+    "MirrorAxisX": [
      "P_SINGLEVALUE",
      "IfcLengthMeasure"
     ],
@@ -774,6 +1516,10 @@
     "ReflectedFrom": [
      "P_SINGLEVALUE",
      "IfcIdentifier"
+    ],
+    "Sides": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
