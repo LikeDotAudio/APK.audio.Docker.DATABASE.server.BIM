@@ -307,6 +307,48 @@ would add 442 MB and an LGPL obligation to every image for code only the tests n
 later needs geometry IfcOpenShell builds better (mapped types, Breps), it can move to an IfcOpenShell-based
 exporter in its own worker image.
 
+## IFC4.3 for electrical, communications and control: claims checked
+
+Each claim in the pasted IFC4.3 ECC notes was checked against the `IFC4X3_ADD2` schema and Pset templates:
+
+| Claim | Schema says |
+|---|---|
+| `IfcDistributionFrame` for patch panels / ODFs | **no such entity.** IFC4.3 adds **`IfcDistributionBoard`** (an IfcFlowController) with PredefinedType **`DISTRIBUTIONFRAME`** / `DISPATCHINGBOARD`. That is the patch-panel / cross-connect class |
+| UPS, distribution boards, protective devices, `IfcMotorConnection`, `IfcDistributionCircuit` are new | all **already in IFC4 (2018)**. 4.3 only extends their enums: protective `VOLTAGELIMITER`, `SPARKGAP`, `ANTI_ARCING_DEVICE`; switching `RELAY`; storage `RECHARGER`, … |
+| Copper / fibre structured cabling | real and new in 4.3. `IfcCableSegment` adds **`WIREPAIRSEGMENT`, `OPTICALCABLESEGMENT`, `FIBERSEGMENT`, `FIBERTUBE`**. `IfcCableFitting` adds `FANOUT`. Carriers add `CABLEBRACKET`. New Psets: **`Pset_CableSegmentConnector`** (ConnectorA/BType, A/BGender, A/BColour, which is exactly a patch cable's two ends), `Pset_PatchCordCable` (JacketColour), `Pset_SymmetricPairCable` (pair counts), `Pset_CoaxialCable` (CharacteristicImpedance, attenuation, …), `Pset_TelecomCableGeneral` |
+| Network gear | `IfcCommunicationsAppliance` **`IPNETWORKEQUIPMENT`** + `Pset_CommunicationsApplianceTypeIpNetworkEquipment` (NumberOfSlots, NumberOfInterfaces, SupportedProtocol, ManagingSoftware, …) |
+| Euroblock, SDI/HDMI, RS-485, DMX, Dante/AES67 as "signal classes" | **not in the schema.** These are values: connector → `ElectricalConnectionType` / `ConnectionSubtype` / `Pset_CableSegmentConnector.ConnectorAType`; transport → `Protocols` / `SupportedProtocol`. The closed connector list (finding 4) supplies them, ideally published as a bSDD dictionary |
+| Circuits as logical loops | `IfcDistributionCircuit` is an `IfcDistributionSystem` (attributes …, `LongName`, `PredefinedType`). Elements join it by `IfcRelAssignsToGroup`. An amp → cable → speaker circuit is one |
+| Linear referencing for campus runs | real and new in 4.3: **`IfcAlignment`, `IfcLinearPlacement`, `IfcReferent`**. Also new: `IfcFacility`/`IfcFacilityPart`, `IfcRelPositions`, `IfcRelAdheresToElement` |
+| Acoustics | 4.3 adds **`IfcDiscreteAccessory` `SOUNDABSORPTION`** + `Pset_DiscreteAccessoryTypeSoundAbsorption` (SoundAbsorptionLimit), `Pset_SoundGeneration` (SoundCurve, on any flow element, so a speaker), `Pset_SoundAttenuation`, `Pset_SensorTypeSoundSensor` |
+
+## The pasted scripts, run against real files
+
+Both were run on IFC files built with IfcOpenShell's own API (validates with 0 errors, IFC4X3_ADD2). The
+corrected versions are in the tree at `SRC/tools/ifc/` (dev tools; they need IfcOpenShell and the server
+never imports them).
+
+- **Assembly report** (`kit_report.py`). The pasted version gave 56.5 kg for a kit that weighs 53.5 kg,
+  because `get_decomposition` is recursive and added a sub-kit's declared total on top of its parts. It
+  also counted 5 fasteners where there were 8, because one entity named "×4" counts as 1. The corrected
+  version walks direct parts, uses a declared total over the sum, counts one typed occurrence per screw,
+  reads weight from the Qto `GrossWeight` (or our `APK_` set only), and reports a missing weight as unknown,
+  never 0.
+- **Signal tracer** (`trace.py`). The pasted version stopped after one hop with "Unknown Device":
+  - It found a port's owner through `IfcRelConnectsPortToElement`, but IFC4/4.3 nests ports with
+    **`IfcRelNests`** (both `ifc.py` and IfcOpenShell's `add_port` do). `rel.RelatingElement` isn't an
+    attribute of that relation either.
+  - It never passed through a device.
+  - It rescanned every connection for each port.
+
+  The corrected version uses `ifcopenshell.util.system` (`get_port_element`, `get_ports`,
+  `get_connected_port`). It passes SINK → SOURCE inside a device, either from a supplied routing map (a
+  matrix's real crosspoints, from the bus) or "may reach" by SystemType. It flags SOURCE→SOURCE /
+  SINK→SINK patches, mismatched SystemTypes, and a signal that arrives at an output. Tested:
+  `Mic 1 · OUT → DSP · IN 1 → DSP · OUT 1 → Amp · IN A → Amp · OUT A → Speaker L · IN`.
+- A device's internal routing has **no IFC word**. A matrix's crosspoints are live state (the bus), not
+  model. Store a fixed internal route only where it is hard-wired (`APK_Routing` on the type).
+
 ## Suggested next step
 
 File one roadmap item: *"IFC export speaks the ISO names for electrical data"*. Scope it to findings 1–5

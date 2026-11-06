@@ -1,0 +1,62 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+# Dev tool: needs IfcOpenShell (pip install ifcopenshell). Never imported by the stdlib-only server.
+"""Trace signal paths through an IFC4X3 port graph.
+
+Port owner      : IfcRelNests (ifcopenshell.util.system.get_port_element) - not IfcRelConnectsPortToElement.
+Across a cable  : IfcRelConnectsPorts (get_connected_port).
+Through a device: an IFC model has no standard word for a device's internal routing. By default a SINK
+                  reaches every SOURCE/SOURCEANDSINK port of the same device and system ("may reach").
+                  Pass routes={device GlobalId: {in port name: [out port names]}} for the real routing,
+                  e.g. a matrix's crosspoints taken from the live bus.
+Checks          : SOURCE->SOURCE and SINK->SINK patches; ports of different SystemType patched together.
+"""
+import sys, ifcopenshell, ifcopenshell.util.system as U
+
+def label(p):
+    e = U.get_port_element(p)
+    return f"{e.Name if e else '?'} · {p.Name} ({p.FlowDirection})"
+
+def outs_of(port, routes):
+    dev = U.get_port_element(port)
+    if not dev: return []
+    sibs = [q for q in U.get_ports(dev) if q != port]
+    r = (routes or {}).get(dev.GlobalId)
+    if r is not None:
+        return [q for q in sibs if q.Name in r.get(port.Name, [])]
+    return [q for q in sibs if q.FlowDirection in ("SOURCE", "SOURCEANDSINK") and q.SystemType == port.SystemType]
+
+def trace(model, routes=None):
+    problems = []
+    for rel in model.by_type("IfcRelConnectsPorts"):
+        a, b = rel.RelatingPort, rel.RelatedPort
+        if a.FlowDirection == b.FlowDirection and a.FlowDirection in ("SOURCE", "SINK"):
+            problems.append(f"{a.FlowDirection}->{b.FlowDirection}: {label(a)} = {label(b)}")
+        if a.SystemType != b.SystemType:
+            problems.append(f"system {a.SystemType} vs {b.SystemType}: {label(a)} = {label(b)}")
+    starts = [p for p in model.by_type("IfcDistributionPort") if p.FlowDirection == "SOURCE"
+              and not any(q.FlowDirection == "SINK" for q in U.get_ports(U.get_port_element(p)) or [])]
+    paths = []
+    def walk(port, path, seen):
+        far = U.get_connected_port(port)
+        if not far:
+            paths.append(path); return
+        path = path + [far]
+        if far.FlowDirection == "SOURCE":
+            problems.append("signal arrives at an OUTPUT: " + "  →  ".join(label(x) for x in path))
+            paths.append(path); return
+        nxt = [o for o in outs_of(far, routes) if o.id() not in seen]
+        if not nxt:
+            paths.append(path); return
+        for o in nxt:
+            walk(o, path + [o], seen | {o.id()})
+    for s in starts:
+        walk(s, [s], {s.id()})
+    return paths, problems
+
+if __name__ == "__main__":
+    m = ifcopenshell.open(sys.argv[1])
+    paths, problems = trace(m)
+    for p in paths:
+        print("  →  ".join(label(x) for x in p))
+    for pr in problems: print("PROBLEM", pr)
