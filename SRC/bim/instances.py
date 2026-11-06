@@ -20,6 +20,15 @@ the port path: an address is where a device was, not who it is.
 A model the library has no part for gets a STUB part (sources: discovered),
 so every instance always has a part to point at.
 
+A device the engine sees but cannot name (a Cast speaker, a DNS-SD host, a
+Dante box — no make and model) is remembered too, by its engine id (MAC),
+never its IP: `unidentified: true`, no part, with the device ids it announces
+(a Cast id's 32 hex digits, as a UUID) so the bench can join on them. Such
+rows stay out of /api/bim/instances (every item there has a part) and are read
+by bench.py through listing(unidentified=True). The NMOS registry's live
+devices are read too (APK_BIM_NMOS_QUERY), so a bench instance known by its
+NMOS id can say whether it is registered now (ROAD-3533).
+
 The roster is read through os-api's /discovery relay (APK_BIM_DISCOVERY);
 state lives in APK_BIM_STATE (a volume), never in the library repo — it is
 this bench's history, not the world's catalogue.
@@ -37,6 +46,9 @@ from . import part as P
 TRUST_SECS = int(os.environ.get("APK_BIM_TRUST_SECS", "300"))           # nothing unverified for 5 min is trusted
 RECENT_SECS = int(os.environ.get("APK_BIM_RECENT_SECS", str(7 * 86400)))  # "recently graveyarded"
 INTERVAL = int(os.environ.get("APK_BIM_POLL_SECS", "30"))
+NMOS_QUERY = os.environ.get("APK_BIM_NMOS_QUERY", "").rstrip("/")   # IS-04 Query API; empty = off
+HEX_ID = re.compile(r"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])")
+ANY_IP = re.compile(r"\d{1,3}(\.\d{1,3}){3}")
 UNNAMED = {"unknown", "none", "null", "na", "", "generic", "device"}
 IP_LIKE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
 VISA_FAMILY = {"dmm", "oscilloscope", "generator", "lcr", "load", "power", "spectrum", "router", "testset",
@@ -72,6 +84,26 @@ def identity_key(row):
     return None
 
 
+def announced_ids(row):
+    """The device ids a roster row announces in its service names — a Cast device's
+    32-hex id, written as a UUID. An id the device states, never a friendly name."""
+    names = [row.get("name")] + [s.get("name") for s in row.get("services") or [] if isinstance(s, dict)]
+    out = []
+    for name in names:
+        for h in HEX_ID.findall(str(name or "").lower()):
+            u = f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}"
+            if u not in out:
+                out.append(u)
+    return out
+
+
+def engine_key(row):
+    """Who an unnamed roster row IS: its identity key, else the engine's own key —
+    and never one that carries an address."""
+    key = identity_key(row) or str(row.get("key") or "")
+    return None if not key or ANY_IP.search(key) else key
+
+
 class Instances:
     def __init__(self, library, state_dir, source=None, panels=None):
         self.library = library
@@ -83,6 +115,8 @@ class Instances:
         self.polled_at = None
         self.source_ok = None
         self.error = None
+        self.nmos_live = set()   # NMOS device/node ids registered now
+        self.nmos_ok = None
         try:
             self.records = json.loads(self.path.read_text("utf-8")).get("instances", {})
         except (OSError, ValueError):
@@ -148,8 +182,10 @@ class Instances:
                 ident = row.get("identity") or {}
                 make, model = ident.get("make"), ident.get("model")
                 key = identity_key(row)
-                if not (key and make and model) or _key(make) in UNNAMED or _key(model) in UNNAMED \
-                        or scpi_error_make(make):
+                if scpi_error_make(make):
+                    continue  # an error-queue reply, not a device (ROAD-3539)
+                if not (key and make and model) or _key(make) in UNNAMED or _key(model) in UNNAMED:
+                    self._remember_unnamed(row, now, seen)
                     continue  # unidentified: nothing to tie to a part
                 seen.add(key)
                 rec = self.records.get(key) or {"key": key, "first_seen": ident.get("first_seen") or now}
@@ -179,6 +215,55 @@ class Instances:
             self.source_ok, self.error, self.polled_at = True, None, now
             self._save()
 
+    def _remember_unnamed(self, row, now, seen):
+        key = engine_key(row)
+        if not key:
+            return
+        seen.add(key)
+        rec = self.records.get(key) or {"key": key, "first_seen": row.get("first_seen") or now}
+        last = int(row.get("last_seen") or now)
+        online = bool(row.get("is_online", True)) and now - last <= TRUST_SECS
+        rec.update({
+            "unidentified": True, "name": row.get("name") or None,
+            "mac": row.get("mac") or None, "vendor": row.get("vendor") or None,
+            "ids": announced_ids(row) or None,
+            "protocols": sorted({s.get("wire") for s in row.get("services") or [] if isinstance(s, dict) and s.get("wire")}) or None,
+            "address": row.get("address"),   # where it was last — not who it is
+            "last_seen": max(last, rec.get("last_seen") or 0),
+        })
+        if online:
+            rec["died_at"] = None
+        elif not rec.get("died_at"):
+            rec["died_at"] = now
+        self.records[key] = rec
+
+    def poll_nmos(self):
+        """The IS-04 registry's devices and nodes, all pages. Registered = alive: the
+        registry drops a node whose heartbeats stop."""
+        if not NMOS_QUERY:
+            return
+        live = set()
+        try:
+            for kind in ("nodes", "devices"):
+                url, seen_pages = f"{NMOS_QUERY}/{kind}?paging.limit=100", 0
+                while url and seen_pages < 200:
+                    with urllib.request.urlopen(url, timeout=8) as r:
+                        body, link = json.loads(r.read()), r.headers.get("Link") or ""
+                    seen_pages += 1
+                    new = {x.get("id") for x in body if isinstance(x, dict) and x.get("id")} - live
+                    if not new:
+                        break
+                    live |= new
+                    prev = [p.split(";")[0].strip(" <>") for p in link.split(",") if 'rel="prev"' in p]
+                    # follow older pages on the host we were given, not the one the registry names
+                    url = (NMOS_QUERY + prev[0][prev[0].index(f"/{kind}"):]) if prev else None
+        except Exception:  # noqa: BLE001 — the registry did not answer: nothing is known registered
+            with self.lock:
+                self.nmos_live, self.nmos_ok = set(), False
+            return
+        with self.lock:
+            self.nmos_live, self.nmos_ok = live, True
+
     def _save(self):
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -191,6 +276,7 @@ class Instances:
     def run_forever(self):
         while True:
             self.poll()
+            self.poll_nmos()
             time.sleep(INTERVAL)
 
     # ---- reading -------------------------------------------------------------
@@ -209,13 +295,13 @@ class Instances:
                      if part.get(k) is not None} if part else {"id": rec.get("part")},
             "icon": part.get("symbol") or (self.library.maker(part.get("maker") or "") or {}).get("icon"),
             # connected, discovered, known — and presenting its own panel: that panel is its default GUI
-            "panel": self.panels.for_instance(rec) if self.panels else None,
+            "panel": self.panels.for_instance(rec) if self.panels and not rec.get("unidentified") else None,
         }
 
-    def listing(self, states=("online", "graveyard")):
+    def listing(self, states=("online", "graveyard"), unidentified=False):
         now = int(time.time())
         with self.lock:
-            rows = [self.view(r, now) for r in self.records.values()]
+            rows = [self.view(r, now) for r in self.records.values() if unidentified or not r.get("unidentified")]
         rows = [r for r in rows if r["state"] in states]
         order = {"online": 0, "graveyard": 1, "remembered": 2}
         rows.sort(key=lambda r: (order[r["state"]], (r.get("make") or "").lower(), (r.get("model") or "").lower(), r["key"]))
@@ -227,7 +313,7 @@ class Instances:
         """The bench's devices of one part — online first — each with its default GUI."""
         now = int(time.time())
         with self.lock:
-            rows = [self.view(r, now) for r in self.records.values() if r.get("part") == pid]
+            rows = [self.view(r, now) for r in self.records.values() if r.get("part") == pid and not r.get("unidentified")]
         order = {"online": 0, "graveyard": 1, "remembered": 2}
         return sorted(rows, key=lambda r: (order[r["state"]], r["key"]))
 

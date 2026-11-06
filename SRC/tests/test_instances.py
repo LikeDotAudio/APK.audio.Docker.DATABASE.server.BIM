@@ -72,6 +72,18 @@ class InstanceMemory(unittest.TestCase):
         self.assertIsNone(self.reg.resolve("+0", '"No error"'))
         self.assertIsNone(self.lib.get("plus-0/no-error"))
 
+    def test_an_unnamed_device_is_remembered_by_its_engine_id_never_its_ip(self):
+        cast = {"key": "mac:54:60:09:d1:52:ee", "mac": "54:60:09:d1:52:ee", "address": "44.44.44.164", "identity": None,
+                "name": "Chromecast-Audio-1c83723cb497af181e22f159052ab753", "is_online": True,
+                "services": [{"wire": "dnssd", "name": "Chromecast-Audio-1c83723cb497af181e22f159052ab753"}]}
+        by_ip = {"key": "ip:44.44.44.170", "address": "44.44.44.170", "identity": None, "name": "44.44.44.170"}
+        ROSTER[:] = [cast, by_ip]
+        self.reg.poll()
+        self.assertEqual(self.reg.listing()["items"], [])           # no part: not an instance
+        rows = self.reg.listing(unidentified=True)["items"]
+        self.assertEqual([r["key"] for r in rows], ["mac:54:60:09:d1:52:ee"])
+        self.assertEqual(rows[0]["ids"], ["1c83723c-b497-af18-1e22-f159052ab753"])
+
     def test_dies_is_remembered_and_comes_back_the_same(self):
         ROSTER[:] = [row("HEWLETT-PACKARD", "34401A", "usb:A")]
         self.reg.poll()

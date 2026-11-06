@@ -37,7 +37,8 @@ history, never the library repo.
 
 `GET /api/bim/bench` merges each instance with the live registry
 (instances.py): `live` { key, state } when the Discovery Engine knows a device
-with the same serial or MAC. An instance nothing live matches has no `live`,
+with the same serial or MAC, or the same NMOS / announced id (`uuid`: an
+IS-04 registration, or a Cast id a roster row announces). An instance nothing live matches has no `live`,
 which is the truth: it is drawn, not seen.
 """
 import json
@@ -92,13 +93,18 @@ class Bench:
         if not self.instances:
             return {}
         idx = {}
-        for row in self.instances.listing(("online", "graveyard", "remembered"))["items"]:
+        rows = self.instances.listing(("online", "graveyard", "remembered"), unidentified=True)["items"]
+        for row in rows:   # online first, so the live record wins a shared MAC
             hit = {"key": row["key"], "state": row["state"]}
             if row.get("serial"):
                 idx.setdefault(("serial", str(row["serial"]).upper()), hit)
             mac = _mac(row.get("mac"))
             if mac:
                 idx.setdefault(("mac", mac), hit)
+            for uid in row.get("ids") or []:   # an id the device announces (a Cast id)
+                idx.setdefault(("uuid", uid.lower()), hit)
+        for uid in getattr(self.instances, "nmos_live", ()) or ():   # registered in IS-04 now
+            idx.setdefault(("uuid", uid.lower()), {"key": f"nmos:{uid}", "state": "online"})
         return idx
 
     def view(self, with_parts=False):
@@ -114,6 +120,7 @@ class Bench:
             ident = inst.get("identity") or {}
             hit = live.get(("serial", str(ident.get("serial") or "").upper())) if ident.get("serial") else None
             hit = hit or (live.get(("mac", _mac(ident.get("mac")))) if ident.get("mac") else None)
+            hit = hit or (live.get(("uuid", str(ident["uuid"]).lower())) if ident.get("uuid") else None)
             if hit:
                 inst["live"] = hit
         doc["total"] = len(doc.get("instances", []))

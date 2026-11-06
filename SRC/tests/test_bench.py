@@ -112,7 +112,7 @@ class BenchSeed(unittest.TestCase):
 
     def test_live_state_joins_by_serial_never_address(self):
         class Live:
-            def listing(self, states):
+            def listing(self, states, unidentified=False):
                 return {"items": [{"key": "serial:keysight:33210a:MY48000299", "state": "online", "serial": "MY48000299",
                                    "address": "44.44.44.222"}]}
         view = Bench(self.lib, self.state, self.seed, Live()).view(with_parts=True)
@@ -120,6 +120,25 @@ class BenchSeed(unittest.TestCase):
         self.assertEqual(u1["live"], {"key": "serial:keysight:33210a:MY48000299", "state": "online"})
         self.assertNotIn("live", next(i for i in view["instances"] if i["ref"] == "U2"))
         self.assertIn("google/cast-speaker", view["parts"])
+
+    def test_live_state_joins_by_nmos_or_announced_id(self):
+        uid = "1c83723c-b497-af18-1e22-f159052ab753"
+        doc = json.loads(self.seed.read_text())
+        doc["instances"][1]["identity"] = {"uuid": uid}
+        doc["instances"][2]["identity"] = {"uuid": "87628b11-f4dc-5791-a31c-4614e991f396"}
+        self.seed.write_text(json.dumps(doc))
+
+        class Live:
+            nmos_live = {"87628b11-f4dc-5791-a31c-4614e991f396"}
+
+            def listing(self, states, unidentified=False):
+                assert unidentified, "the bench must see the unnamed devices too"
+                return {"items": [{"key": "mac:54:60:09:d1:52:ee", "state": "online", "unidentified": True, "ids": [uid]}]}
+        view = Bench(self.lib, self.state, self.seed, Live()).view()
+        refs = {i["ref"]: i for i in view["instances"]}
+        r1, r2 = doc["instances"][1]["ref"], doc["instances"][2]["ref"]
+        self.assertEqual(refs[r1]["live"], {"key": "mac:54:60:09:d1:52:ee", "state": "online"})
+        self.assertEqual(refs[r2]["live"]["key"], "nmos:87628b11-f4dc-5791-a31c-4614e991f396")
 
 
 if __name__ == "__main__":
