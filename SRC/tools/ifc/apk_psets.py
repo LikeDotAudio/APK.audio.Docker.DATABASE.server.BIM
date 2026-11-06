@@ -281,6 +281,21 @@ QTO = {
     ]),
 }
 
+# The power chain's sets live in their own module (apk_psets_power.py), loaded by path so this file runs
+# under python -I as well as imported by the oracle.
+def _power_sets():
+    import importlib.util, os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "apk_psets_power.py")
+    spec = importlib.util.spec_from_file_location("apk_psets_power", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.APK_POWER, mod.QTO_POWER
+
+
+_p, _q = _power_sets()
+APK.update(_p)
+QTO.update(_q)
+
 # contracts/ifc/units.json: Vrms is the project volt; these are declared once and referenced through
 # IfcPropertySingleValue.Unit. Dimension order L, M, T, I, Theta, N, J.
 UNITS = {

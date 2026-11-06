@@ -56,7 +56,7 @@ def build():
              "Board RatedCurrent and poles.",
              [ids.Entity(name=ids.Restriction(options={"enumeration": ["IFCELECTRICDISTRIBUTIONBOARD", "IFCELECTRICDISTRIBUTIONBOARDTYPE"]}))],
              [P("Pset_ElectricalDeviceCommon", "RatedCurrent", "IFCELECTRICCURRENTMEASURE"),
-              P("Pset_ElectricalDeviceCommon", "NumberOfPoles", "IFCINTEGER")]),
+              P("Pset_ElectricalDeviceCommon", "NumberOfPoles", "IFCCOUNTMEASURE")]),  # the template measure (IfcCountMeasure)
         spec("Circuit breakers carry breaking capacity",
              "ICU60947 in A (25 kA = 25000).",
              [ids.Entity(name=ids.Restriction(options={"enumeration": ["IFCPROTECTIVEDEVICE", "IFCPROTECTIVEDEVICETYPE"]}),

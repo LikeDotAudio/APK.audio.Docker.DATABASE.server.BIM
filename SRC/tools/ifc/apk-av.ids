@@ -181,7 +181,7 @@
                         <simpleValue>RatedCurrent</simpleValue>
                     </baseName>
                 </property>
-                <property dataType="IFCINTEGER" cardinality="required">
+                <property dataType="IFCCOUNTMEASURE" cardinality="required">
                     <propertySet>
                         <simpleValue>Pset_ElectricalDeviceCommon</simpleValue>
                     </propertySet>
