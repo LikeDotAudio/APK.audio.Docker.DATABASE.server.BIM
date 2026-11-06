@@ -934,6 +934,74 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_KiCadComponent": {
+   "applicable": "IfcElement",
+   "props": {
+    "BimPart": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Footprint": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Library": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Listed": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Symbol": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Value": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_KiCadNet": {
+   "applicable": "IfcDistributionCircuit",
+   "props": {
+    "Code": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_KiCadNetlist": {
+   "applicable": "IfcProject",
+   "props": {
+    "BlockType": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "NetlistId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Schema": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_KiCadPin": {
+   "applicable": "IfcDistributionPort",
+   "props": {
+    "ElectricalType": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_KitComponent": {
    "applicable": "IfcElement",
    "props": {

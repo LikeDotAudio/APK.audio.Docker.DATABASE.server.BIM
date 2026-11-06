@@ -17,6 +17,11 @@ apk_psets.APK: (name, TemplateType, measure, description).
       media ports (red / blue); each ST 2110 sender leg is an IfcDistributionCircuit with APK_MediaStream (the
       network plan's set), aggregated under its ST 2022-7 network. APK_SnpUnit is the unit's binding and
       personalities, APK_SnpStream ties a leg back to the editor's stream row.
+  EDITORS.KiCad / DATATYPE.KiCad  js/netlistIfc.js: a KiCad netlist. Each component is an occurrence typed by
+      its BIM part when it names one, else an IfcElectricAppliance USERDEFINED (ObjectType = the KiCad symbol);
+      each pin an IfcDistributionPort nested on it; each net an IfcDistributionCircuit with its pins' ports
+      assigned (IfcRelAssignsToGroup), aggregated in one IfcDistributionSystem 'Netlist'. APK_KiCadComponent
+      holds the KiCad words IFC has none for, APK_KiCadPin the pin's electrical type, APK_KiCadNet the net code.
 """
 L, ID, R = "IfcLabel", "IfcIdentifier", "IfcReal"
 LEN, POS, FREQ = "IfcLengthMeasure", "IfcPositiveLengthMeasure", "IfcFrequencyMeasure"
@@ -61,6 +66,25 @@ APK_EDITORS = {
         ("Leg", S, L, "primary (red) | secondary (blue): which ST 2022-7 path this leg is."),
         ("Enabled", S, "IfcBoolean", "The sender is enabled on the unit."),
         ("SignalType", S, L, "VIDEO | AUDIO | ANC as the editor stores it (ObjectType is the ST 2110 essence)."),
+    ]),
+    "APK_KiCadNetlist": ("IfcProject", [
+        ("Schema", S, ID, "The native block schema the netlist was saved from (apk.kicad/1)."),
+        ("NetlistId", S, ID, "The block's own id (the uuid5 key of every GlobalId in the file)."),
+        ("BlockType", S, L, "kicad (EDITORS.KiCad) | kicad_netlist (DATATYPE.KiCad): the block the page saves."),
+    ]),
+    "APK_KiCadComponent": ("IfcElement", [
+        ("Value", S, L, "The component's KiCad value (10k, OPA1612 ...)."),
+        ("Footprint", S, L, "The KiCad footprint, <library>:<footprint>."),
+        ("Library", S, L, "The KiCad symbol library (libsource lib)."),
+        ("Symbol", S, L, "The KiCad symbol in that library (libsource part)."),
+        ("BimPart", S, ID, "The BIM part id <maker>/<model> the component names (its type, when the part's .ifc was read)."),
+        ("Listed", S, "IfcBoolean", "false: the component is named only by a net node, not in the netlist's component list."),
+    ]),
+    "APK_KiCadPin": ("IfcDistributionPort", [
+        ("ElectricalType", S, L, "The KiCad pin electrical type (input, output, passive, power_in ...); FlowDirection is derived from it."),
+    ]),
+    "APK_KiCadNet": ("IfcDistributionCircuit", [
+        ("Code", S, "IfcInteger", "The KiCad net code (net (code N))."),
     ]),
 }
 

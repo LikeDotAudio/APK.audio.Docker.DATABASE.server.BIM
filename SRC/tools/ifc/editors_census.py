@@ -38,7 +38,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE.parents[1]
-EDITORS = SRC.parents[2] / "POD.THIN" / "Softapps" / "EDITORS"
+SOFTAPPS = SRC.parents[2] / "POD.THIN" / "Softapps"
+EDITORS = SOFTAPPS / "EDITORS"
+# a page outside EDITORS/ that saves a model too: its group folder under Softapps/ (DATATYPE.KiCad)
+GROUPS = ("EDITORS.", "DATATYPE.")
 sys.path.insert(0, str(HERE))
 
 # apk-av.ids specifications every produced file must pass (no library data behind them)
@@ -56,6 +59,8 @@ BY_TEST = {
     "EDITORS.RACI": (["node", "--test", "tests/raciIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.PowerChain": (["node", "--test", "test/powerIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.Acoustic.Like.audio": (["node", "--test", "tests/ifc.test.mjs"], "APK_IFC_PYTHON"),
+    "EDITORS.KiCad": (["node", "--test", "test/netlistIfc.test.mjs"], "APK_IFC_PYTHON"),
+    "DATATYPE.KiCad": (["node", "--test", "tests/netlistIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.Crosspoint": (["node", "--test", "tests/crosspointIfc.test.mjs"], "IFC_OUT"),
     "EDITORS.DSPmockUp": (["node", "--test", "test/dspIfc.test.mjs"], "IFC_OUT"),
     "EDITORS.TouchPanelBuilder": (["node", "--test", "tests/touchPanelIfc.test.mjs"], "IFC_OUT"),
@@ -215,9 +220,14 @@ def _run(cmd, cwd, env, log):
     return r.returncode
 
 
+def folder(editor):
+    """The app's checkout: Softapps/<group>/<group>.<name> (EDITORS.KiCad, DATATYPE.KiCad)."""
+    return SOFTAPPS / editor.split(".", 1)[0] / editor
+
+
 def produce(editor, out):
     """Write the editor's fixtures into out; [why it could not] or []."""
-    app = EDITORS / editor
+    app = folder(editor)
     if not app.is_dir():
         return ["no checkout at %s" % app]
     out.mkdir(parents=True, exist_ok=True)
@@ -278,7 +288,7 @@ def main(argv):
     if "--pages" in argv:
         return pages_main()
     keep = argv[argv.index("--keep") + 1] if "--keep" in argv else None
-    names = [a for a in argv if a.startswith("EDITORS.")] or [*BY_TEST, *BY_SCRIPT, "BIM"]
+    names = [a for a in argv if a.startswith(GROUPS)] or [*BY_TEST, *BY_SCRIPT, "BIM"]
     root = Path(keep) if keep else Path(tempfile.mkdtemp(prefix="editors-census-"))
     bad = 0
     for editor in names:
@@ -291,7 +301,7 @@ def main(argv):
         files = sorted(out.glob("*.ifc"))
         if why or not files:
             print("SKIP %s: %s" % (editor, "; ".join(why) or "it wrote no .ifc"))
-            bad += bool(why and EDITORS.joinpath(editor).is_dir())
+            bad += bool(why and folder(editor).is_dir())
             continue
         for p in files:
             found, info = check(p, "--ids" in argv)
