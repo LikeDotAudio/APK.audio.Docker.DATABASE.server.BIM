@@ -849,6 +849,28 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_Panel": {
+   "applicable": "IfcDistributionBoard,IfcOutlet",
+   "props": {
+    "FormFactor": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "HardwareType": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Layout": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "PortsPerRow": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Part": {
    "applicable": "IfcElementType",
    "props": {
@@ -1054,7 +1076,7 @@
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
   "APK_PowerRollup": {
-   "applicable": "IfcDistributionSystem,IfcElement",
+   "applicable": "IfcDistributionSystem,IfcElement,IfcSpatialElement",
    "props": {
     "ApparentPowerVA": [
      "P_SINGLEVALUE",
@@ -1088,6 +1110,18 @@
      "P_SINGLEVALUE",
      "IfcLabel"
     ],
+    "Overloaded": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Payload": [
+     "P_SINGLEVALUE",
+     "IfcMassMeasure"
+    ],
+    "PayloadPartial": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
     "Planned": [
      "P_SINGLEVALUE",
      "IfcBoolean"
@@ -1095,6 +1129,10 @@
     "PowerFactorAssumed": [
      "P_SINGLEVALUE",
      "IfcBoolean"
+    ],
+    "StaticLoadRating": [
+     "P_SINGLEVALUE",
+     "IfcMassMeasure"
     ],
     "UnknownLoadCount": [
      "P_SINGLEVALUE",
@@ -1111,6 +1149,54 @@
     "WeightPartial": [
      "P_SINGLEVALUE",
      "IfcBoolean"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_Rack": {
+   "applicable": "IfcFurniture,IfcFurnitureType",
+   "props": {
+    "FirstUnitHeight": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "RackUnits": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "RailStandard": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "StaticLoadRating": [
+     "P_SINGLEVALUE",
+     "IfcMassMeasure"
+    ],
+    "UsableDepth": [
+     "P_SINGLEVALUE",
+     "IfcPositiveLengthMeasure"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_RackPosition": {
+   "applicable": "IfcElement",
+   "props": {
+    "Face": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Rack": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "RackUnits": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "StartUnit": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
@@ -1347,6 +1433,92 @@
     "RoomId": [
      "P_SINGLEVALUE",
      "IfcReal"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_SpeakerBuild": {
+   "applicable": "IfcAudioVisualApplianceType",
+   "props": {
+    "BaffleColour": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "CrossoverFrequencies": [
+     "P_LISTVALUE",
+     "IfcFrequencyMeasure"
+    ],
+    "CrossoverSlopes": [
+     "P_LISTVALUE",
+     "IfcReal"
+    ],
+    "CrossoverTypes": [
+     "P_LISTVALUE",
+     "IfcLabel"
+    ],
+    "DriverDiameter": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "DriverFrequencyHigh": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "DriverFrequencyLow": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "DriverIds": [
+     "P_LISTVALUE",
+     "IfcIdentifier"
+    ],
+    "DriverImpedance": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "DriverMouthHeight": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "DriverMouthWidth": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "DriverNames": [
+     "P_LISTVALUE",
+     "IfcLabel"
+    ],
+    "DriverPowerHandling": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "DriverRoles": [
+     "P_LISTVALUE",
+     "IfcLabel"
+    ],
+    "DriverSensitivity": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "DriverX": [
+     "P_LISTVALUE",
+     "IfcLengthMeasure"
+    ],
+    "DriverY": [
+     "P_LISTVALUE",
+     "IfcLengthMeasure"
+    ],
+    "Kind": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "TemplateId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "WallThickness": [
+     "P_SINGLEVALUE",
+     "IfcPositiveLengthMeasure"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
@@ -1707,6 +1879,10 @@
     "NominalLevel": [
      "P_SINGLEVALUE",
      "IfcReal"
+    ],
+    "Normalling": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
     ],
     "PatchBay": [
      "P_SINGLEVALUE",

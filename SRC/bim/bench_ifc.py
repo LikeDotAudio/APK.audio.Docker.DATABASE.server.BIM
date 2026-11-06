@@ -37,6 +37,19 @@ an IFC home, and tests/test_bench_ifc.py holds bench_from_ifc(build(doc)) == doc
                     Medium, Domain, Cable*) on the cable. Assumed and wireless links are bare: one
                     IfcRelConnectsPorts, APK_Connection on the a-end port (a relationship takes no Pset)
     instance.group  IfcGroup, one per family, by IfcRelAssignsToGroup
+    a rack          an instance whose part's type rule has a frame (contracts mapping.json 'Rack & Enclosure'):
+                    its IfcElementAssembly occurrence is placed in the space (IfcLocalPlacement) and aggregates
+                    (IfcRelAggregates 'Rack') an IfcFurniture frame occurrence typed by the part's frame type
+                    (IfcFurnitureType TECHNICALCABINET, ifc.write_frame; APK_Rack from the part's ifc block) and
+                    every instance whose `mount` {in: <rack ref>, ru, face} names it. Those are aggregated, not
+                    contained; each is placed relative to the rack at z = FirstUnitHeight + (ru - 1) x 44.45 mm
+                    (APK_Rack.FirstUnitHeight, else 0), a rear one at the far rail turned 180 degrees about z,
+                    and carries APK_RackPosition (Rack, StartUnit, RackUnits, Face)
+    roll-ups        DERIVED on export by bim/rollup.py (contracts src/ifc/rollup.ts, the same vectors), never
+                    stored: each rack's load / heat / weight / payload in APK_PowerRollup and its loaded weight in
+                    APK_RackQuantities.LoadedGrossWeight; the bench's heat on the space as
+                    Pset_SpaceThermalLoad.EquipmentSensible (SetPointValue, W) beside APK_PowerRollup. A rack
+                    whose payload exceeds its StaticLoadRating is a problem (rack_problems: rack_overload)
     plan            the STORED network plan (doc.systems: VLANs, subnets, media streams) is bim/network.py's:
                     IfcDistributionSystem DATA / IfcDistributionCircuit under one 'Network' system
     systems         DERIVED, never stored: each connected component of one domain (wireless apart) is an
@@ -61,8 +74,9 @@ import os
 import re
 from pathlib import Path
 
-from . import ifc, network, port_signal
+from . import ifc, ifc_block, network, port_signal
 from . import part as P
+from . import rollup as R
 from .data import ifc_vocab as V
 
 SCHEMA = "apk.bim.bench/1"
@@ -80,6 +94,7 @@ STANDARD = {
     "Pset_DistributionPortCommon": {"PortNumber": ("P_SINGLEVALUE", "IfcInteger")},
     "Pset_DistributionSystemCommon": {"Reference": ("P_SINGLEVALUE", "IfcIdentifier")},
     "Qto_CableSegmentBaseQuantities": {"Length": ("Q_LENGTH", None)},
+    "Pset_SpaceThermalLoad": {"EquipmentSensible": ("P_BOUNDEDVALUE", "IfcPowerMeasure")},
 }
 # occurrence attribute order where it is not the IfcElement one (checked against the schema by the test)
 ELEMENT_ATTRS = ("GlobalId", "OwnerHistory", "Name", "Description", "ObjectType", "ObjectPlacement",
@@ -93,7 +108,8 @@ SHEET = "Bench"   # the sheet an instance's `sheet` seats it on (APK_SheetSeat.S
 
 # where each bench field lives (anything else is reported by unmapped() and fails the round-trip test)
 INSTANCE_KEYS = {"ref", "name", "part", "group", "kind", "identity", "make", "brand", "icon", "about",
-                 "no_live", "same_box_as", "declared", "sheet", "terminals"}
+                 "no_live", "same_box_as", "declared", "sheet", "terminals", "mount"}
+MOUNT_KEYS = {"in", "ru", "face"}   # instance.mount: the rack it is in, its lowest U, its rail face
 IDENTITY_KEYS = {"serial", "mac", "uuid", "usb", "by_id", "read"}
 TERMINAL_KEYS = {"pin", "id", "side", "index", "terminal", "domain", "signal", "node", "status", "sheet",
                  "point", "topic", "group", "connector", "bay", "card", "link"}
@@ -182,6 +198,7 @@ def unmapped(doc):
         out += ["%s.%s" % (ref, k) for k in inst if k not in INSTANCE_KEYS]
         out += ["%s.identity.%s" % (ref, k) for k in (inst.get("identity") or {}) if k not in IDENTITY_KEYS]
         out += ["%s.sheet.%s" % (ref, k) for k in (inst.get("sheet") or {}) if k not in ("x", "y", "w", "h")]
+        out += ["%s.mount.%s" % (ref, k) for k in (inst.get("mount") or {}) if k not in MOUNT_KEYS]
         for t in inst.get("terminals") or []:
             out += ["%s.%s" % (t.get("pin"), k) for k in t if k not in TERMINAL_KEYS]
             out += ["%s.sheet.%s" % (t.get("pin"), k) for k in (t.get("sheet") or {}) if k not in ("dx", "dy")]
@@ -223,6 +240,10 @@ class _Model:
         self.port_info = {}     # port ref -> (flow, system)
         self.groups = {}        # family name -> [occurrence refs]
         self.pin_port = {}      # (ref, pin) -> its terminal's main port (the network plan's members)
+        self.racks = racks_of(doc, library)   # rack ref -> its part (the instances that are racks)
+        self.rack_places = {}   # rack ref -> its IfcLocalPlacement
+        self.held = {}          # rack ref -> [frame occurrence, mounted occurrences...] it aggregates
+        self.frame_types = {}   # rack part id -> its IfcFurnitureType (ifc.write_frame)
 
     def add(self, text):
         return self.W.add(text)
@@ -235,11 +256,25 @@ class _Model:
         """One IfcPropertySet / IfcElementQuantity of (name, value) pairs on objects; None when empty."""
         rows = _rows(set_name)
         props = []
+        quantities = False
         for k, v in pairs:
             if v is None:
                 continue
             kind, measure = rows[k][0], rows[k][1]
-            if kind == "Q_LENGTH":
+            if kind == "Q_WEIGHT":
+                quantities = True
+                n = _number(v)
+                if n is None or n < 0:
+                    self.lost.append(("%s.%s" % (set_name, k), "not a weight: %r" % (v,)))
+                    continue
+                props.append(self.add("IFCQUANTITYWEIGHT(%s,$,$,%s,$)" % (s(k), ifc.f(n))))
+            elif kind == "P_BOUNDEDVALUE":   # a derived figure: the SetPointValue only
+                x = typed(measure, v)
+                if x is None:
+                    self.lost.append(("%s.%s" % (set_name, k), "not a %s: %r" % (measure, v)))
+                    continue
+                props.append(self.add("IFCPROPERTYBOUNDEDVALUE(%s,$,$,$,$,%s)" % (s(k), x)))
+            elif kind == "Q_LENGTH":
                 n = _number(v)
                 if n is None or n < 0:
                     self.lost.append(("%s.%s" % (set_name, k), "not a length: %r" % (v,)))
@@ -259,7 +294,7 @@ class _Model:
                 props.append(self.add("IFCPROPERTYSINGLEVALUE(%s,$,%s,$)" % (s(k), x)))
         if not props or not objects:
             return None
-        if set_name.startswith("Qto_"):
+        if set_name.startswith("Qto_") or quantities:
             ref = self.add("IFCELEMENTQUANTITY('%s',%s,%s,$,$,(%s))" % (gid("qto"), self.oh, s(set_name), ",".join(props)))
         else:
             ref = self.add("IFCPROPERTYSET('%s',%s,%s,$,(%s))" % (gid("pset"), self.oh, s(set_name), ",".join(props)))
@@ -286,16 +321,23 @@ class _Model:
             rule = m["categories"].get(part.get("category")) or m["categories"]["Other"]
             part = {**part, "ifc": {"entity": rule["entity"], "predefined_type": "USERDEFINED",
                                     "element_type": str(part.get("class") or part.get("category") or "APK part")}}
+        start = len(self.W.w.lines)
         ref, t, _ = ifc.write_type(self.W, part, library_ref)
+        if (t or {}).get("frame"):   # the rack's frame type, written by ifc.write_frame with the assembly type
+            head = "IFCFURNITURETYPE('%s'," % ifc.guid("part", pid, "frame")
+            for i in range(start, len(self.W.w.lines)):
+                if self.W.w.lines[i].startswith(head):
+                    self.frame_types[pid] = "#%d" % (i + 1)
         occ = (t or {}).get("occurrence") or PROXY
         self.types[pid] = (ref, t, occ)
         if ref:
             self.typed.setdefault(ref, (pid, []))
         return self.types[pid]
 
-    def element(self, entity, gid, name, desc, tag, type_ref, predefined=None, object_type=None):
+    def element(self, entity, gid, name, desc, tag, type_ref, predefined=None, object_type=None, placement=None,
+                contained=True):
         attrs = {"GlobalId": "'%s'" % gid, "OwnerHistory": self.oh, "Name": s(name), "Description": s(desc),
-                 "Tag": s(tag), "ObjectType": s(object_type)}
+                 "Tag": s(tag), "ObjectType": s(object_type), "ObjectPlacement": placement or "$"}
         if predefined:
             attrs["PredefinedType"] = "." + predefined + "."
         if entity == "IfcElementAssembly":
@@ -304,7 +346,8 @@ class _Model:
         ref = self.add("%s(%s)" % (entity.upper(), ",".join(attrs.get(a, "$") for a in order)))
         if type_ref:
             self.typed[type_ref][1].append(ref)
-        self.contained.append(ref)
+        if contained:
+            self.contained.append(ref)
         return ref
 
     # ---- ports --------------------------------------------------------------------------------------
@@ -402,6 +445,10 @@ class _Model:
             self.add("IFCRELASSIGNSTOGROUP('%s',%s,$,$,(%s),$,%s)" % (self.g("group", name, "members"), self.oh, ",".join(refs), grp))
         self.systems(conns)
         network.emit(self)   # the planned VLANs, subnets and streams (bim/network.py)
+        for rack in [r for r in self.racks if r in self.held]:
+            self.add("IFCRELAGGREGATES('%s',%s,'Rack',$,%s,(%s))" % (
+                self.g("inst", rack, "aggregates"), self.oh, self.occ[rack], ",".join(self.held[rack])))
+        self.rollups()
         for type_ref, (pid, occs) in self.typed.items():
             if occs:
                 self.add("IFCRELDEFINESBYTYPE('%s',%s,$,$,(%s),%s)" % (
@@ -449,10 +496,18 @@ class _Model:
         pid = inst.get("part")
         type_ref, t, entity = self.type_of(pid, library)
         gid = lambda *r: self.g("inst", ref, *r)  # noqa: E731
+        rack = self.rack_of(inst)
+        placement = self.rack_place(ref) if ref in self.racks else self.mounted_place(inst, rack) if rack else None
         occ = self.element(entity, gid(), inst.get("name"), inst.get("about"), ref, type_ref,
                            predefined="USERDEFINED" if not type_ref else None,
-                           object_type=pid if not type_ref else None)
+                           object_type=pid if not type_ref else None, placement=placement, contained=not rack)
         self.occ[ref] = occ
+        if ref in self.racks:
+            self.frame(ref, inst)
+        if rack:
+            self.held.setdefault(rack, []).append(occ)
+        if inst.get("mount") is not None:
+            self.position(occ, ref, inst, gid)
         if inst.get("group") is not None:
             self.groups.setdefault(inst["group"], []).append(occ)
         part = self.library.get(pid) if pid and self.library else None
@@ -487,6 +542,81 @@ class _Model:
         for key2 in declared:
             ports += self.declared_port(ref, key2[2], uses, conns, by_name)
         self.nest(occ, ports, self.g("inst", ref, "nests"))
+
+    # ---- racks ----------------------------------------------------------------------------------------
+    def rack_of(self, inst):
+        """The rack ref an instance's mount names, when that is a rack on the bench (else None, and lost)."""
+        mount = inst.get("mount")
+        if mount is None:
+            return None
+        where = mount.get("in") if isinstance(mount, dict) else None
+        if where not in self.racks or where == inst.get("ref"):
+            self.lost.append(("%s.mount" % inst.get("ref"), "mounted in %r, which is no rack on the bench" % (where,)))
+            return None
+        return where
+
+    def rack_place(self, ref):
+        if ref not in self.rack_places:   # the rack stands at the room's origin until the bench says where
+            self.rack_places[ref] = self.add("IFCLOCALPLACEMENT(%s,%s)" % (self.space_place, self.W.axis))
+        return self.rack_places[ref]
+
+    def mounted_place(self, inst, rack):
+        """Relative to the rack: up FirstUnitHeight + (ru - 1) U; a rear device at the far rail, turned 180 degrees."""
+        mount = inst["mount"]
+        facts = rack_facts(self.racks[rack])
+        ru = mount.get("ru")
+        z = (facts["first_unit_mm"] or 0) + ((ru - 1) * P.RU_MM if _number(ru) is not None else 0)
+        if str(mount.get("face") or "front").lower() == "rear":
+            at = "IFCAXIS2PLACEMENT3D(%s,%s,%s)" % (
+                self.add("IFCCARTESIANPOINT((%s,%s,%s))" % (ifc.f(facts["width_mm"] or 0), ifc.f(facts["depth_mm"] or 0), ifc.f(z))),
+                self.add("IFCDIRECTION((0.,0.,1.))"), self.add("IFCDIRECTION((-1.,0.,0.))"))
+        else:
+            at = "IFCAXIS2PLACEMENT3D(%s,$,$)" % self.add("IFCCARTESIANPOINT((0.,0.,%s))" % ifc.f(z))
+        return self.add("IFCLOCALPLACEMENT(%s,%s)" % (self.rack_place(rack), self.add(at)))
+
+    def frame(self, ref, inst):
+        """The rack's empty frame: an IfcFurniture typed by the part's frame type, at the rack's origin."""
+        pid = inst.get("part")
+        part = self.racks[ref]
+        frame_type = self.frame_types.get(pid)
+        gid = lambda *r: self.g("inst", ref, "frame", *r)  # noqa: E731
+        place = self.add("IFCLOCALPLACEMENT(%s,%s)" % (self.rack_place(ref), self.W.axis))
+        occ = self.element("IfcFurniture", gid(), "%s frame" % (inst.get("name") or ref), None, None, None,
+                           placement=place, contained=False)
+        if frame_type:
+            self.typed.setdefault(frame_type, (pid + "/frame", []))[1].append(occ)
+        facts = rack_facts(part)
+        self.pset("APK_Rack", [("RackUnits", facts["capacity_u"]), ("StaticLoadRating", facts["load_rating_kg"]),
+                               ("FirstUnitHeight", facts["first_unit_mm"]), ("UsableDepth", facts["usable_depth_mm"]),
+                               ("RailStandard", facts["rail_standard"])], [occ], lambda *r: gid("APK_Rack", *r))
+        self.held.setdefault(ref, []).insert(0, occ)
+
+    def position(self, occ, ref, inst, gid):
+        mount = inst.get("mount") or {}
+        part = self.library.get(inst.get("part")) if inst.get("part") and self.library else None
+        face = mount.get("face")
+        if face is not None and face not in ("front", "rear"):
+            self.lost.append(("%s.mount.face" % ref, "a rail face is 'front' or 'rear': %r" % (face,)))
+            face = None
+        self.pset("APK_RackPosition", [
+            ("Rack", mount.get("in")), ("StartUnit", mount.get("ru")),
+            ("RackUnits", ((part or {}).get("physical") or {}).get("rack_units")),
+            ("Face", face.upper() if isinstance(face, str) else face)], [occ], lambda *r: gid("APK_RackPosition", *r))
+
+    def rollups(self):
+        """The derived roll-ups (bim/rollup.py): per rack, and the bench's heat on its space."""
+        rig = R.rollup(rig_node(self.doc, self.library, self.racks))
+        for res in rig["parts"]:
+            ref = res["id"]
+            if ref in self.racks and ref in self.occ:
+                gid = lambda *r, ref=ref: self.g("inst", ref, "rollup", *r)  # noqa: E731
+                self.pset("APK_PowerRollup", rollup_props(res), [self.occ[ref]], lambda *r: gid("APK_PowerRollup", *r))
+                self.pset("APK_RackQuantities", [("LoadedGrossWeight", res["weightKg"])], [self.occ[ref]],
+                          lambda *r: gid("APK_RackQuantities", *r))
+        if rig["heatW"] is not None:
+            self.pset("Pset_SpaceThermalLoad", [("EquipmentSensible", rig["heatW"])], [self.space],
+                      lambda *r: self.g("space", "Pset_SpaceThermalLoad", *r))
+        self.pset("APK_PowerRollup", rollup_props(rig), [self.space], lambda *r: self.g("space", "APK_PowerRollup", *r))
 
     @staticmethod
     def aliases(rec):
@@ -695,6 +825,103 @@ class _Model:
                 s(self.name + ".ifc")),
             "FILE_SCHEMA(('IFC4X3_ADD2'));", "ENDSEC;", "DATA;", self.W.w.body(), "ENDSEC;", "END-ISO-10303-21;", "",
         ])
+
+
+# ==================================================================================== racks and roll-ups
+
+def _psets(part):
+    return (ifc_block.derive(part)[0].get("psets") or {}) if part else {}
+
+
+def racks_of(doc, library):
+    """{ref: part} of the bench instances that are racks: their part's type rule has a frame."""
+    out = {}
+    for inst in doc.get("instances") or []:
+        part = library.get(inst.get("part")) if inst.get("part") and library else None
+        if part and ifc.type_for(part).get("frame"):
+            out[inst.get("ref")] = part
+    return out
+
+
+def rack_facts(part):
+    """What a rack part states about its frame: its APK_Rack (the ifc block) and its envelope, mm."""
+    rack = _psets(part).get("APK_Rack") or {}
+    phys = (part or {}).get("physical") or {}
+    return {"capacity_u": _number(rack.get("RackUnits")), "load_rating_kg": _number(rack.get("StaticLoadRating")),
+            "first_unit_mm": _number(rack.get("FirstUnitHeight")), "usable_depth_mm": _number(rack.get("UsableDepth")),
+            "rail_standard": rack.get("RailStandard") if isinstance(rack.get("RailStandard"), str) else None,
+            "width_mm": _number(phys.get("width_mm")),
+            "depth_mm": _number(rack.get("UsableDepth")) or _number(phys.get("depth_mm"))}
+
+
+def part_figures(part):
+    """{watts, heatW, weightKg, powerFactor} a part states (its ifc block, the old keys folded in); None unknown."""
+    if not part:
+        return {}
+    blk, power, phys = ifc_block.derive(part)
+    elec = (blk.get("psets") or {}).get(ifc_block.ELEC) or {}
+    power_b = ifc_block.bounded(elec.get("Power")) or {}
+    return {"watts": _number(elec.get("NominalPowerConsumption")) if _number(elec.get("NominalPowerConsumption")) is not None
+            else power_b.get("set_point", power_b.get("upper")),
+            "heatW": _number(elec.get("HeatDissipation")), "weightKg": _number((blk.get("qto") or {}).get("GrossWeight")),
+            "powerFactor": _number(elec.get("PowerFactor"))}
+
+
+def rig_node(doc, library, racks=None):
+    """The bench as one roll-up tree (bim/rollup.py): each rack holds its frame (role 'frame', the rack part's
+    own figures) and what is mounted in it; every other instance stands loose. A distribution board (a PDU)
+    passes its loads through."""
+    racks = racks_of(doc, library) if racks is None else racks
+    nodes, held = [], {r: [] for r in racks}
+    for inst in doc.get("instances") or []:
+        ref = inst.get("ref")
+        part = library.get(inst.get("part")) if inst.get("part") and library else None
+        if ref in racks:
+            facts = rack_facts(part)
+            node = {"id": ref, "parts": held[ref]}
+            node["parts"].insert(0, {"id": ref + "/frame", "role": "frame", "type": part_figures(part)})
+            if facts["load_rating_kg"] is not None:
+                node["capacityKg"] = facts["load_rating_kg"]
+            nodes.append(node)
+            continue
+        node = {"id": ref, "type": part_figures(part)}
+        if part and ifc.type_for(part).get("entity") == "IfcElectricDistributionBoardType":
+            node["passThrough"] = True
+        where = (inst.get("mount") or {}).get("in") if isinstance(inst.get("mount"), dict) else None
+        if where in held and where != ref:
+            held[where].append(node)
+        else:
+            nodes.append(node)
+    return {"id": doc.get("name") or "Bench", "parts": nodes}
+
+
+def rollup_props(res):
+    """APK_PowerRollup's (name, value) pairs for one roll-up result."""
+    return [("Load", res["watts"]), ("Heat", res["heatW"]), ("Weight", res["weightKg"]),
+            ("ApparentPowerVA", res["va"]),
+            ("LoadPartial", res["partial"]["watts"]), ("HeatPartial", res["partial"]["heatW"]),
+            ("WeightPartial", res["partial"]["weightKg"]),
+            ("UnknownLoadCount", res["unknown"]["watts"]), ("UnknownWeightCount", res["unknown"]["weightKg"]),
+            ("HeatAssumed", res["heatAssumed"]), ("PowerFactorAssumed", res["pfAssumed"]),
+            ("Payload", res.get("payloadKg")), ("PayloadPartial", res.get("payloadPartial")),
+            ("StaticLoadRating", res.get("capacityKg")), ("Overloaded", res.get("overload")),
+            ("Method", "APK no-double-count"), ("Derived", True)]
+
+
+def rollups(doc, library):
+    """The bench's roll-up (bim/rollup.py over rig_node): the rig, each rack and each device in it."""
+    return R.rollup(rig_node(doc, library))
+
+
+def rack_problems(doc, library):
+    """[{code, rack, payload_kg, capacity_kg}] for each rack whose payload exceeds its static load rating
+    (contracts/problems rack_overload)."""
+    out = []
+    for res in rollups(doc, library)["parts"]:
+        if res.get("overload") is True:
+            out.append({"code": "rack_overload", "rack": res["id"], "payload_kg": res["payloadKg"],
+                        "capacity_kg": res["capacityKg"]})
+    return out
 
 
 def build(doc, library, registry=None, names=None):
@@ -944,6 +1171,11 @@ def bench_from_ifc(text):
                 "sheet": tsheet or None, "point": T.get("CapturePointPath"), "topic": T.get("CapturePoint"),
                 "group": T.get("Group"), "connector": T.get("Connector"), "bay": T.get("PatchBay"),
                 "card": T.get("Card"), "link": T.get("Link")}))
+        pos = sets[i].get("APK_RackPosition")
+        if pos is not None:
+            face = pos.get("Face")
+            inst["mount"] = drop_none({"in": pos.get("Rack"), "ru": pos.get("StartUnit"),
+                                       "face": face.lower() if isinstance(face, str) else None})
         inst["terminals"] = terms
         instances.append(inst)
     doc["instances"] = instances
