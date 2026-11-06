@@ -88,6 +88,27 @@ class Bench:
         self.doc["source"] = "state"
 
     # ---- reading -------------------------------------------------------------
+    @staticmethod
+    def as_uuid(text):
+        """A 32-hex device id (a Cast id), with or without dashes, in UUID form; else None."""
+        h = re.sub(r"-", "", str(text or "").lower())
+        return f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}" if re.fullmatch(r"[0-9a-f]{32}", h) else None
+
+    @staticmethod
+    def derived_keys(inst):
+        """For an instance the sheet gave no identity (ROAD-3551): the ids it carries anyway —
+        a 32-hex device id in its name (DNS-SD announces a Cast box as Chromecast-<id>), and
+        the bus device root its pins' capture points name (the presenter's own key for the box,
+        whose panel states the box's serial). Never an address."""
+        out = []
+        for h in re.findall(r"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])", str(inst.get("name") or "").lower()):
+            out.append(("uuid", Bench.as_uuid(h)))
+        for t in inst.get("terminals") or []:
+            seg = str(t.get("point") or "").split("/")
+            if len(seg) >= 3 and seg[1].startswith("APK.audio_"):
+                out.append(("topic", seg[1]))
+        return out
+
     def _live_index(self):
         """serial / MAC → the live record's key and state (instances.py)."""
         if not self.instances:
@@ -103,6 +124,11 @@ class Bench:
                 idx.setdefault(("mac", mac), hit)
             for uid in row.get("ids") or []:   # an id the device announces (a Cast id)
                 idx.setdefault(("uuid", uid.lower()), hit)
+            if self.as_uuid(row.get("serial")):   # a Cast box's panel states its id as its serial
+                idx.setdefault(("uuid", self.as_uuid(row["serial"])), hit)
+            res = str(row.get("resource") or "")
+            if res.startswith("APK.audio/"):     # a bus device root, flattened as capture points spell it
+                idx.setdefault(("topic", res.replace("/", "_")), hit)
         for uid in getattr(self.instances, "nmos_live", ()) or ():   # registered in IS-04 now
             idx.setdefault(("uuid", uid.lower()), {"key": f"nmos:{uid}", "state": "online"})
         return idx
@@ -121,6 +147,12 @@ class Bench:
             hit = live.get(("serial", str(ident.get("serial") or "").upper())) if ident.get("serial") else None
             hit = hit or (live.get(("mac", _mac(ident.get("mac")))) if ident.get("mac") else None)
             hit = hit or (live.get(("uuid", str(ident["uuid"]).lower())) if ident.get("uuid") else None)
+            if not ident:
+                for key in self.derived_keys(inst):
+                    hit = live.get(key)
+                    if hit:
+                        hit = dict(hit, by=key[0])   # say what joined it: an announced id or the bus root
+                        break
             if hit:
                 inst["live"] = hit
         doc["total"] = len(doc.get("instances", []))

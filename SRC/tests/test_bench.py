@@ -141,6 +141,28 @@ class BenchSeed(unittest.TestCase):
         self.assertEqual(refs[r2]["live"]["key"], "nmos:87628b11-f4dc-5791-a31c-4614e991f396")
 
 
+    def test_an_instance_without_identity_joins_on_its_announced_id_or_bus_root(self):
+        doc = json.loads(self.seed.read_text())
+        a, b = doc["instances"][1], doc["instances"][2]
+        a.pop("identity", None); b.pop("identity", None)
+        a["name"] = "Chromecast-Audio-1c83723cb497af181e22f159052ab753"
+        b["name"] = "Den speaker"
+        b["terminals"] = [{"pin": "x", "point": "cast_Speaker/APK.audio_System_Protocols_chromecast_Device_Speaker_Den/MAINS_IN"}]
+        self.seed.write_text(json.dumps(doc))
+
+        class Live:
+            def listing(self, states, unidentified=False):
+                return {"items": [
+                    {"key": "serial:google:chromecast-audio:1c83723cb497af181e22f159052ab753", "state": "online",
+                     "serial": "1c83723cb497af181e22f159052ab753"},
+                    {"key": "serial:google:google-home:fc04", "state": "graveyard", "serial": "fc04",
+                     "resource": "APK.audio/System/Protocols/chromecast/Device/Speaker/Den"},
+                    {"key": "x", "state": "online", "address": "44.44.44.11"}]}
+        refs = {i["ref"]: i for i in Bench(self.lib, self.state, self.seed, Live()).view()["instances"]}
+        self.assertEqual(refs[a["ref"]]["live"]["by"], "uuid")
+        self.assertEqual(refs[a["ref"]]["live"]["state"], "online")
+        self.assertEqual(refs[b["ref"]]["live"], {"key": "serial:google:google-home:fc04", "state": "graveyard", "by": "topic"})
+
 class FamilyLanding(unittest.TestCase):
     def test_a_counted_port_group_is_named_the_way_a_sheet_names_it(self):
         part = {"ports": [{"group": "CH", "side": "input", "count": 2},
