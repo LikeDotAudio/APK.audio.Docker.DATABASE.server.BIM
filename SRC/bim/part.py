@@ -105,7 +105,14 @@ def prune(obj):
     return obj
 
 
+# What a device SHOWED on the bench is not a declaration: a part known only from
+# there stays a stub however many terminals it showed (import_bench.py).
+SEEN_ONLY = {"bench", "discovered"}
+
+
 def stage_of(part):
+    if set(part.get("sources") or []) and set(part.get("sources") or []) <= SEEN_ONLY:
+        return "stub"
     if part.get("ports") or (part.get("physical") or {}).get("rack_units") or \
        len(part.get("physical") or {}) >= 2 or part.get("ext"):
         return "declared"

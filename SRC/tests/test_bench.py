@@ -1,0 +1,126 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "importers"))
+from bim.bench import Bench, SCHEMA  # noqa: E402
+from bim.store import Library  # noqa: E402
+import import_bench as IB  # noqa: E402
+
+
+def pin(ref, pid, side, term, domain, point, bay=""):
+    return {"pin": f"{ref}:{pid}", "ref": ref, "side": side, "index": int(pid[1:]), "terminal": term, "domain": domain,
+            "signal": "", "connector": bay, "node": f"{ref}_{pid}", "dx": 0.0, "dy": 0.0, "x": 0, "y": 0,
+            "point": point, "topic": f"APK.audio/System/CapturePoints/{point}", "status": "identified", "link": ""}
+
+
+def device(ref, name, family, brand="", kind="device"):
+    return {"ref": ref, "name": name, "family": family, "kind": kind, "block": f"DEV_{ref}", "x": 10.0, "y": 20.0,
+            "w": 96.0, "h": 96.0, "make": brand.lower(), "brand": brand, "icon": "", "about": ""}
+
+
+BENCH = {"Bench": {"blocks": {
+    "Devices": {"data": [
+        device("U1", "33210A · MY48000299", "Lab Instruments", "Keysight"),
+        device("U2", "Kitchen speaker", "Google and Apple", "Google"),
+        device("U3", "Den speaker", "Google and Apple", "Google"),
+        device("U4", "printer-ish", "Other"),
+        device("U5", "🔀 Assumed Switch", "Assumed Network Fabric", kind="assumed"),
+    ]},
+    "Pins": {"data": [
+        pin("U1", "O1", "output", "OUTPUT", "signal", "Generator/MY48000299/OUTPUT", "card 1 · BNC 3"),
+        pin("U2", "I1", "input", "MAINS IN", "power", "cast_Speaker/Kitchen/MAINS_IN"),
+        pin("U2", "C1", "connection", "44.44.44.10", "network", "cast_Speaker/Kitchen/net"),
+        pin("U3", "I1", "input", "MAINS IN", "power", "cast_Speaker/Den/MAINS_IN"),
+        pin("U3", "C1", "connection", "44.44.44.11", "network", "cast_Speaker/Den/net"),
+        pin("U4", "C1", "connection", "44.44.44.12:631", "network", "dnssd/x/44.44.44.12_631"),
+        pin("U5", "C1", "connection", "fabric", "network", ""),
+    ]},
+    "Links": {"data": [
+        {"link": "L1", "kind": "assumed", "medium": "wired", "domain": "network", "a_pin": "U2:C1", "a_ref": "U2",
+         "b_pin": "U5:C1", "b_ref": "U5", "why": "on the switch"},
+    ]},
+}}}
+
+
+class BenchSeed(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        lib = root / "library"
+        (lib / "keysight").mkdir(parents=True)
+        (lib / "keysight" / "_maker.json").write_text(json.dumps({"id": "keysight", "name": "Keysight"}))
+        (lib / "keysight" / "33210a.bim.json").write_text(json.dumps(
+            {"id": "keysight/33210a", "maker": "keysight", "manufacturer": "Keysight", "model": "33210A", "stage": "declared"}))
+        (lib / "google").mkdir()
+        (lib / "google" / "_maker.json").write_text(json.dumps({"id": "google", "name": "Google"}))
+        self.lib = Library(lib)
+        self.doc, self.parts = IB.build(BENCH, self.lib)
+        for p in self.parts:
+            self.lib.save(p)
+        self.seed = root / "seed.bench.json"
+        self.seed.write_text(json.dumps(self.doc))
+        self.state = root / "state"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_every_device_ties_to_a_part(self):
+        parts = {i["ref"]: i["part"] for i in self.doc["instances"]}
+        self.assertEqual(parts["U1"], "keysight/33210a")
+        self.assertEqual(parts["U2"], "google/cast-speaker")
+        self.assertEqual(parts["U3"], "google/cast-speaker")
+        self.assertEqual(parts["U4"], "unidentified/dns-sd-host")
+        self.assertEqual(parts["U5"], "unidentified/assumed-switch")
+        view = Bench(self.lib, self.state, self.seed).view()
+        self.assertEqual(view["schema"], SCHEMA)
+        self.assertEqual((view["total"], len(view["connections"])), (5, 1))
+        self.assertTrue(all(i["part"] for i in view["instances"]))
+
+    def test_a_type_part_holds_only_what_every_instance_showed_and_no_address(self):
+        speaker = self.lib.get("google/cast-speaker")
+        self.assertEqual([p["group"] for p in speaker["ports"]], ["MAINS IN"])
+        self.assertEqual(speaker["stage"], "stub")   # seen, not declared
+        self.assertEqual(speaker["sources"], ["bench"])
+
+    def test_terminals_keep_bay_topic_and_identity(self):
+        u1 = next(i for i in self.doc["instances"] if i["ref"] == "U1")
+        self.assertEqual(u1["identity"], {"serial": "MY48000299"})
+        t = u1["terminals"][0]
+        self.assertEqual((t["bay"], t["topic"], t["id"]), ("card 1 · BNC 3", "APK.audio/System/CapturePoints/Generator/MY48000299/OUTPUT", "O1"))
+
+    def test_a_patch_is_written_back_to_state_and_an_assumed_link_is_not_a_patch(self):
+        bench = Bench(self.lib, self.state, self.seed)
+        row = bench.put_connection("P1", {"a": {"ref": "U1", "pin": "U1:O1"}, "b": {"ref": "U3", "pin": "U3:I1"}, "domain": "signal"})
+        self.assertEqual(row["kind"], "patched")
+        again = Bench(self.lib, self.state, self.seed)
+        self.assertEqual(again.doc["source"], "state")
+        self.assertIn("P1", [c["id"] for c in again.doc["connections"]])
+        with self.assertRaises(PermissionError):
+            again.put_connection("L1", {"a": {"ref": "U1", "pin": "U1:O1"}, "b": {"ref": "U3", "pin": "U3:I1"}})
+        with self.assertRaises(ValueError):
+            again.put_connection("P2", {"a": {"ref": "U1", "pin": "U1:O9"}, "b": {"ref": "U3", "pin": "U3:I1"}})
+        self.assertTrue(again.delete_connection("P1"))
+        with self.assertRaises(PermissionError):
+            again.delete_connection("L1")
+
+    def test_live_state_joins_by_serial_never_address(self):
+        class Live:
+            def listing(self, states):
+                return {"items": [{"key": "serial:keysight:33210a:MY48000299", "state": "online", "serial": "MY48000299",
+                                   "address": "44.44.44.222"}]}
+        view = Bench(self.lib, self.state, self.seed, Live()).view(with_parts=True)
+        u1 = next(i for i in view["instances"] if i["ref"] == "U1")
+        self.assertEqual(u1["live"], {"key": "serial:keysight:33210a:MY48000299", "state": "online"})
+        self.assertNotIn("live", next(i for i in view["instances"] if i["ref"] == "U2"))
+        self.assertIn("google/cast-speaker", view["parts"])
+
+
+if __name__ == "__main__":
+    unittest.main()

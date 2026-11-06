@@ -14,7 +14,7 @@ now reads one library of **parts**, one file per model, from this container.
 | Browsed with | the **BIM Store** softapp (`Softapps/DATABASE/DATABASE.BIM.Store`) — departments, catalogue, product pages |
 | Edited with | the **Device editor** (`Save to Library`) or the store's JSON editor — `PUT /api/bim/parts/<id>` |
 | Added from | the 📚 **Library button** every editor imports: `/api/bim/ui/picker.js` (BOM, Block Buddy, Acoustic racks) |
-| Bench | `/api/bim/instances` — every discovered device tied to its part, its default GUI, kept after it dies |
+| Bench | `/api/bim/instances` — every discovered device tied to its part, its default GUI, kept after it dies; `/api/bim/bench` — every device, terminal and connection on the bench |
 
 ## The bench's devices — kept after they die
 
@@ -26,6 +26,22 @@ back live when the device answers again (identity = serial / USB id / MAC, never
 roster and seen within 5 min; `graveyard` = gone within 7 days; `remembered` = gone longer. A model with no
 part gets a stub part (`sources: discovered`). State lives in the `apkaudio_bim-state` volume, not the
 library repo. `DELETE /api/bim/instance?key=` forgets one (gateway credential).
+
+## The bench — every device, terminal and connection (`/api/bim/bench`)
+
+`GET /api/bim/bench` is the bench as BIM holds it (`apk.bim.bench/1`, `SRC/bim/bench.py`): every device on it
+as an **instance** tied to a part (`ref`, `name`, `part`, `group`, `identity` — serial / MAC / NMOS id, never an
+IP — its seat on the bench sheet in mm, and its **terminals**, each with its patch-bay landing `bay` and the
+capture-point `topic` that measures it), and every **connection** between two terminals (`assumed` from the
+seed, `patched` when the Simulation closes a route). Each instance carries `live` { key, state } when the
+registry above knows a device with the same serial or MAC; `?parts=1` adds every part it names.
+
+A device type no catalogue names is still a part: `import_bench.py` filed each one under its brand where the
+bench knows one (`google/cast-speaker`, `apple/apple-tv`), else under `unidentified/` — one part per protocol
+type (`unidentified/nmos-node`, `…/dns-sd-host`, `…/avb-endpoint`), `sources: ["bench"]`, `stage: stub`, its
+ports only what every instance of it showed. The seed (`SRC/bench/seed.bench.json`) was written once from the
+retired `OS/Simulation/Bench.json`; after the first patch the document lives in the state volume.
+`PUT|DELETE /api/bim/bench/connections/<id>` saves or removes a patch (gateway credential).
 
 ## Each device's default GUI
 

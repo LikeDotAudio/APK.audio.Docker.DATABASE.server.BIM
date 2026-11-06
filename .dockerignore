@@ -1,4 +1,4 @@
-# The build context is this stack; only SRC/bim and SRC/library are COPYed.
+# The build context is this stack; only SRC/bim, SRC/library and SRC/bench are COPYed.
 **/.git
 Documentation
 SRC/tests

@@ -23,6 +23,11 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/instance?key=<key>             one of them (each instance carries `panel`: its default GUI on the bus)
   GET    /api/bim/parts/<maker>/<model>/live     the bench's devices of that part, each with its default GUI
   DELETE /api/bim/instance?key=<key>             forget one (its part stays)
+  GET    /api/bim/bench[?parts=1]                the bench (apk.bim.bench/1): every instance tied to its part, its
+                                                 terminals (bay + capture-point topic) and every connection, each
+                                                 instance merged with its live state; parts=1 adds the parts it names
+  PUT    /api/bim/bench/connections/<id>         save a patch {a: {ref, pin}, b: {ref, pin}, domain?, why?}
+  DELETE /api/bim/bench/connections/<id>         remove a patch (an assumed connection is the seed's, not a patch)
   PUT    /api/bim/parts/<maker>/<model>          save (validated; id must match the path)
   DELETE /api/bim/parts/<maker>/<model>          remove
 
@@ -48,6 +53,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import threading
 
 from . import ifc, part as P, render
+from .bench import Bench
 from .instances import Instances
 from .panels import BusPanels, _key as fold
 from .store import Library
@@ -56,6 +62,8 @@ PREFIX = "/api/bim"
 UI_DIR = Path(__file__).resolve().parent / "ui"
 MAX_BODY = 4 * 1024 * 1024
 PART_RE = re.compile(r"^/parts/([a-z0-9-]+)/([a-z0-9-]+)(\.ifc|\.svg|\.oca|\.json)?$")
+BENCH_CONN_RE = re.compile(r"^/bench/connections/([A-Za-z0-9_.:-]{1,64})$")
+SEED = Path(__file__).resolve().parent.parent / "bench" / "seed.bench.json"
 MULTI = ("maker", "category", "class", "stage", "connector", "ru", "id", "source")
 
 
@@ -77,6 +85,7 @@ class Handler(BaseHTTPRequestHandler):
     library = None
     instances = None
     panels = None
+    bench = None
     server_version = "APK-BIM/1"
 
     def log_message(self, fmt, *args):
@@ -148,6 +157,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"source": None, "source_ok": None, "total": 0, "items": []})
             states = tuple(v for raw in qs.get("state", ["online,graveyard"]) for v in raw.split(",") if v)
             return self._send(200, self.instances.listing(states))
+        if path == "/bench":
+            return self._send(200, self.bench.view(qs.get("parts", ["0"])[0] in ("1", "true")))
         if path == "/instance":
             rec = self.instances.get(qs.get("key", [""])[0]) if self.instances else None
             return self._send(200, rec) if rec else self._error(404, "no such instance")
@@ -198,8 +209,29 @@ class Handler(BaseHTTPRequestHandler):
         return self._error(404, "no such route")
 
     # ---- writes ----------------------------------------------------------
+    def _json_body(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0 or length > MAX_BODY:
+            return None
+        try:
+            body = json.loads(self.rfile.read(length))
+        except ValueError:
+            return None
+        return body if isinstance(body, dict) else None
+
     def do_PUT(self):
         path, _ = self._route()
+        m = BENCH_CONN_RE.match(path)
+        if m:
+            body = self._json_body()
+            if body is None:
+                return self._error(400, "a patch is a JSON object {a: {ref, pin}, b: {ref, pin}}")
+            try:
+                return self._send(200, self.bench.put_connection(m.group(1), body))
+            except PermissionError as exc:
+                return self._error(409, str(exc))
+            except ValueError as exc:
+                return self._error(422, str(exc))
         m = PART_RE.match(path)
         if not m or m.group(3):
             return self._error(404, "PUT /api/bim/parts/<maker>/<model>")
@@ -233,6 +265,13 @@ class Handler(BaseHTTPRequestHandler):
             if self.instances and self.instances.forget(key):
                 return self._send(200, {"forgotten": key})
             return self._error(404, "no such instance")
+        m = BENCH_CONN_RE.match(path)
+        if m:
+            try:
+                gone = self.bench.delete_connection(m.group(1))
+            except PermissionError as exc:
+                return self._error(409, str(exc))
+            return self._send(200, {"deleted": m.group(1)}) if gone else self._error(404, "no such connection")
         m = PART_RE.match(path)
         if not m or m.group(3):
             return self._error(404, "DELETE /api/bim/parts/<maker>/<model>")
@@ -256,6 +295,8 @@ def main(argv=None):
     if source:
         Handler.instances = Instances(Handler.library, os.environ.get("APK_BIM_STATE", "state"), source, Handler.panels)
         threading.Thread(target=Handler.instances.run_forever, name="instances", daemon=True).start()
+    Handler.bench = Bench(Handler.library, os.environ.get("APK_BIM_STATE", "state"),
+                          os.environ.get("APK_BIM_BENCH_SEED", str(SEED)), Handler.instances)
     print(f"BIM library: {len(Handler.library.parts)} parts from {args.library} on :{args.port}", flush=True)
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
 

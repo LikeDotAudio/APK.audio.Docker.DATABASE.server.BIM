@@ -22,6 +22,8 @@ RUN pip install --no-cache-dir "paho-mqtt>=2,<3"
 WORKDIR /srv/bim
 COPY SRC/bim ./bim
 COPY SRC/library ./library
+# The bench's seed (apk.bim.bench/1) — what a node with no state starts from; bench.py.
+COPY SRC/bench ./bench
 # The bench's instance memory (instances.py) — a volume, owned by the runtime user.
 RUN mkdir -p /srv/bim/state && chown 1000:1000 /srv/bim/state
 
