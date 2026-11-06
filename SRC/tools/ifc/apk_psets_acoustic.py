@@ -12,9 +12,12 @@ IfcContextDependentUnit and DEGREE for its plane angles). A speaker occurrence k
 overlay: the ones IFC has a measure for are named below; a field the app adds later is written under its own
 name and is then flagged by the oracle until it is declared here.
 
-A loudspeaker PART file (bim/ifc.py) has no plane-angle or volume unit (mm, kg, W, V, A, Hz, ohm only), so
-APK_LoudspeakerType gives coverage in degrees and the enclosure in litres as IfcReal, never as a measure
-whose unit the file would leave unsaid.
+A loudspeaker PART file (bim/ifc.py) assigns no plane-angle or volume unit (mm, kg, W, V, A, Hz, ohm only:
+adding them to IfcUnitAssignment would rewrite every part's twin). So APK_LoudspeakerType gives coverage as
+IfcPlaneAngleMeasure and the enclosure as IfcVolumeMeasure, each with its unit ON THE PROPERTY
+(IfcPropertySingleValue.Unit, PROPERTY_UNITS below): an IfcConversionBasedUnit 'degree' / 'litre' (as
+IfcOpenShell's unit.add_conversion_based_unit names them), written only into a file whose values use it. The
+value is the number the part's JSON holds (90 degrees, 44 litres); a reader converts by the unit's factor.
 """
 
 FREQ = "IfcFrequencyMeasure"
@@ -171,11 +174,11 @@ APK_ACOUSTIC = {
         ("CrossoverFrequency", S, FREQ, "LF crossover, Hz."),
         ("LowPass", S, FREQ, "A sub's low-pass corner, Hz."),
         ("OmniBelow", S, FREQ, "Below this it radiates omni, Hz."),
-        ("CoverageHorizontal", S, R, "Horizontal coverage, degrees (a part file has no plane-angle unit)."),
-        ("CoverageVertical", S, R, "Vertical coverage, degrees."),
+        ("CoverageHorizontal", S, ANGLE, "Horizontal coverage, degrees (the unit on the property: PROPERTY_UNITS)."),
+        ("CoverageVertical", S, ANGLE, "Vertical coverage, degrees (the unit on the property)."),
         ("Pattern", S, L, "omni | cardioid | horn ...: the directivity model."),
         ("Driver", S, L, "How it is built (coaxial 12\", full-range 4.5\" ...)."),
-        ("EnclosureVolume", S, R, "Cabinet internal volume, litres (a part file has no volume unit)."),
+        ("EnclosureVolume", S, "IfcVolumeMeasure", "Cabinet internal volume, litres (the unit on the property: PROPERTY_UNITS)."),
         ("EnclosureType", S, L, "sealed | ported | horn-loaded ..."),
         ("CentreHeight", S, POS, "Acoustic centre above the cabinet's base, mm."),
         ("WooferHeight", S, POS, "Woofer centre above the cabinet's base, mm."),
@@ -197,6 +200,21 @@ APK_ACOUSTIC_EXTEND = {
         ("Front", S, L, "On the room: how the front wall is treated."),
         ("Back", S, L, "On the room: how the back wall is treated."),
     ]),
+}
+
+# (set, property) -> the IfcConversionBasedUnit its value is in, written as IfcPropertySingleValue.Unit
+# (and as the template's PrimaryUnit in apk-psets.ifc): a part file assigns no project unit for these.
+PROPERTY_UNITS = {
+    ("APK_LoudspeakerType", "CoverageHorizontal"): "degree",
+    ("APK_LoudspeakerType", "CoverageVertical"): "degree",
+    ("APK_LoudspeakerType", "EnclosureVolume"): "litre",
+}
+
+# The conversion-based units PROPERTY_UNITS names: UnitType, dimensional exponents (L, M, T, I, Theta, N, J),
+# the measure of the conversion factor, the factor, and the SI unit it is a multiple of (prefix, name).
+CONVERSION_UNITS = {
+    "degree": ("PLANEANGLEUNIT", (0, 0, 0, 0, 0, 0, 0), "IfcPlaneAngleMeasure", 0.017453292519943295, (None, "RADIAN")),
+    "litre": ("VOLUMEUNIT", (3, 0, 0, 0, 0, 0, 0), "IfcVolumeMeasure", 0.001, (None, "CUBIC_METRE")),
 }
 
 # P_TABLEVALUE: the measure of the DEFINED values (IfcSimplePropertyTemplate.SecondaryMeasureType); the

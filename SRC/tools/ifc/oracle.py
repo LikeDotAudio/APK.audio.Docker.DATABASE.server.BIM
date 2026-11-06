@@ -111,7 +111,22 @@ def _check_apk(pdef, where):
             for v in _values(prop):
                 if v is not None and v.is_a().upper() != row[1].upper():
                     out.append("%s.%s: %s, apk_psets.py says %s" % (where, prop.Name, v.is_a(), row[1]))
+            out += _check_unit(pdef.Name, prop, where)
     return out
+
+
+def _check_unit(set_name, prop, where):
+    """A property apk_psets.py gives a conversion-based unit (PROPERTY_UNITS: degree, litre) carries it on
+    itself (IfcPropertySingleValue.Unit): the number is the part JSON's, whatever the file's project units."""
+    import apk_psets
+    want = apk_psets.PROPERTY_UNITS.get((set_name, prop.Name))
+    if not want or not prop.is_a("IfcPropertySingleValue") or prop.NominalValue is None:
+        return []
+    unit = prop.Unit
+    if unit is not None and unit.is_a("IfcConversionBasedUnit") and (unit.Name or "").lower() == want \
+            and unit.UnitType == apk_psets.CONVERSION_UNITS[want][0]:
+        return []
+    return ["%s.%s: its value is in %s, but the property names no such unit (apk_psets.py PROPERTY_UNITS)" % (where, prop.Name, want)]
 
 
 def _check_set(pdef, owner):

@@ -693,11 +693,11 @@
     ],
     "CoverageHorizontal": [
      "P_SINGLEVALUE",
-     "IfcReal"
+     "IfcPlaneAngleMeasure"
     ],
     "CoverageVertical": [
      "P_SINGLEVALUE",
-     "IfcReal"
+     "IfcPlaneAngleMeasure"
     ],
     "CrossoverFrequency": [
      "P_SINGLEVALUE",
@@ -713,7 +713,7 @@
     ],
     "EnclosureVolume": [
      "P_SINGLEVALUE",
-     "IfcReal"
+     "IfcVolumeMeasure"
     ],
     "FiguresTypical": [
      "P_SINGLEVALUE",
@@ -772,7 +772,12 @@
      "IfcPositiveLengthMeasure"
     ]
    },
-   "template": "PSET_TYPEDRIVENOVERRIDE"
+   "template": "PSET_TYPEDRIVENOVERRIDE",
+   "units": {
+    "CoverageHorizontal": "degree",
+    "CoverageVertical": "degree",
+    "EnclosureVolume": "litre"
+   }
   },
   "APK_MediaStream": {
    "applicable": "IfcDistributionSystem",
@@ -1647,6 +1652,44 @@
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
+  }
+ },
+ "apk_conversion_units": {
+  "degree": {
+   "UnitType": "PLANEANGLEUNIT",
+   "dimensions": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "factor": 0.017453292519943295,
+   "measure": "IfcPlaneAngleMeasure",
+   "si": [
+    null,
+    "RADIAN"
+   ]
+  },
+  "litre": {
+   "UnitType": "VOLUMEUNIT",
+   "dimensions": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "factor": 0.001,
+   "measure": "IfcVolumeMeasure",
+   "si": [
+    null,
+    "CUBIC_METRE"
+   ]
   }
  },
  "apk_units": {

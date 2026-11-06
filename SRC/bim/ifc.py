@@ -218,7 +218,8 @@ class Writer:
         si = [w.add("IFCSIUNIT(*,.%s.,%s,.%s.)" % (t, enum(p), n)) for t, p, n in SI_UNITS]
         self.units = w.add("IFCUNITASSIGNMENT((%s))" % ",".join(si))
         self.context_units = {}
-        dims = {}
+        self.conversion = {}   # conversion-based units written so far (conversion_unit)
+        self.dims = dims = {}  # IfcDimensionalExponents by exponents, shared by every unit that needs one
         for name, u in V.units()["units"].items():
             if u.get("ifc") != "IfcContextDependentUnit":
                 continue
@@ -233,6 +234,25 @@ class Writer:
 
     def add(self, text):
         return self.w.add(text)
+
+    def conversion_unit(self, name):
+        """The IfcConversionBasedUnit `name` (ifc_schema.json apk_conversion_units: 'degree', 'litre'), written
+        once, the first time a property needs it: a part file assigns no plane-angle or volume unit, so a value
+        in one carries its unit on the property (apk_psets_acoustic.py PROPERTY_UNITS). None when unknown."""
+        cache = self.conversion
+        if name not in cache:
+            u = ifc_block.schema().get("apk_conversion_units", {}).get(name)
+            if not u:
+                return None
+            prefix, si_name = u["si"]
+            key = tuple(u["dimensions"])
+            if key not in self.dims:
+                self.dims[key] = self.add("IFCDIMENSIONALEXPONENTS(%s)" % ",".join(str(x) for x in key))
+            dims = self.dims[key]
+            base = self.add("IFCSIUNIT(*,.%s.,%s,.%s.)" % (u["UnitType"], enum(prefix), si_name))
+            mwu = self.add("IFCMEASUREWITHUNIT(%s,%s)" % (value(u["measure"], u["factor"]), base))
+            cache[name] = self.add("IFCCONVERSIONBASEDUNIT(%s,.%s.,%s,%s)" % (dims, u["UnitType"], s(name), mwu))
+        return cache[name]
 
     def unit_of(self, v):
         """The context-dependent unit a {"value", "unit"} carries ($ for the project's own, None when unknown)."""
@@ -255,7 +275,12 @@ class Writer:
             return "IFCQUANTITYWEIGHT(%s,$,$,%s,$)" % (s(name), f(n)) if n is not None and n >= 0 else None
         if kind == "P_SINGLEVALUE":
             x = value(measure, v.get("value") if isinstance(v, dict) else v)
-            return "IFCPROPERTYSINGLEVALUE(%s,$,%s,%s)" % (s(name), x, unit) if x else None
+            if not x:
+                return None
+            own = (ifc_block.schema()["apk"].get(set_name) or {}).get("units", {}).get(name)
+            if own and unit == "$":   # the unit the file does not assign, on the property (degree, litre)
+                unit = self.conversion_unit(own) or "$"
+            return "IFCPROPERTYSINGLEVALUE(%s,$,%s,%s)" % (s(name), x, unit)
         if kind == "P_BOUNDEDVALUE":
             b = ifc_block.bounded(v)
             if not b:

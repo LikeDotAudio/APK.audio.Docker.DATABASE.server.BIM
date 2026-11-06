@@ -309,6 +309,8 @@ for _name, (_applies, _props) in _acoustic.APK_ACOUSTIC_EXTEND.items():  # sets 
     APK[_name] = (",".join(dict.fromkeys(_was_applies.split(",") + _applies.split(","))),
                   _was_props + [row for row in _props if row[0] not in _have])
 SECONDARY = dict(_acoustic.SECONDARY)  # (set, property) -> a P_TABLEVALUE's SecondaryMeasureType
+PROPERTY_UNITS = dict(_acoustic.PROPERTY_UNITS)  # (set, property) -> the conversion-based unit on the property
+CONVERSION_UNITS = dict(_acoustic.CONVERSION_UNITS)  # name -> (UnitType, dims, factor measure, factor, (prefix, SI name))
 
 # contracts/ifc/units.json: Vrms is the project volt; these are declared once and referenced through
 # IfcPropertySingleValue.Unit. Dimension order L, M, T, I, Theta, N, J.
@@ -339,6 +341,12 @@ def build(path):
         rel.GlobalId = _gid("library", "declared")
     for name, (utype, dims) in UNITS.items():
         f.createIfcContextDependentUnit(f.createIfcDimensionalExponents(*dims), utype, name)
+    conversion = {}
+    for name, (utype, dims, measure, factor, (prefix, si)) in CONVERSION_UNITS.items():
+        base = f.createIfcSIUnit(None, utype, prefix, si)
+        conversion[name] = f.createIfcConversionBasedUnit(
+            f.createIfcDimensionalExponents(*dims), utype, name,
+            f.createIfcMeasureWithUnit(f.create_entity(measure, factor), base))
     for kind, table in (("PSET_TYPEDRIVENOVERRIDE", APK), ("QTO_TYPEDRIVENOVERRIDE", QTO)):
         for name, (applies, props) in table.items():
             t = A.run("pset_template.add_pset_template", f, name=name)
@@ -350,6 +358,8 @@ def build(path):
                 p.GlobalId = _gid(name, pn)
                 if (name, pn) in SECONDARY:
                     p.SecondaryMeasureType = SECONDARY[(name, pn)]
+                if (name, pn) in PROPERTY_UNITS:
+                    p.PrimaryUnit = conversion[PROPERTY_UNITS[(name, pn)]]
             f.create_entity("IfcRelDeclares", GlobalId=_gid(name, "declared"), RelatingContext=lib, RelatedDefinitions=[t])
     f.write(path)
     log = V.json_logger(); V.validate(f, log, express_rules=True)
