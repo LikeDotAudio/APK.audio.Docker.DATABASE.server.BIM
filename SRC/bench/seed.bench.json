@@ -5326,7 +5326,8 @@
       "dy": -17.4
      }
     }
-   ]
+   ],
+   "no_live": "a UART on this host's own mainboard: no /dev/serial/by-id link and not a box, so no live state"
   },
   {
    "ref": "U37",
@@ -5358,7 +5359,12 @@
       "dy": -17.4
      }
     }
-   ]
+   ],
+   "identity": {
+    "usb": "EQAKb2A8J14",
+    "by_id": "usb-Prolific_Technology_Inc._USB-Serial_Controller_EQAKb2A8J14-if00-port0",
+    "read": "2026-11-05: /dev/serial/by-id linked ttyUSB0 to this adapter from boot (07:48) through the seed's import (20:58)"
+   }
   },
   {
    "ref": "U38",
@@ -9727,7 +9733,8 @@
       "dy": -17.4
      }
     }
-   ]
+   ],
+   "no_live": "the sheet kept only a hostname and an address (no DNS-SD service type, no MAC): nothing that names the box, so no live state"
   },
   {
    "ref": "U101",

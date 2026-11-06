@@ -201,6 +201,8 @@ class Instances:
                     "mac": (row.get("mac") or ident.get("mac") or None),
                     "address": row.get("address") or ident.get("ip"),   # where it was last — not who it is
                     "resource": ident.get("resource"),
+                    "services": sorted({(s.get("wire"), s.get("kind"), s.get("name")) for s in row.get("services") or []
+                                        if isinstance(s, dict) and s.get("wire") not in ("ping", "ptp") and s.get("name")}) or None,
                     "last_seen": max(last, rec.get("last_seen") or 0),
                 })
                 if online:
@@ -230,6 +232,10 @@ class Instances:
             "mac": row.get("mac") or None, "vendor": row.get("vendor") or None,
             "ids": announced_ids(row) or None,
             "protocols": sorted({s.get("wire") for s in row.get("services") or [] if isinstance(s, dict) and s.get("wire")}) or None,
+            # what it announces, as the engine heard it: (wire, service type, instance name) —
+            # a DNS-SD instance + type or a SAP session names a service, never an address
+            "services": sorted({(s.get("wire"), s.get("kind"), s.get("name")) for s in row.get("services") or []
+                                if isinstance(s, dict) and s.get("wire") not in ("ping", "ptp") and s.get("name")}) or None,
             "address": row.get("address"),   # where it was last — not who it is
             "last_seen": max(last, rec.get("last_seen") or 0),
         })

@@ -163,6 +163,47 @@ class BenchSeed(unittest.TestCase):
         self.assertEqual(refs[a["ref"]]["live"]["state"], "online")
         self.assertEqual(refs[b["ref"]]["live"], {"key": "serial:google:google-home:fc04", "state": "graveyard", "by": "topic"})
 
+    def test_services_gpib_and_usb_identities_join_and_assumed_says_so(self):
+        doc = json.loads(self.seed.read_text())
+        a, b, c = doc["instances"][0], doc["instances"][1], doc["instances"][2]
+        for i in (a, b, c):
+            i.pop("identity", None)
+        a["terminals"] = [{"pin": "p", "point": "dnssd/APK.audio_System_Protocols_dnssd_Device__raop__tcp_A61D0FBB7EAD_Living_Room/44.44.44.150_7000"}]
+        b["terminals"] = [{"pin": "p", "point": "Unknown/APK.audio_System_Protocols_visa_Device_X/TCPIP_44.44.44.222_gpib7_11_INSTR"}]
+        c["kind"] = "assumed"
+        self.seed.write_text(json.dumps(doc))
+
+        class Live:
+            def listing(self, states, unidentified=False):
+                return {"items": [
+                    {"key": "mac:28:ff:3c:8f:13:6a", "state": "online", "unidentified": True, "mac": "28:ff:3c:8f:13:6a",
+                     "address": "44.44.44.150", "services": [["mdns", "_raop._tcp", "A61D0FBB7EAD@Living Room"]]},
+                    {"key": "mac:00:30:d3:05:70:7e", "state": "online", "unidentified": True, "mac": "00:30:d3:05:70:7e",
+                     "address": "44.44.44.222"},
+                    {"key": "serial:hp:4263a:3145J01840", "state": "graveyard", "serial": "3145J01840",
+                     "resource": "TCPIP0::44.44.44.222::gpib7,11::INSTR"}]}
+        refs = {i["ref"]: i for i in Bench(self.lib, self.state, self.seed, Live()).view()["instances"]}
+        self.assertEqual(refs[a["ref"]]["live"], {"key": "mac:28:ff:3c:8f:13:6a", "state": "online", "by": "service"})
+        self.assertEqual(refs[b["ref"]]["live"], {"key": "serial:hp:4263a:3145J01840", "state": "graveyard", "by": "gpib"})
+        self.assertNotIn("live", refs[c["ref"]])
+        self.assertIn("assumed", refs[c["ref"]]["no_live"])
+
+        b["terminals"].append({"pin": "q", "point": "DMM/0/TCPIP_44.44.44.222_gpib7_2_INSTR"})
+        self.seed.write_text(json.dumps(doc))
+        merged = {i["ref"]: i for i in Bench(self.lib, self.state, self.seed, Live()).view()["instances"]}[b["ref"]]
+        self.assertNotIn("live", merged)
+        self.assertIn("2 GPIB addresses", merged["no_live"])
+
+    def test_a_seed_identity_reaches_the_state_instance_without_one(self):
+        bench = Bench(self.lib, self.state, self.seed)
+        bench.put_connection("P1", {"a": {"ref": "U1", "pin": "U1:O1"}, "b": {"ref": "U3", "pin": "U3:I1"}, "domain": "signal"})
+        doc = json.loads(self.seed.read_text())
+        doc["instances"][1]["identity"] = {"usb": "EQAKb2A8J14"}
+        self.seed.write_text(json.dumps(doc))
+        again = Bench(self.lib, self.state, self.seed)
+        self.assertEqual(again.doc["source"], "state")
+        self.assertEqual(again.doc["instances"][1]["identity"], {"usb": "EQAKb2A8J14"})
+
 class FamilyLanding(unittest.TestCase):
     def test_a_counted_port_group_is_named_the_way_a_sheet_names_it(self):
         part = {"ports": [{"group": "CH", "side": "input", "count": 2},

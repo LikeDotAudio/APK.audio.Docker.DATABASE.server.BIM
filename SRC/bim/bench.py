@@ -53,6 +53,10 @@ PART_FIELDS = ("id", "manufacturer", "model", "name", "category", "class", "symb
 ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 
 
+def squeeze(text):
+    return re.sub(r"[^a-z0-9]", "", str(text or "").lower())
+
+
 def _mac(text):
     hexes = re.sub(r"[^0-9a-f]", "", str(text or "").lower())
     return ":".join(hexes[i:i + 2] for i in range(0, len(hexes), 2)) if len(hexes) in (12, 16) else None
@@ -76,8 +80,24 @@ class Bench:
                     continue
                 if doc.get("schema") == SCHEMA:
                     doc["source"] = "state" if path == self.state else "seed"
+                    if path == self.state:
+                        self._adopt_seed_identities(doc)
                     return doc
         return {"schema": SCHEMA, "name": "Bench", "instances": [], "connections": [], "source": None}
+
+    def _adopt_seed_identities(self, doc):
+        """An identity (or a stated reason there is none) fixed in the seed after the state
+        was first written reaches the state's instance of the same ref — never over one it has."""
+        try:
+            seed = json.loads(self.seed.read_text("utf-8")) if self.seed and self.seed.is_file() else {}
+        except ValueError:
+            return
+        by_ref = {i.get("ref"): i for i in seed.get("instances") or []}
+        for inst in doc.get("instances") or []:
+            src = by_ref.get(inst.get("ref")) or {}
+            for key in ("identity", "no_live"):
+                if src.get(key) and not inst.get(key):
+                    inst[key] = src[key]
 
     def _save(self):
         self.state.parent.mkdir(parents=True, exist_ok=True)
@@ -101,6 +121,30 @@ class Bench:
         the bus device root its pins' capture points name (the presenter's own key for the box,
         whose panel states the box's serial). Never an address."""
         out = []
+        # a DNS-SD service type + instance name, a SAP/RAVENNA session name, an AirPlay
+        # name, a MIDI client, a GPIB address behind a gateway, as the pins' points spell them
+        for t in inst.get("terminals") or []:
+            seg = str(t.get("point") or "").split("/")
+            if len(seg) < 2:
+                continue
+            wire, root = seg[0], seg[1]
+            m = re.match(r"APK\.audio_System_Protocols_dnssd_Device__([A-Za-z0-9-]+)__(tcp|udp)_(.+)$", root)
+            if m:
+                out.append(("service", f"_{m.group(1)}._{m.group(2)}", squeeze(m.group(3))))
+            if wire in ("sap", "ravenna"):
+                name = re.sub(r"^APK\.audio_System_Protocols_(sap|ravenna)_Device_((\d+[._]){3}\d+_)?", "", root)
+                name = re.sub(r"^[A-Za-z0-9-]+_local_", "", name)   # the announcing host's .local name
+                for w in ("sap", "ravenna"):
+                    out.append(("service", w, squeeze(name)))
+            m = re.match(r"APK\.audio_System_Protocols_appletv_Device_(.+?)_local$", root)
+            if m:
+                out.append(("service", "_airplay._tcp", squeeze(m.group(1))))
+            for leaf in seg[1:]:
+                g = re.search(r"TCPIP_((?:\d+\.){3}\d+)_(gpib\d+)_(\d+(?:_\d+)*)_INSTR", leaf)
+                if g:
+                    out.append(("gpib-at", g.group(1), f"{g.group(2)},{g.group(3).replace('_', ',')}"))
+        if str(inst.get("name") or "").count(":") and any(str(t.get("point") or "").startswith("midi/") for t in inst.get("terminals") or []):
+            out.append(("service", "midi", squeeze(str(inst["name"]).split(":", 1)[0])))
         for h in re.findall(r"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])", str(inst.get("name") or "").lower()):
             out.append(("uuid", Bench.as_uuid(h)))
         for t in inst.get("terminals") or []:
@@ -129,6 +173,19 @@ class Bench:
             res = str(row.get("resource") or "")
             if res.startswith("APK.audio/"):     # a bus device root, flattened as capture points spell it
                 idx.setdefault(("topic", res.replace("/", "_")), hit)
+        mac_at = {str(r.get("address")): _mac(r.get("mac")) for r in rows if r.get("address") and r.get("mac")}
+        for row in rows:
+            hit = {"key": row["key"], "state": row["state"]}
+            for wire, kind, name in row.get("services") or []:
+                kind = str(kind or "")
+                stype = kind if kind.startswith("_") else str(wire or "").lower()
+                idx.setdefault(("service", stype, squeeze(name)), hit)
+            if str(row["key"]).startswith("usb:"):
+                idx.setdefault(("usb", row["key"][4:]), hit)
+            g = re.match(r"^TCPIP0?::((?:\d+\.){3}\d+)::(gpib\d+,[\d,]+)", str(row.get("resource") or ""), re.I)
+            if g and mac_at.get(g.group(1)):   # the address only finds the gateway; the key is its MAC
+                idx.setdefault(("gpib", mac_at[g.group(1)], g.group(2).lower()), hit)
+        self._mac_at = mac_at
         for uid in getattr(self.instances, "nmos_live", ()) or ():   # registered in IS-04 now
             idx.setdefault(("uuid", uid.lower()), {"key": f"nmos:{uid}", "state": "online"})
         return idx
@@ -147,8 +204,27 @@ class Bench:
             hit = live.get(("serial", str(ident.get("serial") or "").upper())) if ident.get("serial") else None
             hit = hit or (live.get(("mac", _mac(ident.get("mac")))) if ident.get("mac") else None)
             hit = hit or (live.get(("uuid", str(ident["uuid"]).lower())) if ident.get("uuid") else None)
+            if inst.get("kind") == "assumed":
+                inst["no_live"] = "assumed: drawn from the network the bench implies, not discovered, so it has no live state"
+                continue
+            if ident.get("usb"):
+                hit = hit or live.get(("usb", ident["usb"]))
             if not ident:
+                keys = []
                 for key in self.derived_keys(inst):
+                    if key[0] == "gpib-at":   # behind which gateway: its MAC, found once from its address
+                        mac = getattr(self, "_mac_at", {}).get(key[1])
+                        key = ("gpib", mac, key[2]) if mac else None
+                    if key:
+                        keys.append(key)
+                gpibs = [k for k in dict.fromkeys(keys) if k[0] == "gpib"]
+                if len(gpibs) > 1:   # one node naming several addresses is several boxes merged on the sheet
+                    keys = [k for k in keys if k[0] != "gpib"]
+                    inst["no_live"] = (f"names {len(gpibs)} GPIB addresses ({', '.join(k[2] for k in gpibs)}): "
+                                       "the sheet merged several boxes into one node, so no single box is it")
+                if keys:   # what names it, shown, so a reader can check the join (ROAD-3560) — never an address
+                    inst["derived_identity"] = [":".join(str(x) for x in k) for k in dict.fromkeys(keys)]
+                for key in keys:
                     hit = live.get(key)
                     if hit:
                         hit = dict(hit, by=key[0])   # say what joined it: an announced id or the bus root
