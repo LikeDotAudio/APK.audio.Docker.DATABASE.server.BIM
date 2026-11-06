@@ -151,6 +151,7 @@
    "standard": "IEC 61076-2-103",
    "note": "AES14: male = equipment output; pin 1 screen, 2 positive, 3 return; phantom + on 2 & 3.",
    "aliases": [
+    "130V Preamplifier / 3-pin XLR",
     "3-pin XLR",
     "X3P/S",
     "XLR",
@@ -1113,6 +1114,7 @@
     "3.5 mm TRS / TRRS output",
     "3.5 mm TRS/TRRS",
     "Apple Headset TRRS",
+    "Auto-Sensing 3.5mm TRS/TRRS Analog Output",
     "M-TRRS",
     "TRRS"
    ]
@@ -2720,6 +2722,7 @@
    ],
    "standard": "IEEE 287",
    "aliases": [
+    "3.5 mm male with Option C35",
     "APC 3.5 mm male"
    ]
   },
@@ -3897,6 +3900,7 @@
     "USB-C",
     "USB-C charging port",
     "USB-C digital output",
+    "USB-C Digital Output / Headphone Monitoring",
     "USB-C dual connect",
     "USBC"
    ]

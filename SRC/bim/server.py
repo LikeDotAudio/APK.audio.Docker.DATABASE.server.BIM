@@ -349,7 +349,8 @@ class Handler(BaseHTTPRequestHandler):
             body["sources"] = sources + ["ifc-import"]
         if qs.get("dry_run", ["0"])[0] in ("1", "true", "yes"):
             part = P.normalise(body)
-            return self._send(200, {"part": part, "problems": P.problems(part), "report": report})
+            return self._send(200, {"part": part, "problems": P.problems(part), "warnings": P.warnings(part),
+                                    "report": report})
         try:
             saved = self.library.save(body)   # the part and its .ifc twin, both or neither (bim/twin.py)
         except TwinError as exc:

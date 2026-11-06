@@ -53,6 +53,7 @@ import re
 import unicodedata
 
 from . import ifc_block
+from .data import ifc_vocab as V
 
 SCHEMA = "apk.bim.part/1"
 
@@ -256,6 +257,22 @@ def problems(part):
         for key in ("pinout", "protocols"):
             if key in port and not (isinstance(port[key], list) and all(isinstance(x, str) and x for x in port[key])):
                 out.append(f"ports[{i}].{key} is a list of names")
+    return out
+
+
+def warnings(part):
+    """What a part may be saved with but should not keep (problems() is what blocks a save): a port
+    connector the closed vocabulary (contracts/ifc/connectors.json) cannot resolve. Its twin keeps the
+    spelling as ConnectionSubtype with no ElectricalConnectionType; the fix is an alias in the
+    vocabulary, then importers/canonical_connectors.py rewrites it to the id."""
+    out = []
+    if not isinstance(part, dict):
+        return out
+    for i, port in enumerate(part.get("ports") or []):
+        text = port.get("connector") if isinstance(port, dict) else None
+        if isinstance(text, str) and text.strip() and not V.resolve_connectors(text):
+            out.append(f"ports[{i}].connector {text!r} is not in the connector vocabulary "
+                       f"(contracts/ifc/connectors.json): add an alias, or name a canonical id")
     return out
 
 

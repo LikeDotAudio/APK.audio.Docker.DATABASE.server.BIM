@@ -42,6 +42,7 @@ APK = {
         ("Side", "P_SINGLEVALUE", "IfcLabel", "input | output | connection | supply, as the part declares it (FlowDirection is derived)."),
         ("Block", "P_SINGLEVALUE", "IfcLabel", "The panel section the terminal sits in."),
         ("Card", "P_SINGLEVALUE", "IfcLabel", "The option card that carries the terminal."),
+        ("ConnectorAsDeclared", "P_SINGLEVALUE", "IfcLabel", "The connector as the source spelled it, when the part's connector was rewritten to its canonical contracts/ifc/connectors.json id (Pset_DistributionPortTypeCable carries the id's words)."),
         ("SourceImpedance", "P_SINGLEVALUE", "IfcElectricResistanceMeasure", "Output (source) impedance, ohm."),
         ("InputImpedance", "P_SINGLEVALUE", "IfcElectricResistanceMeasure", "Input (load) impedance, ohm."),
         ("NominalLevel", "P_SINGLEVALUE", "IfcReal", "Nominal signal level. The value's IfcPropertySingleValue.Unit is the dBu, dBV or dBm IfcContextDependentUnit (contracts/ifc/units.json); never a bare number, never converted."),

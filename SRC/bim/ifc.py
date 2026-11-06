@@ -355,7 +355,8 @@ def write_ports(W, part, type_ref):
             term["Pinout"] = labels                 # one terminal, its contacts named
         term_props = [
             ("Group", row.get("group")), ("Domain", dom), ("Side", side), ("Face", row.get("face")),
-            ("Block", row.get("block")), ("Card", row.get("card")), ("Pinout", term.get("Pinout")),
+            ("Block", row.get("block")), ("Card", row.get("card")),
+            ("ConnectorAsDeclared", row.get("connector_as_declared")), ("Pinout", term.get("Pinout")),
             ("PinCount", term.get("PinCount")),
             ("SourceImpedance", row.get("source_impedance_ohm")), ("InputImpedance", row.get("input_impedance_ohm")),
             ("NominalLevel", _level(row.get("nominal_level"))), ("MaximumLevel", _level(row.get("maximum_level"))),

@@ -44,6 +44,8 @@ HERE = Path(__file__).resolve()
 SRC = HERE.parents[1]
 sys.path.insert(0, str(SRC))
 from bim import part as P  # noqa: E402
+sys.path.insert(0, str(HERE.parent))
+import canonical_connectors  # noqa: E402  (importers/, beside this file)
 
 REPO = HERE.parents[5]
 THIN = REPO / "PODS" / "POD.THIN"
@@ -792,7 +794,8 @@ def write(parts, makers):
                 rec["icon"] = DEPARTMENT_ICON.get(top, "📦")
             rec["sector"] = f"{top} — {n} of its {total} part{'s' if total != 1 else ''} in the library"
         (tmp / slug / "_maker.json").write_text(json.dumps(P.prune(rec), indent=1, ensure_ascii=False) + "\n", "utf-8")
-    for p in parts:
+    for p in parts:   # every port connector as its canonical vocabulary id, the source's spelling kept beside it
+        p = canonical_connectors.canonicalise(p)[0]
         (tmp / p["maker"] / (p["id"].split("/", 1)[1] + ".bim.json")).write_text(P.dumps(p), "utf-8")
     # swap the folders' CONTENTS, keeping library/ itself (it is a git repo: .git and README stay)
     LIBRARY.mkdir(exist_ok=True)

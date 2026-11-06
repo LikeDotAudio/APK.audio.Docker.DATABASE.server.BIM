@@ -194,6 +194,7 @@
       { "field": "face", "set": "APK_Terminal", "property": "Face", "template_type": "P_SINGLEVALUE", "measure": "IfcLabel" },
       { "field": "block", "set": "APK_Terminal", "property": "Block", "template_type": "P_SINGLEVALUE", "measure": "IfcLabel" },
       { "field": "card", "set": "APK_Terminal", "property": "Card", "template_type": "P_SINGLEVALUE", "measure": "IfcLabel" },
+      { "field": "connector_as_declared", "set": "APK_Terminal", "property": "ConnectorAsDeclared", "template_type": "P_SINGLEVALUE", "measure": "IfcLabel", "note": "The connector as the source spelled it, when the importer rewrote `connector` to its canonical connectors.json id (importers/canonical_connectors.py). Written only when it differs." },
       { "field": "source_impedance_ohm", "set": "APK_Terminal", "property": "SourceImpedance", "template_type": "P_SINGLEVALUE", "measure": "IfcElectricResistanceMeasure", "unit": "ohm" },
       { "field": "input_impedance_ohm", "set": "APK_Terminal", "property": "InputImpedance", "template_type": "P_SINGLEVALUE", "measure": "IfcElectricResistanceMeasure", "unit": "ohm" },
       { "field": "nominal_level", "set": "APK_Terminal", "property": "NominalLevel", "template_type": "P_SINGLEVALUE", "measure": "IfcReal", "units": ["dBu", "dBV", "dBm"], "note": "{value, unit}: the unit rides as IfcPropertySingleValue.Unit (units.json)." },

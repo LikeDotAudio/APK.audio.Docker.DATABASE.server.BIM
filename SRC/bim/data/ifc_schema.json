@@ -691,6 +691,10 @@
      "P_SINGLEVALUE",
      "IfcLabel"
     ],
+    "ConnectorAsDeclared": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
     "Domain": [
      "P_SINGLEVALUE",
      "IfcLabel"

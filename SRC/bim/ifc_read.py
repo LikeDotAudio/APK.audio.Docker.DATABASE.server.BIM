@@ -932,7 +932,8 @@ def _fold_row(i, members):
     sig = _arg(port0, 3)
     if isinstance(sig, str) and sig:
         row["signal"] = sig
-    for key, prop in (("face", "Face"), ("block", "Block"), ("card", "Card")):
+    for key, prop in (("face", "Face"), ("block", "Block"), ("card", "Card"),
+                      ("connector_as_declared", "ConnectorAsDeclared")):
         if term.get(prop) not in (None, ""):
             row[key] = term[prop]
     row["count"] = count
@@ -1439,7 +1440,8 @@ def _carried_row(i, row, hit):
     if "protocols" in r:
         r["protocols"] = [x for x in r["protocols"] if isinstance(x, str) and x.strip()] if isinstance(r["protocols"], list) else []
     for k in [k for k in r if k not in ("group", "side", "terminal", "domain", "connector", "signal", "count", "labels",
-                                         "face", "block", "card", "pinout", "protocols", "source_impedance_ohm",
+                                         "face", "block", "card", "connector_as_declared", "pinout", "protocols",
+                                         "source_impedance_ohm",
                                          "input_impedance_ohm", "nominal_level", "maximum_level")]:
         r.pop(k)
         hit.add("native")
