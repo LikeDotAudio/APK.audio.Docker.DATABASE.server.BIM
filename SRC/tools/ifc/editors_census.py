@@ -62,25 +62,25 @@ BY_TEST = {
     "EDITORS.RACI": (["node", "--test", "tests/raciIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.PowerChain": (["node", "--test", "test/powerIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.Acoustic.Like.audio": (["node", "--test", "tests/ifc.test.mjs"], "APK_IFC_PYTHON"),
-    "EDITORS.ElevationBuilder": (["node", "--test", "tests/rackIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.AdapterBuddy": (["node", "--test", "tests/adapterIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.PortBuddy": (["node", "--test", "tests/portIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.PortalBuddy": (["node", "--test", "tests/portalIfc.test.mjs"], "APK_IFC_PYTHON"),
+    "EDITORS.ElevationBuilder": (["node", "--test", "tests/rackIfc.test.mjs"], "APK_IFC_PYTHON"),
+    "EDITORS.Crosspoint": (["node", "--test", "tests/crosspointIfc.test.mjs"], "IFC_OUT"),
+    "EDITORS.DSPmockUp": (["node", "--test", "test/dspIfc.test.mjs"], "IFC_OUT"),
+    "EDITORS.TouchPanelBuilder": (["node", "--test", "tests/touchPanelIfc.test.mjs"], "IFC_OUT"),
     "EDITORS.KiCad": (["node", "--test", "test/netlistIfc.test.mjs"], "APK_IFC_PYTHON"),
     "DATATYPE.KiCad": (["node", "--test", "tests/netlistIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.WirelessBuddy": (["node", "--test", "tests/rfIfc.test.mjs"], "IFC_OUT"),
     "EDITORS.Device": (["node", "--test", "tests/deviceIfc.test.mjs"], "IFC_OUT"),
     "DATATYPE.NetBox": (["node", "--test", "tests/netboxIfc.test.mjs"], "IFC_OUT"),
     "DATATYPE.TopologyManifest": (["node", "--test", "test/topologyIfc.test.mjs"], "IFC_OUT"),
-    "EDITORS.Crosspoint": (["node", "--test", "tests/crosspointIfc.test.mjs"], "IFC_OUT"),
-    "EDITORS.DSPmockUp": (["node", "--test", "test/dspIfc.test.mjs"], "IFC_OUT"),
-    "EDITORS.TouchPanelBuilder": (["node", "--test", "tests/touchPanelIfc.test.mjs"], "IFC_OUT"),
     "EDITORS.SnpWrangler": (["node", "--test", "test/snpIfc.test.mjs"], "IFC_OUT"),
-    "DATATYPE.CableLabels": (["node", "--test", "tests/cableIfc.test.mjs"], "IFC_OUT"),
-    "TIME.gantt": (["node", "--test", "tests/projectIfc.test.js"], "IFC_OUT"),
     "EDITORS.BlockBuddy": (["node", "--test", "tests/blockIfc.test.mjs"], "IFC_OUT"),
     "EDITORS.GroupBuddy": (["node", "--test", "tests/groupIfc.test.mjs"], "IFC_OUT"),
     "EDITORS.ComputerBuddy": (["node", "--test", "tests/computerIfc.test.mjs"], "IFC_OUT"),
+    "DATATYPE.CableLabels": (["node", "--test", "tests/cableIfc.test.mjs"], "IFC_OUT"),
+    "TIME.gantt": (["node", "--test", "tests/projectIfc.test.js"], "IFC_OUT"),
 }
 
 # editor -> an ES module run in the editor's folder that prints one .ifc (its writer, its test's model)
@@ -120,6 +120,14 @@ NATIVE_BY_DESIGN = {
     "DATATYPE/DATATYPE.PDFSchematic": "native by design: it saves a sheet's title block (six text fields, "
         "block schematic_titleblock, back into the CAD drawing) and prints a vector PDF; document metadata and "
         "a rendering, not a model. The model is the CAD drawing, which writes its own .ifc",
+    "AUDIO/AUDIO.Sampler": "native by design: it saves music and measurements of sound (the song file: "
+        "patterns, arrangement, the kit's sample names, mixer and synth settings; a scan's .PEAK sidecar and "
+        ".PERF.json cues); IFC has no element, port or system for a pattern, a step or a peak",
+    "CAPTURE/CAPTURE.Scan": "native by design: Export Scans saves the capture log (each decoded barcode / QR "
+        "symbol, its text, format and time); a record of what was read, not a model of the things the labels "
+        "sit on, whose models live in the BIM library",
+    "TIME/TIME.TuneOfDayMidi": "native by design: its one download is the generator's settings at a moment "
+        "(the seeded music state and the MIDI port status), a composition, not anything built",
 }
 
 _SKIP_DIRS = {"node_modules", "vendor", "dist", "build", "target", "pkg", "test", "tests", "_tests", "__tests__",
@@ -214,7 +222,6 @@ def pages_main():
     print("%d pages offer .ifc, %d native by design, %d save a model with no .ifc, %d problems"
           % (len(c["ifc"]), len(c["native"]), len(c["missing"]), len(c["problems"])))
     return 1 if c["missing"] or c["problems"] else 0
-
 
 
 def capture(argv):
