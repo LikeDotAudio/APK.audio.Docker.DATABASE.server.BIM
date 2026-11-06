@@ -31,7 +31,7 @@ DUMP = {"schema": I.PRESETS_SCHEMA, "presets": [
     {"keys": ["dmt12"], "acoustx": None, "preset": {
         "label": 'Tannoy DMT 12 · 12" coaxial · 44 L', "maker": "Tannoy", "driver": 'coaxial 12"', "litres": 44,
         "typical": True, "pattern": "horn", "hCov": 90, "vCov": 90, "sensitivity": 93, "watts": 4, "maxSpl": 116,
-        "fLow": 45, "fHigh": 20000, "omniBelow": 300, "lowpass": 0}},
+        "fLow": 45, "fHigh": 20000, "omniBelow": 300, "lowpass": 0, "impedance": 8, "color": "#e0b04a"}},
     {"keys": ["sub"], "acoustx": None, "preset": {
         "label": "Subwoofer", "litres": 60, "pattern": "omni", "hCov": 360, "vCov": 360, "sensitivity": 100,
         "watts": 1, "maxSpl": 128, "fLow": 30, "fHigh": 0, "omniBelow": 0, "lowpass": 100}},
@@ -82,10 +82,12 @@ class Importer(unittest.TestCase):
         self.assertEqual(rc, 0, said)
         dmt = self.part("tannoy/dmt-12")
         self.assertEqual([dmt["manufacturer"], dmt["model"], dmt["category"], dmt["class"], dmt["stage"]],
-                         ["Tannoy", "DMT 12", "Audio", "Loudspeaker", "stub"])
+                         ["Tannoy", "DMT 12", "Audio", "Loudspeaker", "declared"])
+        self.assertNotIn("seeded", dmt, "Acoustic's own definition, not a seed corpus")
         self.assertEqual(dmt["ifc"]["psets"]["Pset_AudioVisualApplianceTypeSpeaker"], {"SpeakerType": "COAXIAL"})
         spec = dmt["ifc"]["psets"]["APK_LoudspeakerType"]
-        self.assertEqual([spec["Sensitivity"], spec["MaxSpl"], spec["EnclosureVolume"], spec["FiguresTypical"]], [93, 116, 44, True])
+        self.assertEqual([spec["Sensitivity"], spec["MaxSpl"], spec["EnclosureVolume"], spec["NominalImpedance"], spec["FiguresTypical"]],
+                         [93, 116, 44, 8, True])
         self.assertNotIn("LowPass", spec, "0 is 'none', never written as a figure")
         self.assertEqual(P.problems(dmt), [])
         sub = self.part("generic/sub")
@@ -103,6 +105,12 @@ class Importer(unittest.TestCase):
         text = (self.app / I.MAP_PATH).read_text("utf-8")
         self.assertIn('"meyer-hd-1": {"part": "meyer-sound/hd-1"', text)
         self.assertIn('"dmt12": {"part": "tannoy/dmt-12"', text)
+        # the page's offline speakers are the LIBRARY's parts (identity, cabinet, the two speaker sets) and its look
+        self.assertIn('"tannoy/dmt-12": {"id": "tannoy/dmt-12"', text)
+        self.assertIn('"NominalImpedance": 8', text)
+        self.assertIn('"tannoy/dmt-12": {"color": "#e0b04a", "watts": 4}', text)
+        self.assertIn('"meyer-sound/hd-1": {"id": "meyer-sound/hd-1"', text)
+        self.assertIn('"group": "acoustx"', text)
 
     def test_a_rerun_writes_nothing_and_check_agrees(self):
         run(*self.args, "--write-map")
@@ -121,6 +129,20 @@ class Importer(unittest.TestCase):
         self.assertEqual(dmt["physical"]["weight_kg"], 21)
         self.assertEqual(dmt["sources"], ["curated", "acoustic-presets"])
         self.assertIn("APK_LoudspeakerType", dmt["ifc"]["psets"])
+
+    def test_its_own_part_is_rewritten_from_the_source(self):
+        run(*self.args)
+        path = self.lib / "tannoy" / "dmt-12.bim.json"
+        old = self.part("tannoy/dmt-12")
+        old["ifc"]["psets"]["APK_LoudspeakerType"]["Sensitivity"] = 80
+        old["seeded"] = {"from": "an earlier run", "fields": ["ifc"]}
+        old["note"] = "kept: the source does not say"
+        path.write_text(P.dumps(old))
+        run(*self.args)
+        dmt = self.part("tannoy/dmt-12")
+        self.assertEqual(dmt["ifc"]["psets"]["APK_LoudspeakerType"]["Sensitivity"], 93)
+        self.assertNotIn("seeded", dmt)
+        self.assertEqual(dmt["note"], "kept: the source does not say")
 
     @unittest.skipIf(MISSING, f"IfcOpenShell not importable: {MISSING}")
     def test_twins_validate_and_their_sets_are_declared(self):

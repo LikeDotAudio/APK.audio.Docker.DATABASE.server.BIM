@@ -259,9 +259,19 @@ def scpi_hash(scpi):
     return canonical_hash({k: scpi.get(k) for k in SCPI_VERBS})
 
 
+# A type defined by its own APK definition set is described by it (owner 2026-11-06, ROAD-3598: a
+# loudspeaker's acoustic figures, with their units, ARE its definition, even with no cabinet size known).
+DEFINITION_SETS = ("APK_LoudspeakerType",)
+
+
+def _defined(part):
+    psets = (part.get("ifc") or {}).get("psets") or {}
+    return any(len(psets.get(name) or {}) >= 2 for name in DEFINITION_SETS)
+
+
 def _described(part):
     return bool(part.get("ports") or (part.get("physical") or {}).get("rack_units") or
-                len(part.get("physical") or {}) >= 2 or part.get("ext"))
+                len(part.get("physical") or {}) >= 2 or part.get("ext") or _defined(part))
 
 
 def stage_of(part):

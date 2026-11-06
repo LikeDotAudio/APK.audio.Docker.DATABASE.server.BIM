@@ -101,6 +101,7 @@
     { "class": "^peripheral$", "text": "scanner", "entity": "IfcCommunicationsApplianceType", "predefined": "SCANNER" },
     { "class": "^peripheral$", "entity": "IfcCommunicationsApplianceType", "predefined": "INTELLIGENTPERIPHERAL" },
 
+    { "class": "^(wall station|control surface|touch panel)$", "entity": "IfcUnitaryControlElementType", "predefined": "CONTROLPANEL", "note": "Owner 2026-11-06 (ROAD-3598): a wall station (EDITORS.SurfaceDesigner's plate), a control surface (keys, encoders, faders on a desk or a rack face: a Stream Deck) and a touch panel (EDITORS.TouchPanelBuilder's screen) are physical BIM parts; what each presents stays APK-native, by hash." },
     { "class": "^control$", "text": "touch ?panel|touch ?screen", "entity": "IfcUnitaryControlElementType", "predefined": "CONTROLPANEL" },
     { "class": "^control$", "text": "keypad", "entity": "IfcSwitchingDeviceType", "predefined": "KEYPAD" },
     { "class": "^control$", "text": "processor|controller", "entity": "IfcControllerType", "predefined": "PROGRAMMABLE" },
