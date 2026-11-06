@@ -13,7 +13,7 @@ now reads one library of **parts**, one file per model, from this container.
 | Served at | `/api/bim/*` through the gateway (WEB.Traffic-Router) → `bim:8150`; no host port |
 | Browsed with | the **BIM Store** softapp (`Softapps/DATABASE/DATABASE.BIM.Store`) — departments, catalogue, product pages |
 | Edited with | the **Device editor** (`Save to Library`) or the store's JSON editor — `PUT /api/bim/parts/<id>` |
-| Added from | the 📚 **Library button** every editor imports: `/api/bim/ui/picker.js` (BOM, Block Buddy, Acoustic racks) |
+| Added from | 📚 **Library** in every editor that adds a device: `/library/picker.js`, `APKLibrary.pick` → `[{bim, ref}]` (ROAD-3572) |
 | Bench | `/api/bim/instances` — every discovered device tied to its part, its default GUI, kept after it dies; `/api/bim/bench` — every device, terminal and connection on the bench |
 
 ## The bench's devices — kept after they die
@@ -136,7 +136,7 @@ SRC/bim/           the server — standard library only
     render.py      front-panel SVG, OcaBin view
     instances.py   the bench's devices, tied to parts, remembered after they die
     panels.py      each device's default GUI: its retained panel on the bus
-    ui/picker.js   the 📚 Library button every softapp imports
+    ui/library-picker.js   the one picker, served as /library/picker.js (APKLibrary)
     server.py      HTTP routes
 SRC/importers/     import_all.py — folds every source into the library (allowlist + audit)
                    enrich_from_pages.py — fills a stub from its maker's own page (never a reseller, never an edited part)

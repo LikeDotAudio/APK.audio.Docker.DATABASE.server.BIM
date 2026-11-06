@@ -2,7 +2,7 @@
 
 ```
  softapps ── /api/bim/* ──▶ Portal-Gateway (Caddy, guard_writes) ──▶ bim:8150  Storage-BIM
- (Store, Device, BOM,          /api/bim/ui/picker.js                 │  bim.server (stdlib + paho)
+ (Store, Device, BOM,          /library/picker.js (APKLibrary)       │  bim.server (stdlib + paho)
   BlockBuddy, Acoustic,                                              ├─ store.py     ◀── SRC/library (bind mount, own repo)
   Touch Panel, SPOG, OS BIM)                                         ├─ instances.py ◀── os-api:8080/discovery/api/bench
                                                                      │                    (Discovery Engine roster, every 30 s)
@@ -18,7 +18,7 @@
 | `render.py` | front-panel SVG in mm; OcaBin for the OS BIM window and the simulation |
 | `instances.py` | the bench's devices tied to parts and remembered after they die; stub parts for new models |
 | `panels.py` | each device's default GUI: its retained panel on the bus, matched by VISA resource (TCPIP0:: = TCPIP::) else serial + model |
-| `ui/picker.js` | the 📚 Library button: `pickPart`, `libraryButton`, `liveDevices`, `defaultGuiFor`, `openDefaultGui`, `reportProblem` — in a shadow root so no page CSS reaches it |
+| `ui/library-picker.js` | the one picker, served as `/library/picker.js`: `APKLibrary.pick` → `[{bim, ref}]`, the `application/x-apk-bim` drag source, and `liveDevices`, `defaultGuiFor`, `openDefaultGui` (the bench's boxes of a part) — in a shadow root so no page CSS reaches it |
 | `server.py` | the routes (README), every error with its `contracts/problems` code |
 | `importers/import_all.py` | folds every source into the library (allowlist, audit, spelling folds, classification, maker faces) |
 | `importers/export_rack.py` | the rack catalogue a static site ships (Acoustic's published site) |

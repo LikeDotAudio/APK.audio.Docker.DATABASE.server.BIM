@@ -23,7 +23,7 @@
 10. **The item presents its own interface.** A device's default GUI is the panel it publishes on the bus; this
     server only links to it (`panels.py`, identity only — never the frames). Connected + discovered + known +
     a panel ⇒ an editor goes straight to it (`openDefaultGui`).
-11. **One library button, served from here.** Every softapp imports `/api/bim/ui/picker.js` — no editor keeps
-    its own copy of the picker or of the parts.
+11. **One picker, served from here.** Every page loads `/library/picker.js` (its published copy beside the OS)
+    and calls `APKLibrary.pick` → `[{bim, ref}]` — no editor keeps its own copy of the picker or of the parts.
 12. **Errors the bench's way.** Every error reply names its `contracts/problems` code; the picker shows the
     shared problem card with Retry.

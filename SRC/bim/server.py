@@ -50,8 +50,9 @@ the path whole); the same routes answer without the prefix for a hand run.
   Every part, block and search row carries `ref` {part, url, rev} — the BIM reference
   whatever is placed from it keeps (ROAD-3575; GlobalId joins it with ROAD-3579).
 
-  GET    /api/bim/ui/picker.js                   THE LIBRARY BUTTON: one ES module any softapp imports —
-                                                 pickPart() opens the library as a modal and resolves with the part
+  GET    /api/bim/ui/<file>                      the library app's own files (ui/); the picker every page loads is
+                                                 /library/picker.js (APKLibrary.pick → [{bim, ref}], liveDevices …)
+                                                 — the old /api/bim/ui/picker.js modal is retired (ROAD-3596)
 
 WRITES HAVE NO AUTH HERE, on purpose and like every service behind it: the
 gateway (WEB.Traffic-Router) refuses any non-GET without the bench credential.
