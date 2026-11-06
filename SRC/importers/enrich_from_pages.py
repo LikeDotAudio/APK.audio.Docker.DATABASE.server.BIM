@@ -22,6 +22,12 @@ From a maker page it takes only what the page STATES, labelled:
     power      watts from a "power consumption" / "power draw" line
     ports      "<n> x <connector>" in a line labelled inputs/outputs/connectors/I/O
 
+A stub with no link of its own can still be found on its maker's site, never by
+guessing a URL: `--sitemaps` reads the maker's robots.txt `Sitemap:` lines (and the
+protocol's own /sitemap.xml) on the hosts its other parts link to, and takes a
+sitemap URL only when a path segment IS the model ("…/products/rx-100"). A
+spec-sheet PDF on the maker's host is read too (pdftotext), the same way.
+
 An unlabelled "100 x 200 x 300" is skipped: the order is a guess. Each part it
 changes gets `sources += ["maker-page"]` and a `note` naming the page and the
 day, so a reader can check every number against its source.
@@ -39,6 +45,9 @@ second run is offline for every page the first one read. Standard library only.
 """
 import argparse
 import concurrent.futures
+import gzip
+import shutil
+import subprocess
 import datetime
 import glob
 import html
@@ -138,6 +147,9 @@ def own_host(url, marks, hosts):
     return any(m in squeezed or (len(lab) >= 4 and lab in m) for m in marks for lab in labels)
 
 
+FOUND = {}   # part id -> URLs its maker's own sitemap lists for its model (--sitemaps)
+
+
 def candidate_pages(part, maker):
     media = part.get("media") or {}
     urls = [media.get("product_page")] + [m.get("url") for m in media.get("manuals") or []]
@@ -145,10 +157,19 @@ def candidate_pages(part, maker):
     seen, out = set(), []
     for u in urls:
         if u and u not in seen and str(u).startswith(("http://", "https://")) and own_host(u, marks, hosts) \
-                and not re.search(r"\.(pdf|zip|jpg|png)(\?|$)", u, re.I):
+                and not re.search(r"\.(zip|jpg|png)(\?|$)", u, re.I) \
+                and (not is_pdf(u) or shutil.which("pdftotext")):
+            seen.add(u)
+            out.append(u)
+    for u in FOUND.get(part.get("id"), []):   # already held to the maker's own sitemap
+        if u not in seen:
             seen.add(u)
             out.append(u)
     return out
+
+
+def is_pdf(url):
+    return bool(re.search(r"\.pdf(\?|#|$)", str(url), re.I))
 
 
 def is_candidate(part):
@@ -157,15 +178,36 @@ def is_candidate(part):
 
 # ------------------------------------------------------------------ fetching
 
-def fetch(url, cache, timeout=20):
+def pdf_text(data):
+    """A PDF's text as lines (pdftotext -layout), wrapped so the page reader's line rules hold."""
+    try:
+        out = subprocess.run(["pdftotext", "-layout", "-l", "6", "-", "-"], input=data, capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    lines = [html.escape(spec_line(line)) for line in out.stdout.decode("utf-8", "replace").splitlines()]
+    return "<html><head><title>PDF</title></head><body>" + "<br>".join(lines) + "</body></html>"
+
+
+def spec_line(line):
+    """A spec table's "Weight      2.5 kg" column gap as the "key: value" the reader knows."""
+    return re.sub(r"^\s*([A-Za-z][^:]{1,58}?)\s{3,}(\S.*)$", r"\1: \2", line).strip()
+
+
+def fetch(url, cache, timeout=12, accept="text/html"):
     key = os.path.join(cache, sha1(url.encode()).hexdigest() + ".html")
     if os.path.isfile(key):
         with open(key, encoding="utf-8", errors="replace") as fh:
             return fh.read()
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html"})
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            if "html" not in (r.headers.get("Content-Type") or "html"):
+            ctype = r.headers.get("Content-Type") or ""
+            if "pdf" in ctype or is_pdf(url):
+                text = pdf_text(r.read(20_000_000))
+            elif "xml" in ctype or "gzip" in ctype or url.endswith((".xml", ".gz")) or "sitemap" in url:
+                data = r.read(50_000_000)
+                text = (gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data).decode("utf-8", "replace")
+            elif "html" not in (ctype or "html"):
                 text = ""
             else:
                 text = r.read(3_000_000).decode(r.headers.get_content_charset() or "utf-8", "replace")
@@ -225,17 +267,34 @@ AXIS = {"w": "width_mm", "h": "height_mm", "d": "depth_mm", "l": "depth_mm"}
 FRACTION = re.compile(r"(\d+)(?:\s+|-)(\d+)/(\d+)\s*(\"|″|”|in\b|inch)", re.I)
 
 
-def one_length(value):
-    """The first length a value states: millimetres or centimetres if it gives them
-    (makers often print both), else inches — "10 1/2"" is 10.5 in, never 2 in."""
-    m = re.search(NUM + r"\s*(mm|cm)\b", value, re.I)
-    if m:
-        return length_mm(m.group(1).replace(",", "."), m.group(2))
+def agrees(value, metric, kind):
+    """A maker that prints both units must agree with itself: "45 kg (1.0 lb)" is a typo on
+    the page, and neither number is taken (within 10 %)."""
+    if kind == "length":
+        other = inches_mm(value)
+    else:
+        m = re.search(NUM + r"\s*(lb|lbs|pounds|oz)\b", value, re.I)
+        other = num(m.group(1).replace(",", ".")) * KG[m.group(2).lower()] if m and num(m.group(1).replace(",", ".")) else None
+    return other is None or abs(other - metric) <= 0.1 * max(other, metric)
+
+
+def inches_mm(value):
+    """The first inch length a value states, fractions read whole ("10 1/2"" is 10.5 in)."""
     f = FRACTION.search(value)
     if f and int(f.group(3)):
         return round((int(f.group(1)) + int(f.group(2)) / int(f.group(3))) * 25.4, 1)
     m = re.search(r"(?<![\d/])" + NUM + r"\s*(inches|inch|in\b|\"|″|”)", value, re.I)
     return length_mm(m.group(1).replace(",", "."), m.group(2)) if m else None
+
+
+def one_length(value):
+    """The first length a value states: millimetres or centimetres if it gives them
+    (makers often print both), else inches — "10 1/2"" is 10.5 in, never 2 in."""
+    m = re.search(NUM + r"\s*(mm|cm)\b", value, re.I)
+    if m:
+        v = length_mm(m.group(1).replace(",", "."), m.group(2))
+        return v if v and agrees(value, v, "length") else None
+    return inches_mm(value)
 
 
 def read_physical(lines):
@@ -266,8 +325,9 @@ def read_physical(lines):
             m = re.search(NUM + r"\s*(kg|kgs|g|lb|lbs|pounds|oz)\b", value, re.I)
             if m:
                 w = num(m.group(1).replace(",", "."))
-                if w:
-                    phys.setdefault("weight_kg", round(w * KG[m.group(2).lower()], 3))
+                kg = round(w * KG[m.group(2).lower()], 3) if w else None
+                if kg and (m.group(2).lower() not in ("kg", "kgs", "g") or agrees(value, kg, "weight")):
+                    phys.setdefault("weight_kg", kg)
         if key and re.search(r"rack|form factor|size|height|mount", k):
             m = re.search(r"\b([1-9])\s?(RU|U)\b", value)
             if m:
@@ -312,10 +372,13 @@ def squeeze(text):
 
 def names_the_model(raw, url, model):
     """Is this page about THIS model? Its URL path, <title> or <h1> must carry the model —
-    a family page (a KS28 page linked from a KS28 rigging bump) states another part's numbers."""
+    a family page (a KS28 page linked from a KS28 rigging bump) states another part's numbers.
+    A PDF has no title worth the name: its URL or its first lines must carry the model."""
     want = squeeze(model)
     if len(want) < 3:
         return False
+    if is_pdf(url):
+        return want in squeeze(urlparse(url).path) or want in squeeze(" ".join(page_lines(raw)[:15]))
     heads = " ".join(re.findall(r"(?is)<(?:title|h1)\b[^>]*>(.*?)</(?:title|h1)>", raw)[:4])
     return any(want in squeeze(t) for t in (urlparse(url).path, re.sub(r"<[^>]+>", " ", html.unescape(heads))))
 
@@ -350,6 +413,66 @@ def used_ids(sources, known):
     return found
 
 
+# ------------------------------------------------------------------ the maker's own sitemap
+
+def maker_hosts(parts, makers):
+    """maker -> the hosts its parts' own-host links use (most used first) and its portal hosts."""
+    hosts = {}
+    for _path, p in parts.values():
+        marks, portal = maker_marks(p, makers.get(p.get("maker")))
+        media = p.get("media") or {}
+        c = hosts.setdefault(p.get("maker"), Counter())
+        for h in portal:
+            c[h] += 1
+        for u in [media.get("product_page")] + [m.get("url") for m in media.get("manuals") or []]:
+            if u and own_host(u, marks, portal):
+                c[(urlparse(u).hostname or "").lower()] += 1
+    return {m: [h for h, _n in c.most_common(3)] for m, c in hosts.items() if c}
+
+
+def sitemap_urls(host, cache, cap=80):
+    """Every <loc> in a host's sitemaps: robots.txt's Sitemap: lines, else the protocol's /sitemap.xml."""
+    robots = fetch(f"https://{host}/robots.txt", cache, accept="text/plain")
+    todo = re.findall(r"(?im)^\s*sitemap:\s*(\S+)", robots) or [f"https://{host}/sitemap.xml"]
+    seen, locs = set(), []
+    while todo and len(seen) < cap:
+        sm = todo.pop(0)
+        if sm in seen:
+            continue
+        seen.add(sm)
+        body = fetch(sm, cache, accept="application/xml")
+        for loc in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", body):
+            loc = html.unescape(loc)
+            (todo if "<sitemapindex" in body else locs).append(loc)   # an index lists sitemaps, not pages
+    return locs
+
+
+def find_in_sitemaps(parts, makers, cache, want_makers=None, jobs=8):
+    """Fill FOUND: a stub's model as a whole path segment of a URL in its maker's own sitemap."""
+    need = {}
+    for pid, (_path, p) in parts.items():
+        if is_candidate(p) and not candidate_pages(p, makers.get(p.get("maker"))):
+            key = squeeze(p.get("model"))
+            if len(key) >= 4 and (not want_makers or p.get("maker") in want_makers):
+                need.setdefault(p.get("maker"), {}).setdefault(key, []).append(pid)
+    hosts = maker_hosts(parts, makers)
+    tally = Counter()
+
+    def one(maker):
+        return maker, [loc for host in hosts.get(maker, [])[:2] for loc in sitemap_urls(host, cache)]
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:   # one maker per worker
+        for maker, locs in pool.map(one, [m for m in need if hosts.get(m)]):
+            models = need[maker]
+            for loc in locs:
+                for seg in urlparse(loc).path.split("/"):
+                    for pid in models.get(squeeze(re.sub(r"\.(html?|aspx?|php)$", "", seg)), []):
+                        if loc not in FOUND.setdefault(pid, []):
+                            FOUND[pid].append(loc)
+                            tally[maker] += 1
+    return tally
+
+
 def order(parts, makers, used):
     size = Counter(p["maker"] for _path, p in parts.values() if p.get("maker"))
     first = [i for i in used if i in parts and is_candidate(parts[i][1])]
@@ -366,6 +489,8 @@ def enrich(part, found, url, day):
         return None
     extra["sources"] = [SOURCE]
     out = merge(part, extra)  # the stub wins every field it already has
+    if all(out.get(k) == part.get(k) for k in ("physical", "power", "ports")) and SOURCE in (part.get("sources") or []):
+        return None  # read before, nothing new: the part and its note stay as they are
     out["note"] = (f"{out['note']} · " if out.get("note") else "") + \
         f"{', '.join(k for k in found if found[k])} from the maker's page {url} (read {day} by enrich_from_pages.py) — declared, not measured"
     return normalise(out)
@@ -379,9 +504,15 @@ def main(argv=None):
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--cache", default=os.path.join(tempfile.gettempdir(), "apk-bim-enrich-cache"))
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--sitemaps", action="store_true", help="find link-less stubs in their maker's own sitemaps")
+    ap.add_argument("--maker", action="append", help="only these makers (slugs) for --sitemaps")
     a = ap.parse_args(argv)
     os.makedirs(a.cache, exist_ok=True)
     parts, makers = load_library(a.library)
+    if a.sitemaps:
+        found = find_in_sitemaps(parts, makers, a.cache, set(a.maker or []), a.jobs)
+        print(f"sitemaps: {sum(found.values())} model URLs for {len(FOUND)} stubs — " +
+              ", ".join(f"{m} {n}" for m, n in found.most_common(12)))
     stubs = sum(is_candidate(p) for _path, p in parts.values())
     queue = order(parts, makers, used_ids(a.used, parts))
     if a.limit:

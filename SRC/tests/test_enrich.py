@@ -37,6 +37,16 @@ class Enrich(unittest.TestCase):
         self.assertEqual(E.read_physical(["Dimensions: Overall: 18 1/4 x 20 x 30\" (W x D x H)"])["width_mm"], 463.5)
         self.assertEqual(E.one_length('10 1/2" (26.67 cm)'), 266.7)
 
+    def test_a_page_that_disagrees_with_itself_is_not_believed(self):
+        self.assertEqual(E.read_physical(["Net Weight: 45 kg (1.0 lb)"]), {})
+        self.assertEqual(E.read_physical(["Net Weight: 0.45 kg (1.0 lb)"]), {"weight_kg": 0.45})
+        self.assertIsNone(E.one_length("308 mm (21.1 in)"))
+        self.assertEqual(E.one_length("308 mm (12.1 in)"), 308.0)
+
+    def test_a_second_read_with_nothing_new_writes_nothing(self):
+        once = E.enrich(STUB, E.read_page(PAGE), "https://www.acmepro.com/p", "2026-11-05")
+        self.assertIsNone(E.enrich(once, E.read_page(PAGE), "https://www.acmepro.com/p", "2026-11-06"))
+
     def test_a_family_page_is_not_this_part(self):
         self.assertTrue(E.names_the_model(PAGE, "https://www.acmepro.com/x", "RX-100"))
         self.assertFalse(E.names_the_model("<title>KS28 subwoofer</title>", "https://l-acoustics.com/ks28/", "KS28-BUMP"))
@@ -49,6 +59,33 @@ class Enrich(unittest.TestCase):
         self.assertIn("acmepro.com", new["note"])
         self.assertFalse(E.is_candidate(dict(STUB, sources=["edited"])))
         self.assertFalse(E.is_candidate(dict(STUB, stage="declared")))
+
+    def test_a_sitemap_url_counts_only_when_a_segment_is_the_model(self):
+        import tempfile, os
+        from bim.part import dumps
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as cache:
+            lib = os.path.join(root, "acme"); os.makedirs(lib)
+            linked = dict(STUB, id="acme/rx-50", model="RX-50")
+            bare = {k: v for k, v in STUB.items() if k != "media"}
+            for p in (linked, bare):
+                open(os.path.join(lib, p["id"].split("/")[1] + ".bim.json"), "w").write(dumps(p))
+            def fake(url, cache, timeout=20, accept=""):
+                return {"https://www.acmepro.com/robots.txt": "Sitemap: https://www.acmepro.com/sm.xml",
+                        "https://www.acmepro.com/sm.xml": "<urlset><loc>https://www.acmepro.com/products/rx-100</loc>"
+                                                          "<loc>https://www.acmepro.com/products/rx-1000</loc></urlset>"}.get(url, "")
+            real, E.fetch = E.fetch, fake
+            try:
+                E.FOUND.clear()
+                parts, makers = E.load_library(root)
+                E.find_in_sitemaps(parts, makers, cache)
+            finally:
+                E.fetch = real
+            self.assertEqual(E.FOUND, {"acme/rx-100": ["https://www.acmepro.com/products/rx-100"]})
+
+    def test_a_spec_sheet_column_gap_reads_as_key_and_value(self):
+        self.assertEqual(E.spec_line("  Weight        2.5 kg"), "Weight: 2.5 kg")
+        self.assertEqual(E.read_physical([E.spec_line("Net weight      1.2 kg")]), {"weight_kg": 1.2})
+        self.assertEqual(E.spec_line("A sentence with one space"), "A sentence with one space")
 
 
 if __name__ == "__main__":
