@@ -47,6 +47,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, ".."))
 import import_all as A  # noqa: E402
 from bim import part as P  # noqa: E402
+from bim import twin  # noqa: E402  (the part and its IFC twin, both or neither)
 
 LIBRARY = os.environ.get("APK_BIM_LIBRARY") or os.path.join(HERE, "..", "library")
 SOURCE = "symbols-seed"
@@ -223,10 +224,7 @@ def sync(seeds, library, dry_run=False):
                 rec = makers.records.get(part["maker"]) or {"id": part["maker"], "name": part["manufacturer"]}
                 with open(maker_file, "w", encoding="utf-8") as fh:
                     fh.write(json.dumps({"id": part["maker"], "name": rec.get("name") or part["manufacturer"]}, indent=1) + "\n")
-            tmp = path + ".tmp"   # write-then-rename: the server's reload sees it
-            with open(tmp, "w", encoding="utf-8") as fh:
-                fh.write(P.dumps(part))
-            os.replace(tmp, path)
+            twin.write_part(part, path)   # with its IFC twin, each written then renamed: the server's reload sees it
     stages = Counter(p.get("stage") for p in written.values())
     return tally, stages
 
@@ -258,10 +256,7 @@ def relabel(library, dry_run=False):
             continue
         tally[f"{part.get('stage')} -> {new.get('stage')}"] += 1
         if not dry_run:
-            tmp = paths[pid] + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as fh:
-                fh.write(P.dumps(new))
-            os.replace(tmp, paths[pid])
+            twin.write_part(new, paths[pid])
     return tally
 
 

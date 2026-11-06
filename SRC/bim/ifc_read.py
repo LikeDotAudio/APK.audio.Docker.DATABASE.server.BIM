@@ -56,6 +56,7 @@ from dataclasses import dataclass, field
 from . import ifc as W
 from . import ifc_block
 from . import part as P
+from . import port_signal
 from .data import ifc_vocab as V
 
 
@@ -964,7 +965,9 @@ def _fold_row(i, members):
         if pinout and pinout != default_pinout:
             row["pinout"] = pinout
     if isinstance(cable.get("Protocols"), list):
-        row["protocols"] = [str(x) for x in cable["Protocols"]]
+        said = [str(x) for x in cable["Protocols"]]
+        if said != port_signal.derived_protocols(row):   # what the row's own words name is the writer's, not the part's
+            row["protocols"] = said
     for key, prop in (("source_impedance_ohm", "SourceImpedance"), ("input_impedance_ohm", "InputImpedance")):
         if isinstance(term.get(prop), (int, float)):
             row[key] = term[prop]
@@ -1154,12 +1157,36 @@ def _type_part(F, t, library_sets=(), maker=None):
     return part, report
 
 
+def _frame_pairs():
+    """{(ASSEMBLY ENTITY, FRAME ENTITY)} of the mapping's class rules that give a rack its frame."""
+    out = set()
+    for r in V.mapping()["classes"]:
+        fr = r.get("frame") or {}
+        if r.get("entity") and fr.get("entity"):
+            out.add((r["entity"].upper(), fr["entity"].upper()))
+    return out
+
+
+def _is_frame(F, t):
+    """A rack's frame type (ifc.write_frame): aggregated into the assembly type it is the frame of. It is
+    part of that part's file, not a part of its own."""
+    pairs = _frame_pairs()
+    if not any(t.type == fe for _, fe in pairs):
+        return False
+    for rel in referrers(F.f, t.id, "IFCRELAGGREGATES", 5):
+        whole = F.f.by_id.get(_arg(rel, 4).id) if isinstance(_arg(rel, 4), Ref) else None
+        if whole is not None and (whole.type, t.type) in pairs:
+            return True
+    return False
+
+
 def _types(F):
-    """The type objects a file offers: declared in a library, typing an occurrence, or just there."""
+    """The type objects a file offers: declared in a library, typing an occurrence, or just there
+    (not a rack's frame: it belongs to the rack's type)."""
     seen, out = set(), []
     for e in F.f.entities:
         if e.type and e.type not in ("IFCRELDEFINESBYTYPE",) and is_type_object(e.type) and e.id not in seen:
-            if e.type in ("IFCTYPEOBJECT", "IFCPROPERTYSETTEMPLATE"):
+            if e.type in ("IFCTYPEOBJECT", "IFCPROPERTYSETTEMPLATE") or _is_frame(F, e):
                 continue
             seen.add(e.id)
             out.append(e)
@@ -1247,6 +1274,7 @@ CARRIED_GAPS = {
     "labels": "labels past count are not written; trailing labels equal to '<group> <n>' are the writer's own",
     "pinout": "a pinout equal to the connector's default is the default; a one-terminal row's pinout and its contact "
               "labels are one Pinout, read back as labels (the library's spelling)",
+    "derived_protocols": "a port's protocols list equal to the signal-formats ids its own words name is not told apart from them",
     "redundant_type": "an ifc entity / predefined_type / element_type the mapping gives anyway is not restated",
     "port_defaults": "a row without side / domain is written as input / signal; a count that is not a whole number >= 1 is 1",
 }
@@ -1439,6 +1467,9 @@ def _carried_row(i, row, hit):
             r[key] = _plain(float(r[key]))
     if "protocols" in r:
         r["protocols"] = [x for x in r["protocols"] if isinstance(x, str) and x.strip()] if isinstance(r["protocols"], list) else []
+        if r["protocols"] and r["protocols"] == port_signal.derived_protocols(r):
+            r.pop("protocols")   # the writer would say them anyway, so the reader cannot tell them apart
+            hit.add("derived_protocols")
     for k in [k for k in r if k not in ("group", "side", "terminal", "domain", "connector", "signal", "count", "labels",
                                          "face", "block", "card", "connector_as_declared", "pinout", "protocols",
                                          "source_impedance_ohm",

@@ -29,7 +29,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, ".."))
 import import_all as A  # noqa: E402
-from bim.part import dumps, normalise  # noqa: E402
+from bim.part import normalise  # noqa: E402
+from bim import twin  # noqa: E402
 
 LIBRARY = os.environ.get("APK_BIM_LIBRARY") or os.path.join(HERE, "..", "library")
 PROTECTED = ("edited", "device-editor")
@@ -82,12 +83,9 @@ def main(argv=None):
     moved = [p for p in parts if (p.get("category"), p.get("class")) != before[p["id"]]]
     if not a.dry_run:
         for p in moved:
-            # write-then-rename: the server reloads when a maker folder's mtime moves (store._newest),
-            # which an in-place write never does
-            tmp = paths[p["id"]] + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as fh:
-                fh.write(dumps(normalise(p)))
-            os.replace(tmp, paths[p["id"]])
+            # the part and its IFC twin, both or neither, each written then renamed (bim/twin.py): the
+            # server reloads when a maker folder's mtime moves (store._newest), which an in-place write never does
+            twin.write_part(normalise(p), paths[p["id"]])
     left = sum(p.get("category") == "Other" for p in parts)
     print(f"{'would move' if a.dry_run else 'moved'} {len(moved)}: "
           + ", ".join(f"{k} {v}" for k, v in tally.items()) + f"; Other left {left}")

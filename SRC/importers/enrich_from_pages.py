@@ -63,7 +63,8 @@ from urllib.parse import urlparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-from bim.part import dumps, merge, normalise, num  # noqa: E402
+from bim.part import merge, normalise, num  # noqa: E402
+from bim import twin  # noqa: E402  (the part and its IFC twin, both or neither)
 
 LIBRARY = os.environ.get("APK_BIM_LIBRARY") or os.path.join(HERE, "..", "library")
 PROTECTED = ("edited", "device-editor")
@@ -550,12 +551,9 @@ def main(argv=None):
             tally[new["stage"]] += 1
             print(f"  {new['stage']:8} {pid}: " + ", ".join(k for k in ("physical", "power", "ports") if new.get(k)))
             if not a.dry_run:
-                # write-then-rename: the server reloads when a maker folder's mtime moves (store._newest),
-                # which an in-place write never does
-                tmp = path + ".tmp"
-                with open(tmp, "w", encoding="utf-8") as fh:
-                    fh.write(dumps(new))
-                os.replace(tmp, path)
+                # the part and its IFC twin, both or neither, each written then renamed (bim/twin.py): the
+                # server reloads when a maker folder's mtime moves (store._newest)
+                twin.write_part(new, path)
     print(f"{'would write' if a.dry_run else 'wrote'}: " + ", ".join(f"{k} {v}" for k, v in sorted(tally.items())))
     return 0
 

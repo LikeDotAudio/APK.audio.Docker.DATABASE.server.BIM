@@ -39,6 +39,7 @@ from collections import Counter, defaultdict
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 from bim import part as P  # noqa: E402
+from bim import twin  # noqa: E402  (the part and its IFC twin, both or neither)
 
 LIBRARY = os.environ.get("APK_BIM_LIBRARY") or os.path.join(HERE, "..", "library")
 # The family repos sit beside this pod in the tree (PODS/POD.THICK/INSTRUMENTS).
@@ -194,10 +195,7 @@ def fold(instruments, library, dry_run=False):
         changed += 1
         tally["folded"] += 1
         if not dry_run:
-            tmp = paths[pid] + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as fh:
-                fh.write(P.dumps(new))
-            os.replace(tmp, paths[pid])
+            twin.write_part(new, paths[pid])
     return tally, report, written
 
 
@@ -340,10 +338,7 @@ def fold_protocols(plugins, library, seed=BENCH_SEED, dry_run=False, instances=N
                 with open(mk, "w", encoding="utf-8") as fh:
                     fh.write(json.dumps({"id": "protocol", "name": "Protocol", "icon": "📡",
                                          "sector": "One part per protocol: the shared panel, verbs and topics a plugin presents"}, indent=1) + "\n")
-            tmp = path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as fh:
-                fh.write(P.dumps(new))
-            os.replace(tmp, path)
+            twin.write_part(new, path)
     return tally, written
 
 

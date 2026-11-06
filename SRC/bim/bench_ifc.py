@@ -61,7 +61,7 @@ import os
 import re
 from pathlib import Path
 
-from . import ifc, network
+from . import ifc, network, port_signal
 from . import part as P
 from .data import ifc_vocab as V
 
@@ -338,11 +338,12 @@ class _Model:
     def cable_words(self, port, connector, row, gid):
         """Pset_DistributionPortTypeCable from the terminal's own connector, else its type port row's."""
         src = {"connector": connector} if connector else row
-        if not src or not src.get("connector"):
+        cable = ifc.connector_words(src)[0] if src and src.get("connector") else {}
+        said = port_signal.protocols(row, self.port_info.get(port[0], (None, None))[1]) if row else None
+        if said:   # the type row's own list, else the stream ids its words name (bim/port_signal.py)
+            cable["Protocols"] = said
+        if not cable:
             return
-        cable, _ = ifc.connector_words(src)
-        if row and isinstance(row.get("protocols"), list):
-            cable["Protocols"] = [p for p in row["protocols"] if isinstance(p, str) and p.strip()]
         ref = self.W.pset("Pset_DistributionPortTypeCable", list(cable.items()), "ports/" + port[1])
         if ref:
             self.add("IFCRELDEFINESBYPROPERTIES('%s',%s,$,$,(%s),%s)" % (gid("Pset_DistributionPortTypeCable", "rel"), self.oh, port[0], ref))

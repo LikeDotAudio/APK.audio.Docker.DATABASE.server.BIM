@@ -26,7 +26,7 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SRC))
 sys.path.insert(0, str(SRC / "tools" / "ifc"))
-from bim import ifc, ifc_block, part as P  # noqa: E402
+from bim import ifc, ifc_block, part as P, port_signal  # noqa: E402
 from bim.data import ifc_vocab as V  # noqa: E402
 
 try:
@@ -147,8 +147,8 @@ DATA_GAPS = {
     "Powered AV types carry their electrical ratings and heat": _states_ratings,
     "Mains power ports name their connector": _names_connectors({"ELECTRICAL"}),
     "Audio, control and data terminals name their connector": _names_connectors({"AUDIOVISUAL", "CONTROL", "DATA"}),
-    "Network ports list their protocols":
-        lambda part: all(row.get("protocols") for row, _ in _rows(part, {"DATA"})),
+    "Network ports list their protocols":   # its own list, or a signal-formats id its words are exactly
+        lambda part: all(port_signal.protocols(row, "DATA") for row, _ in _rows(part, {"DATA"})),
 }
 
 # the DATA_GAPS specifications FULL is written to pass (it is a DSP: no board, no breaker)
@@ -263,7 +263,9 @@ class Oracle(unittest.TestCase):
         for label, part in self.parts:
             with self.subTest(part=label):
                 f = self.model[label]
-                types = f.by_type("IfcTypeObject")
+                frames = [r.RelatedObjects for r in f.by_type("IfcRelAggregates") if r.RelatingObject.is_a("IfcTypeObject")]
+                frames = {x.id() for objs in frames for x in objs}
+                types = [x for x in f.by_type("IfcTypeObject") if x.id() not in frames]   # a rack's frame is its own
                 self.assertEqual(1, len(types))
                 t = types[0]
                 self.assertEqual(t.GlobalId, ifc.guid("part", part["id"]))

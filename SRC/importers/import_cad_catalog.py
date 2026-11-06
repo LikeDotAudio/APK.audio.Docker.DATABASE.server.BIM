@@ -30,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bim import part as P  # noqa: E402
+from bim import twin  # noqa: E402  (the part and its IFC twin, both or neither)
 
 SETS = {"flow": "Flow", "shop": "Shop", "schematic": "Schematic symbol", "math": "Math & Logic", "adapter": "Adapter"}
 SIDE = {"input": "input", "output": "output", "control": "connection", "power": "supply"}
@@ -78,7 +79,7 @@ def main(argv=None):
             errs = P.problems(part)
             if errs:
                 raise SystemExit(f"{part['id']}: {'; '.join(errs)}")
-            (root / f"{part['model']}.bim.json").write_text(P.dumps(part), "utf-8")
+            twin.write_part(part, root / f"{part['model']}.bim.json")   # and its IFC twin
             n += 1
     print(f"{n} concept entries in {root}")
 

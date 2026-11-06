@@ -19,7 +19,9 @@ The file is a library of one type:
                                 its labels, else '<group> <n>'), each with Pset_DistributionPortCommon.PortNumber,
                                 Pset_DistributionPortTypeCable (ElectricalConnectionType / ConnectionSubtype /
                                 ConnectionGender / ConductorFunction from the closed connector vocabulary,
-                                Protocols where the port lists them) and APK_Terminal (Group, Domain, Side,
+                                Protocols: the port's own list, else the contracts signal-formats ids its
+                                signal / group words are exactly — bim/port_signal.py), APK_Signal (Codec,
+                                Container, MediaFormat words) and APK_Terminal (Group, Domain, Side,
                                 Face, Block, Card, Pinout, PinCount, impedances, levels with their unit)
 
 The type entity and predefined type come from the hub mapping table (contracts/ifc/mapping.json, vendored
@@ -42,6 +44,7 @@ import uuid
 from functools import lru_cache
 
 from . import ifc_block
+from . import port_signal
 from .data import ifc_vocab as V
 
 _B64 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$"
@@ -346,8 +349,9 @@ def write_ports(W, part, type_ref):
         dom = row.get("domain", "signal")
         system = m["system"].get(dom, "SIGNAL") if dom in m["system"] else "SIGNAL"
         cable, term = connector_words(row)
-        if isinstance(row.get("protocols"), list):
-            cable["Protocols"] = [p for p in row["protocols"] if isinstance(p, str) and p.strip()]
+        said = port_signal.protocols(row, system)   # its own list, else the stream ids its words name
+        if said:
+            cable["Protocols"] = said
         labels = row.get("labels") or []
         if isinstance(row.get("pinout"), list) and row["pinout"]:
             term["Pinout"] = row["pinout"]          # the part's own pinout wins
@@ -361,9 +365,10 @@ def write_ports(W, part, type_ref):
             ("SourceImpedance", row.get("source_impedance_ohm")), ("InputImpedance", row.get("input_impedance_ohm")),
             ("NominalLevel", _level(row.get("nominal_level"))), ("MaximumLevel", _level(row.get("maximum_level"))),
         ]
-        row_ports = []
+        row_ports, earthed = [], []
         for name, n in terminals(row, i):
             earth = bool(_earth().search(name or "") or _earth().search(row.get("group") or ""))
+            earthed.append(earth)
             sys_t = m["earthing"]["system"] if earth else system
             flow = m["earthing"]["flow"] if earth else m["flow"].get(side, "NOTDEFINED")
             ref = W.add("IFCDISTRIBUTIONPORT('%s',%s,%s,%s,$,$,$,%s,.%s.,%s)" % (
@@ -374,6 +379,10 @@ def write_ports(W, part, type_ref):
         role = "port/%d" % i
         W.defines(W.pset("Pset_DistributionPortTypeCable", list(cable.items()), role + "/cable"), row_ports, role + "/cable")
         W.defines(W.pset("APK_Terminal", term_props, role + "/apk"), row_ports, role + "/apk")
+        carries = port_signal.signal_props(row, system)
+        live = [r for r, e in zip(row_ports, earthed) if not e]
+        if carries and live:   # codec / container / media format words: APK_Signal (IFC4X3 has none)
+            W.defines(W.pset("APK_Signal", carries, role + "/signal"), live, role + "/signal")
         ports += row_ports
     for n in sorted(by_number):  # PortNumber n is one set, shared by every port numbered n
         role = "portnumber/%d" % n
@@ -480,4 +489,50 @@ def _write_type(W, part, library, t, blk, phys, apk_part):
     type_ref = W.add("%s(%s)" % (entity.upper(), ",".join(attrs.get(a, "$") for a in order)))
     W.add("IFCRELDECLARES('%s',%s,$,$,%s,(%s))" % (guid(pid, "declared"), W.oh, library, type_ref))
     write_ports(W, part, type_ref)
+    if t.get("frame"):
+        write_frame(W, part, library, type_ref, t, phys)
     return type_ref
+
+
+def write_frame(W, part, library, assembly_ref, t, phys):
+    """An equipment rack's empty FRAME (contracts mapping.json class rule 'frame'): the rack part is an
+    IfcElementAssemblyType (what is mounted in it aggregates into the occurrence), and the cabinet itself is
+    the rule's IfcFurnitureType TECHNICALCABINET, aggregated into the assembly type and declared in the same
+    library. It carries the maker's identity and the nominal size (mm, Pset_FurnitureTypeCommon); the body
+    box, weight and APK_Part stay on the assembly, so the part reads back from it alone (ifc_read skips the
+    frame). GlobalId part/<id>/frame. Returns the frame's ref, or None when the rule's entity is not one."""
+    frame = t["frame"]
+    entity = frame.get("entity")
+    sch = ifc_block.schema()["entities"]
+    if entity not in sch:
+        return None
+    pre = frame.get("predefined") or "NOTDEFINED"
+    element_type = frame.get("element_type")
+    if pre not in (sch[entity].get("predefined") or []):
+        pre, element_type = "USERDEFINED", element_type or pre
+    if pre == "USERDEFINED" and not element_type:
+        element_type = t.get("element_type") or "EquipmentRack"
+    pid = part["id"]
+    psets = []
+    for name, props, role in (
+            ("Pset_ManufacturerTypeInformation", [
+                ("Manufacturer", part.get("manufacturer")), ("ModelReference", part.get("model")),
+                ("ModelLabel", part.get("name")), ("ArticleNumber", part.get("part_number"))], "frame/mti"),
+            ("Pset_FurnitureTypeCommon", [
+                ("NominalLength", phys.get("width_mm")), ("NominalDepth", phys.get("depth_mm")),
+                ("NominalHeight", phys.get("height_mm"))], "frame/common")):
+        if applies(entity, pre, name):
+            ref = W.pset(name, props, role)
+            if ref:
+                psets.append(ref)
+    attrs = {
+        "GlobalId": "'%s'" % guid("part", pid, "frame"), "OwnerHistory": W.oh,
+        "Name": s("%s frame" % (part.get("name") or pid)),
+        "Description": s("The empty frame of the rack %s" % pid),
+        "HasPropertySets": "(%s)" % ",".join(psets) if psets else "$", "Tag": s(pid),
+        "ElementType": s(element_type), "PredefinedType": enum(pre), "AssemblyPlace": ".NOTDEFINED.",
+    }
+    ref = W.add("%s(%s)" % (entity.upper(), ",".join(attrs.get(a, "$") for a in sch[entity]["attributes"])))
+    W.add("IFCRELDECLARES('%s',%s,$,$,%s,(%s))" % (guid(pid, "frame", "declared"), W.oh, library, ref))
+    W.add("IFCRELAGGREGATES('%s',%s,'Frame',$,%s,(%s))" % (guid(pid, "frame", "aggregates"), W.oh, assembly_ref, ref))
+    return ref
