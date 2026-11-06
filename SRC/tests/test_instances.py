@@ -64,6 +64,14 @@ class InstanceMemory(unittest.TestCase):
         self.assertEqual(self.lib.get("rigol/ds9999z")["sources"], ["discovered"])
         self.assertEqual(self.lib.get("rigol/ds9999z")["stage"], "stub")
 
+    def test_an_error_queue_reply_is_never_a_device_or_a_part(self):
+        ROSTER[:] = [row("+0", '"No error"', "res:gpib7,6"), row("-113", '"Undefined header"', "res:gpib7,7")]
+        self.reg.records["res:old"] = {"key": "res:old", "make": "-410", "model": '"Query INTERRUPTED"', "died_at": 1}
+        self.reg.poll()
+        self.assertEqual(self.reg.listing()["items"], [])
+        self.assertIsNone(self.reg.resolve("+0", '"No error"'))
+        self.assertIsNone(self.lib.get("plus-0/no-error"))
+
     def test_dies_is_remembered_and_comes_back_the_same(self):
         ROSTER[:] = [row("HEWLETT-PACKARD", "34401A", "usb:A")]
         self.reg.poll()

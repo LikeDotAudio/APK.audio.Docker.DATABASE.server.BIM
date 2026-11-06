@@ -43,6 +43,15 @@ VISA_FAMILY = {"dmm", "oscilloscope", "generator", "lcr", "load", "power", "spec
                "counter", "analyzer", "distortion", "source", "meter"}
 
 
+# A make that is a bare signed integer is an instrument's error-queue code ("+0",
+# "-113", "-410") from an exchange that crossed another — never a maker (ROAD-3539).
+SCPI_CODE = re.compile(r"^\s*[+-]?\d+\s*$")
+
+
+def scpi_error_make(make):
+    return bool(SCPI_CODE.match(str(make or "")))
+
+
 def _key(text):
     return re.sub(r"[^a-z0-9]", "", str(text or "").lower())
 
@@ -91,6 +100,8 @@ class Instances:
         return idx
 
     def resolve(self, make, model, family=None, protocol=None, create=True):
+        if scpi_error_make(make):
+            return None   # an error-queue reply read as an identity: no part, ever
         idx = self._maker_index()
         maker = idx.get(_key(make)) or idx.get(_key(str(make).split()[0] if make else "")) or P.slug(make)
         pid = P.part_id(maker, model)
@@ -137,7 +148,8 @@ class Instances:
                 ident = row.get("identity") or {}
                 make, model = ident.get("make"), ident.get("model")
                 key = identity_key(row)
-                if not (key and make and model) or _key(make) in UNNAMED or _key(model) in UNNAMED:
+                if not (key and make and model) or _key(make) in UNNAMED or _key(model) in UNNAMED \
+                        or scpi_error_make(make):
                     continue  # unidentified: nothing to tie to a part
                 seen.add(key)
                 rec = self.records.get(key) or {"key": key, "first_seen": ident.get("first_seen") or now}
@@ -159,6 +171,8 @@ class Instances:
                 elif not rec.get("died_at"):
                     rec["died_at"] = now
                 self.records[key] = rec
+            for key in [k for k, r in self.records.items() if scpi_error_make(r.get("make"))]:
+                del self.records[key]   # rows filed from an error-queue reply before ROAD-3539
             for key, rec in self.records.items():
                 if key not in seen and not rec.get("died_at"):
                     rec["died_at"] = now   # buried by the engine: remember when we noticed
