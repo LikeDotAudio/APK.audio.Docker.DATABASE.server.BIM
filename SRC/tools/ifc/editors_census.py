@@ -131,7 +131,8 @@ NATIVE_BY_DESIGN = {
 }
 
 _SKIP_DIRS = {"node_modules", "vendor", "dist", "build", "target", "pkg", "test", "tests", "_tests", "__tests__",
-              "coverage", "public", "Documentation", "__pycache__", "venv", "reference"}
+              "coverage", "public", "Documentation", "__pycache__", "venv", "reference",
+              "_next", ".next"}  # Next.js export output (the Crawler's Thin/out/_next): bundles, not the app's source
 _SOURCE = {".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".html", ".vue", ".svelte"}
 _BUNDLE = re.compile(r"(\.min\.|\.test\.|\.spec\.|\.d\.ts$|-[A-Za-z0-9_-]{8}\.(js|css)$)")
 _HOST_SAVE = re.compile(r"\bhost\w*\??\.save\(|connectHost\([^;]*?\)\.save\(|APKSoftapp\??\.save\(")
