@@ -54,7 +54,7 @@ import re
 import threading
 from pathlib import Path
 
-from . import bench_ifc, ifc
+from . import bench_ifc, ifc, network
 
 SCHEMA = "apk.bim.bench/1"
 KINDS = ("assumed", "patched")
@@ -296,9 +296,73 @@ class Bench:
             if hit:
                 inst["live"] = hit
         doc["total"] = len(doc.get("instances", []))
+        self._guids(doc)
         if with_parts:
             doc["parts"] = parts
         return doc
+
+    @staticmethod
+    def _guids(doc):
+        """Every row the pages show carries the IfcGlobalId its bench.ifc twin gives it (network-discovery-7),
+        so a selection in an IFC viewer maps back: instance, terminal, connection (its cable segment when a
+        real cable makes it) and planned system — the same uuid5 roles bench_ifc.py writes."""
+        name = doc.get("name") or "Bench"
+        g = lambda *r: ifc.guid("bench", name, *[str(x) for x in r])  # noqa: E731
+        for inst in doc.get("instances") or []:
+            inst["guid"] = g("inst", inst.get("ref"))
+            for t in inst.get("terminals") or []:
+                t["guid"] = g("inst", inst.get("ref"), "port", t.get("id"))
+        for c in doc.get("connections") or []:
+            c["guid"] = g("conn", c.get("id"), "cable") if bench_ifc.is_cabled(c) else g("conn", c.get("id"))
+        for s in doc.get("systems") or []:
+            s["guid"] = g(*network.guid_roles(s.get("id")))
+
+    # ---- the network plan (bim/network.py) ----------------------------------------
+    def systems(self):
+        with self.lock:
+            doc = {"name": self.doc.get("name"), "systems": json.loads(json.dumps(self.doc.get("systems") or []))}
+        self._guids(doc)
+        return {"total": len(doc["systems"]), "items": doc["systems"]}
+
+    def put_system(self, sid, body):
+        """Save one planned VLAN / subnet / stream; its twin is rewritten with it, both or neither."""
+        with self.lock:
+            row = network.clean(sid, body, self.doc, self._terminal)
+            rows = self.doc.setdefault("systems", [])
+            before = list(rows)
+            old = next((s for s in rows if s.get("id") == sid), None)
+            if old and old.get("kind") == "vlan" and row["kind"] != "vlan" and network.children(self.doc, sid):
+                raise PermissionError(f"{sid} has {', '.join(network.children(self.doc, sid))} under it")
+            if old:
+                rows[rows.index(old)] = row
+            else:
+                rows.append(row)
+            try:
+                self._save()
+            except Exception:
+                rows[:] = before
+                raise
+        return row
+
+    def delete_system(self, sid):
+        with self.lock:
+            rows = self.doc.get("systems") or []
+            old = next((s for s in rows if s.get("id") == sid), None)
+            if not old:
+                return False
+            kids = network.children(self.doc, sid)
+            if kids:
+                raise PermissionError(f"{sid} has {', '.join(kids)} under it: delete or move them first")
+            before = list(rows)
+            rows.remove(old)
+            if not rows:
+                self.doc.pop("systems", None)
+            try:
+                self._save()
+            except Exception:
+                self.doc["systems"] = before
+                raise
+        return True
 
     # ---- a patch, written back -----------------------------------------------
     def _terminal(self, end):

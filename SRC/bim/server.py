@@ -35,6 +35,12 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/bench.ifc                      the stored bench as one IFC4X3_ADD2 model (bim/bench_ifc.py), equal
                                                  to its APK_BIM_STATE/bench.ifc twin once a patch has been written
   GET    /api/bim/site.ifc                       the same model plus every identified registry device (instances.py)
+  GET    /api/bim/site.json                      site.ifc rendered as JSON keyed by GlobalId (bim/site_json.py): spine,
+                                                 types, devices + DATA interfaces, cables, vlans, prefixes, streams —
+                                                 what netbox-sync --from-model and the pages read (no STEP parser)
+  GET    /api/bim/bench/systems                  the network plan (bim/network.py): VLANs, subnets, media streams
+  PUT    /api/bim/bench/systems/<id>             save one {kind: vlan|subnet|stream, ...}; 422 when not a plan, 409
+  DELETE /api/bim/bench/systems/<id>             when it would orphan a subnet / stream under a VLAN
   PUT    /api/bim/bench/connections/<id>         save a patch {a: {ref, pin}, b: {ref, pin}, domain?, why?}; 409
                                                  bench_terminal_in_use when another connection ends a or b
   DELETE /api/bim/bench/connections/<id>         remove a patch (an assumed connection is the seed's, not a patch)
@@ -84,6 +90,7 @@ UI_DIR = Path(__file__).resolve().parent / "ui"
 MAX_BODY = 4 * 1024 * 1024
 PART_RE = re.compile(r"^/parts/([a-z0-9-]+)/([a-z0-9-]+)(\.ifc|\.svg|\.oca|\.json)?$")
 BENCH_CONN_RE = re.compile(r"^/bench/connections/([A-Za-z0-9_.:-]{1,64})$")
+BENCH_SYSTEM_RE = re.compile(r"^/bench/systems/([A-Za-z0-9_.:-]{1,64})$")   # the network plan (bim/network.py)
 SEED = Path(__file__).resolve().parent.parent / "bench" / "seed.bench.json"
 MULTI = ("maker", "category", "class", "stage", "connector", "ru", "id", "source")
 
@@ -182,11 +189,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.instances.listing(states))
         if path == "/bench":
             return self._send(200, self.bench.view(qs.get("parts", ["0"])[0] in ("1", "true")))
-        if path in ("/bench.ifc", "/site.ifc"):
+        if path == "/bench/systems":
+            return self._send(200, self.bench.systems())
+        if path in ("/bench.ifc", "/site.ifc", "/site.json"):
             registry = None
-            if path == "/site.ifc" and self.instances:
+            if path != "/bench.ifc" and self.instances:
                 with self.instances.lock:
                     registry = json.loads(json.dumps(list(self.instances.records.values())))
+            if path == "/site.json":   # the site model as JSON, keyed by GlobalId (bim/site_json.py)
+                from . import site_json
+                return self._send(200, site_json.project(self.bench.ifc(registry)))
             return self._send(200, self.bench.ifc(registry), "application/x-step; charset=utf-8")
         if path == "/instance":
             rec = self.instances.get(qs.get("key", [""])[0]) if self.instances else None
@@ -275,6 +287,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         path, _ = self._route()
+        m = BENCH_SYSTEM_RE.match(path)
+        if m:
+            body = self._json_body()
+            if body is None:
+                return self._error(400, "a system is a JSON object {kind: vlan|subnet|stream, ...}")
+            try:
+                return self._send(200, self.bench.put_system(m.group(1), body))
+            except PermissionError as exc:
+                return self._error(409, str(exc))
+            except ValueError as exc:
+                return self._error(422, str(exc))
         m = BENCH_CONN_RE.match(path)
         if m:
             body = self._json_body()
@@ -367,6 +390,13 @@ class Handler(BaseHTTPRequestHandler):
             if self.instances and self.instances.forget(key):
                 return self._send(200, {"forgotten": key})
             return self._error(404, "no such instance")
+        m = BENCH_SYSTEM_RE.match(path)
+        if m:
+            try:
+                gone = self.bench.delete_system(m.group(1))
+            except PermissionError as exc:
+                return self._error(409, str(exc))
+            return self._send(200, {"deleted": m.group(1)}) if gone else self._error(404, "no such system")
         m = BENCH_CONN_RE.match(path)
         if m:
             try:

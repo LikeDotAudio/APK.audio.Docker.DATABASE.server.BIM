@@ -502,6 +502,50 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_MediaStream": {
+   "applicable": "IfcDistributionSystem",
+   "props": {
+    "BandwidthMbps": [
+     "P_SINGLEVALUE",
+     "IfcReal"
+    ],
+    "Channels": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "Format": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "MulticastGroup": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Redundancy": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Transport": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "UdpPort": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_NetworkPort": {
+   "applicable": "IfcDistributionPort",
+   "props": {
+    "TaggedVlans": [
+     "P_LISTVALUE",
+     "IfcInteger"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Part": {
    "applicable": "IfcElementType",
    "props": {
@@ -656,6 +700,66 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_Subnet": {
+   "applicable": "IfcDistributionSystem",
+   "props": {
+    "Cidr": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "DhcpPoolEnd": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "DhcpPoolStart": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "DnsServers": [
+     "P_LISTVALUE",
+     "IfcLabel"
+    ],
+    "Gateway": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_SurfaceLayout": {
+   "applicable": "IfcUnitaryControlElement,IfcUnitaryControlElementType",
+   "props": {
+    "Columns": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "DeviceId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "FormFactor": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "LayoutHash": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "PlateColour": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Rows": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "SurfaceId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Symmetry": {
    "applicable": "IfcElement,IfcAnnotation",
    "props": {
@@ -776,6 +880,24 @@
     "TerminalId": [
      "P_SINGLEVALUE",
      "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_Vlan": {
+   "applicable": "IfcDistributionSystem",
+   "props": {
+    "AvProfile": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Dscp": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "VlanId": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"

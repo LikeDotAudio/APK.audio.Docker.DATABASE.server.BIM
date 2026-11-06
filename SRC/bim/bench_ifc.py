@@ -37,6 +37,8 @@ an IFC home, and tests/test_bench_ifc.py holds bench_from_ifc(build(doc)) == doc
                     Medium, Domain, Cable*) on the cable. Assumed and wireless links are bare: one
                     IfcRelConnectsPorts, APK_Connection on the a-end port (a relationship takes no Pset)
     instance.group  IfcGroup, one per family, by IfcRelAssignsToGroup
+    plan            the STORED network plan (doc.systems: VLANs, subnets, media streams) is bim/network.py's:
+                    IfcDistributionSystem DATA / IfcDistributionCircuit under one 'Network' system
     systems         DERIVED, never stored: each connected component of one domain (wireless apart) is an
                     IfcDistributionSystem (DATA, AUDIOVISUAL, ...; wireless = COMMUNICATION) holding its
                     devices and cables, Pset_DistributionSystemCommon.Reference = <domain>/<medium>/<hub>,
@@ -59,7 +61,7 @@ import os
 import re
 from pathlib import Path
 
-from . import ifc
+from . import ifc, network
 from . import part as P
 from .data import ifc_vocab as V
 
@@ -188,7 +190,7 @@ def unmapped(doc):
         out += ["%s.cable.%s" % (c.get("id"), k) for k in (c.get("cable") or {}) if k not in CABLE_KEYS]
         for e in ("a", "b"):
             out += ["%s.%s.%s" % (c.get("id"), e, k) for k in (c.get(e) or {}) if k not in ("ref", "pin", "terminal", "port")]
-    return out
+    return out + network.unmapped(doc)
 
 
 def _end_key(end):
@@ -220,6 +222,7 @@ class _Model:
         self.end_port = {}      # (connection index, 'a'|'b') -> port ref
         self.port_info = {}     # port ref -> (flow, system)
         self.groups = {}        # family name -> [occurrence refs]
+        self.pin_port = {}      # (ref, pin) -> its terminal's main port (the network plan's members)
 
     def add(self, text):
         return self.W.add(text)
@@ -397,6 +400,7 @@ class _Model:
             grp = self.add("IFCGROUP('%s',%s,%s,%s,$)" % (self.g("group", name), self.oh, s(name), s("A bench family")))
             self.add("IFCRELASSIGNSTOGROUP('%s',%s,$,$,(%s),$,%s)" % (self.g("group", name, "members"), self.oh, ",".join(refs), grp))
         self.systems(conns)
+        network.emit(self)   # the planned VLANs, subnets and streams (bim/network.py)
         for type_ref, (pid, occs) in self.typed.items():
             if occs:
                 self.add("IFCRELDEFINESBYTYPE('%s',%s,$,$,(%s),%s)" % (
@@ -521,6 +525,7 @@ class _Model:
         row = by_name.get(str(term.get("terminal") or "").casefold()) or by_group.get(term.get("group"))
         flow, system = self.flow_system(term.get("terminal"), term.get("side"), term.get("domain"), term.get("group"))
         main = self.port(gid(), term.get("terminal"), term.get("signal"), flow, system)
+        self.pin_port[(ref, term.get("pin"))] = main
         sheet = term.get("sheet") or {}
         self.sets(main, gid, [
             ("Pset_DistributionPortCommon", [("PortNumber", term.get("index"))]),
@@ -980,4 +985,7 @@ def bench_from_ifc(text):
         else:                 # cable B -> device b
             row["b"] = end(pb)
     doc["connections"] = conns
+    systems = network.read(E, ty, sets, owner, ref_of)
+    if systems:
+        doc["systems"] = systems
     return doc

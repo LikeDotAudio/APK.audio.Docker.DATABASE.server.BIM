@@ -229,6 +229,44 @@ APK = {
         ("MirrorOf", "P_SINGLEVALUE", "IfcInteger", "The placement it is the mirror image of."),
         ("BimRef", "P_SINGLEVALUE", "IfcText", "The BIM reference it was placed from (apk.bim.library@1 ref: part, url, rev), as JSON."),
     ]),
+    # The network plan (IFC-CORE-DELTAS network-discovery-3/4, bim/network.py): a VLAN and a subnet are
+    # IfcDistributionSystem DATA (ObjectType VLAN / SUBNET), a planned media stream an IfcDistributionCircuit.
+    # A nested SUBNET system is APK's convention; IFC has no IP vocabulary. Design values, never identity.
+    "APK_Vlan": ("IfcDistributionSystem", [
+        ("VlanId", "P_SINGLEVALUE", "IfcInteger", "IEEE 802.1Q VLAN id, 1..4094."),
+        ("Dscp", "P_SINGLEVALUE", "IfcInteger", "The DSCP (0..63) the VLAN's AV profile marks its traffic with."),
+        ("AvProfile", "P_SINGLEVALUE", "IfcLabel", "The switch AV profile the VLAN carries (Dante, AES67, ST 2110, control ...)."),
+    ]),
+    "APK_Subnet": ("IfcDistributionSystem", [
+        ("Cidr", "P_SINGLEVALUE", "IfcLabel", "The planned prefix, CIDR notation (10.10.10.0/24). A plan, not an address of a device."),
+        ("Gateway", "P_SINGLEVALUE", "IfcLabel", "The planned gateway address of the prefix."),
+        ("DnsServers", "P_LISTVALUE", "IfcLabel", "The planned DNS servers of the prefix."),
+        ("DhcpPoolStart", "P_SINGLEVALUE", "IfcLabel", "First address of the planned DHCP pool."),
+        ("DhcpPoolEnd", "P_SINGLEVALUE", "IfcLabel", "Last address of the planned DHCP pool."),
+    ]),
+    "APK_MediaStream": ("IfcDistributionSystem", [
+        ("MulticastGroup", "P_SINGLEVALUE", "IfcLabel", "The planned multicast destination group of the flow. Live routing stays AMWA IS-05."),
+        ("UdpPort", "P_SINGLEVALUE", "IfcInteger", "The planned UDP destination port, 1..65535."),
+        ("Format", "P_SINGLEVALUE", "IfcLabel", "The essence format (L24/48k, 1080p59.94 4:2:2 10-bit ...)."),
+        ("Channels", "P_SINGLEVALUE", "IfcInteger", "Audio channels in the flow."),
+        ("BandwidthMbps", "P_SINGLEVALUE", "IfcReal", "Planned bandwidth, Mbit/s."),
+        ("Redundancy", "P_SINGLEVALUE", "IfcLabel", "Single flow, or SMPTE ST 2022-7 hitless pair."),
+        ("Transport", "P_SINGLEVALUE", "IfcLabel", "ST2110-30, ST2110-20, AES67, Dante ... (also the circuit's ObjectType)."),
+    ]),
+    "APK_NetworkPort": ("IfcDistributionPort", [
+        ("TaggedVlans", "P_LISTVALUE", "IfcInteger", "The VLAN ids this port carries 802.1Q-tagged (a trunk); it is in each by IfcRelAssignsToGroup."),
+    ]),
+    # A wall station / control surface (IFC-CORE-DELTAS instruments-7): an IfcUnitaryControlElement (CONTROLPANEL)
+    # on the wall; its button/fader layout stays the SurfaceDesigner's JSON, carried here only by hash.
+    "APK_SurfaceLayout": ("IfcUnitaryControlElement,IfcUnitaryControlElementType", [
+        ("SurfaceId", "P_SINGLEVALUE", "IfcIdentifier", "The SurfaceDesigner surface id."),
+        ("FormFactor", "P_SINGLEVALUE", "IfcLabel", "GANG_1 | GANG_2 | GANG_3 | TABLETOP_8 | RACK_1U."),
+        ("LayoutHash", "P_SINGLEVALUE", "IfcIdentifier", "Content hash of the surface's elements[] (surfaceModel.js layoutHash): the native layout it presents."),
+        ("DeviceId", "P_SINGLEVALUE", "IfcIdentifier", "The station's hardware identity (MAC or serial). Never an IP."),
+        ("Columns", "P_SINGLEVALUE", "IfcInteger", "Layout grid columns."),
+        ("Rows", "P_SINGLEVALUE", "IfcInteger", "Layout grid rows."),
+        ("PlateColour", "P_SINGLEVALUE", "IfcLabel", "Face plate colour."),
+    ]),
     "APK_Rigging": ("IfcElement,IfcElementType", [
         ("SafeWorkingLoad", "P_SINGLEVALUE", "IfcMassMeasure", "Rated safe working load, kg (rigging frames, fly bars, shackles, hoists)."),
         ("WindLoadCoefficient", "P_SINGLEVALUE", "IfcReal", "Drag coefficient Cd for wind-load checks on flown or outdoor elements."),
