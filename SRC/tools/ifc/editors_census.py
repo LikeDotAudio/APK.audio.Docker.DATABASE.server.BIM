@@ -41,7 +41,7 @@ SRC = HERE.parents[1]
 SOFTAPPS = SRC.parents[2] / "POD.THIN" / "Softapps"
 EDITORS = SOFTAPPS / "EDITORS"
 # a page outside EDITORS/ that saves a model too: its group folder under Softapps/ (DATATYPE.KiCad)
-GROUPS = ("EDITORS.", "DATATYPE.")
+GROUPS = ("EDITORS.", "DATATYPE.", "TIME.")
 sys.path.insert(0, str(HERE))
 
 # apk-av.ids specifications every produced file must pass (no library data behind them)
@@ -68,6 +68,8 @@ BY_TEST = {
     "EDITORS.DSPmockUp": (["node", "--test", "test/dspIfc.test.mjs"], "IFC_OUT"),
     "EDITORS.TouchPanelBuilder": (["node", "--test", "tests/touchPanelIfc.test.mjs"], "IFC_OUT"),
     "EDITORS.SnpWrangler": (["node", "--test", "test/snpIfc.test.mjs"], "IFC_OUT"),
+    "DATATYPE.CableLabels": (["node", "--test", "tests/cableIfc.test.mjs"], "IFC_OUT"),
+    "TIME.gantt": (["node", "--test", "tests/projectIfc.test.js"], "IFC_OUT"),
 }
 
 # editor -> an ES module run in the editor's folder that prints one .ifc (its writer, its test's model)

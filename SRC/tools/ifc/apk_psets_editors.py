@@ -33,6 +33,14 @@ apk_psets.APK: (name, TemplateType, measure, description).
   EDITORS.PortalBuddy  js/portalIfc.js: a portal is a drawing device: each end an IfcAnnotation SYMBOL on its
       sheet (APK_SheetSeat.Sheet), its bundled channels IfcDistributionPort (SystemType SIGNAL, no jack
       claimed) joined end to end by IfcRelConnectsPorts once paired. APK_Portal holds the portal's words.
+  DATATYPE.CableLabels  js/cableIfc.js: the cables the labels are for (a label sheet is a view, not the model):
+      each run an IfcCableSegment (Name = Tag = the cable number) typed by its cable type, two end ports joined
+      to the device ports by IfcRelConnectsPorts. APK_CableLabel holds what a label prints that IFC has no
+      word for (the rooms each end is in, as text), the run id and the bus identity a run was started from.
+  TIME.gantt  js/file/projectIfc.js: the project as an IfcWorkSchedule of IfcTask (IfcTaskTime, IfcRelNests,
+      IfcRelSequence); places IfcSpace, tools IfcDistributionElement, crew IfcLaborResource, assigned to the
+      tasks that use them (IfcRelAssignsToProcess). APK_GanttProject / APK_GanttTask / APK_GanttItem hold the
+      project file's own words so Open Model gives the same file back.
 """
 L, ID, R = "IfcLabel", "IfcIdentifier", "IfcReal"
 LEN, POS, FREQ = "IfcLengthMeasure", "IfcPositiveLengthMeasure", "IfcFrequencyMeasure"
@@ -120,6 +128,39 @@ APK_EDITORS = {
         ("Shape", S, L, "Chevron Arrow | Hexagon | Flag: the symbol drawn (on the source end)."),
         ("Direction", S, L, "Source | Destination | Bidirectional: which way the signal runs through the source end."),
         ("Signal", S, L, "The signal the portal carries, as the editor names it (on the source end)."),
+    ]),
+    "APK_CableLabel": ("IfcCableSegment", [
+        ("RunId", S, ID, "The run's id in the label wizard (the cable number is the segment's Name and Tag)."),
+        ("SourceRoom", S, L, "The room code the source end is in, as printed on the label ({sourceRoom})."),
+        ("DestinationRoom", S, L, "The room code the destination end is in ({destinationRoom})."),
+        ("SourceRoomPath", LIST, L, "The source room's full path, outermost first ({sourceRoomPath}: Building > Floor > Room)."),
+        ("DestinationRoomPath", LIST, L, "The destination room's full path, outermost first ({destinationRoomPath})."),
+        ("SourceDeviceId", S, ID, "The discovered device a run was started from: its MAC, serial or agent id as the bus gave it. Never an IP."),
+        ("Extra", S, "IfcText", "The run's other columns (a CSV's own headers) as JSON, so the twin reads back to the same runs."),
+    ]),
+    "APK_GanttProject": ("IfcWorkSchedule", [
+        ("FormatVersion", S, "IfcInteger", "The GANTT project file's formatVersion (project.schema.json)."),
+        ("BaseDate", S, L, "The project's baseDate as written (the waterfall's first start; CreationDate is it as IfcDateTime)."),
+        ("Narrative", S, ID, "The TIME.Narratives id the project names (never a path)."),
+        ("Extra", S, "IfcText", "The project file's other top-level keys (generated stamps ...) as JSON."),
+    ]),
+    "APK_GanttTask": ("IfcTask", [
+        ("List", S, L, "sessions | milestones: the project list the task is from (none: the roots)."),
+        ("LocalId", S, ID, "The task's own id as written (RootID / ParentID / CHILDID / siblingID); Identification is the full WBS id."),
+        ("IdKey", S, L, "Which key held LocalId (RootID, ParentID, CHILDID, siblingID or id)."),
+        ("ChildKey", S, L, "Which key holds its children (parents, children or siblings); the children are its IfcRelNests."),
+        ("Kind", S, L, "The task's type word (summary, event, session, milestone ...); PredefinedType is IFC's for it."),
+        ("Colour", S, L, "The bar colour, #rrggbb."),
+        ("Progress", S, R, "Progress as written, percent (IfcTaskTime.Completion is the ratio, and is absent at 0)."),
+        ("Start", S, L, "The explicit start as written (ScheduleStart is the laid-out start, every task has one)."),
+        ("Duration", S, R, "The duration as written, days (ScheduleDuration is the laid-out one: a summary spans its children)."),
+        ("DependsOn", S, ID, "The WBS id of the task this one depends on, as written (the IfcRelSequence says the same)."),
+        ("Extra", S, "IfcText", "The task's other keys (a session's repeat with its skip dates, a cue's ms ...) as JSON."),
+    ]),
+    "APK_GanttItem": ("IfcSpace,IfcElement,IfcConstructionResource", [
+        ("Colour", S, L, "A crew member's colour, #rrggbb."),
+        ("Quantity", S, "IfcCountMeasure", "How many of the tool the project has (qty)."),
+        ("Extra", S, "IfcText", "The place's / tool's / crew member's other keys as JSON."),
     ]),
 }
 
