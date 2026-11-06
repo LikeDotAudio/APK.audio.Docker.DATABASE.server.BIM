@@ -84,6 +84,30 @@ class InstanceMemory(unittest.TestCase):
         self.assertEqual([r["key"] for r in rows], ["mac:54:60:09:d1:52:ee"])
         self.assertEqual(rows[0]["ids"], ["1c83723c-b497-af18-1e22-f159052ab753"])
 
+    def test_a_presented_instruments_panel_keeps_its_box_online(self):
+        class Panels:
+            shown = []
+            def presented(self, at="Instruments/"):
+                return list(self.shown)
+            def for_instance(self, rec):
+                return None
+        self.reg.panels = Panels()
+        gw = {"key": "mac:00:30:d3:05:70:7e", "mac": "00:30:d3:05:70:7e", "address": "44.44.44.222", "identity": None,
+              "name": "44.44.44.222", "is_online": True, "services": [{"wire": "ping", "name": "0.2 ms"}]}
+        # a box the registry already knew (engine era), and one it never saw
+        self.reg.records["old"] = {"key": "old", "make": "HP", "model": "34401A", "part": "keysight/34401a",
+                                   "resource": "TCPIP0::44.44.44.222::gpib7,22::INSTR", "died_at": 1, "last_seen": 1}
+        Panels.shown = [{"model": "34401A", "type": "DMM", "resource": "TCPIP::44.44.44.222::gpib7,22::INSTR", "serial": ""},
+                        {"model": "34401A", "type": "DMM", "resource": "TCPIP::44.44.44.222::gpib7,23::INSTR", "serial": ""}]
+        ROSTER[:] = [gw]
+        self.reg.poll()
+        online = {r["key"] for r in self.reg.listing()["items"] if r["state"] == "online"}
+        self.assertEqual(online, {"old", "mac:00:30:d3:05:70:7e/gpib7,23"})   # never an IP key
+        Panels.shown = Panels.shown[:1]           # the second box left: its panel was emptied
+        self.reg.poll()
+        states = {r["key"]: r["state"] for r in self.reg.listing()["items"]}
+        self.assertEqual(states, {"old": "online", "mac:00:30:d3:05:70:7e/gpib7,23": "graveyard"})
+
     def test_dies_is_remembered_and_comes_back_the_same(self):
         ROSTER[:] = [row("HEWLETT-PACKARD", "34401A", "usb:A")]
         self.reg.poll()

@@ -121,6 +121,12 @@ class BusPanels:
                     return p
         return None
 
+    def presented(self, at="Instruments/"):
+        """The boxes presenting a panel placed under `at` right now. A presenter
+        empties its retained topic when the box goes, so presented = here (ROAD-3549)."""
+        with self.lock:
+            return [dict(p) for p in self.by_key.values() if any(str(a).startswith(at) for a in p.get("at") or [])]
+
     def models(self):
         """Every model some live device presents a panel for (folded spelling)."""
         with self.lock:

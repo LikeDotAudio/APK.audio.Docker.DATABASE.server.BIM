@@ -42,6 +42,7 @@ import urllib.request
 from pathlib import Path
 
 from . import part as P
+from .panels import visa as P_visa
 
 TRUST_SECS = int(os.environ.get("APK_BIM_TRUST_SECS", "300"))           # nothing unverified for 5 min is trusted
 RECENT_SECS = int(os.environ.get("APK_BIM_RECENT_SECS", str(7 * 86400)))  # "recently graveyarded"
@@ -209,6 +210,7 @@ class Instances:
                 self.records[key] = rec
             for key in [k for k, r in self.records.items() if scpi_error_make(r.get("make"))]:
                 del self.records[key]   # rows filed from an error-queue reply before ROAD-3539
+            self._sight_panels(now, seen, roster if isinstance(roster, list) else [])
             for key, rec in self.records.items():
                 if key not in seen and not rec.get("died_at"):
                     rec["died_at"] = now   # buried by the engine: remember when we noticed
@@ -236,6 +238,63 @@ class Instances:
         elif not rec.get("died_at"):
             rec["died_at"] = now
         self.records[key] = rec
+
+    def _part_by_model(self, model, family=None):
+        """The library part a presented model is: its model or an alias, a part of the
+        panel's family first, then any Test & Measurement part."""
+        want = _key(model)
+        hits = [p for p in self.library.parts.values()
+                if want and want in {_key(m) for m in [p.get("model")] + list(p.get("model_aka") or [])}]
+        for ok in (lambda p: _key(p.get("class")) == _key(family), lambda p: p.get("category") == "Test & Measurement", lambda p: True):
+            pick = [p for p in hits if ok(p)]
+            if pick:
+                return sorted(pick, key=lambda p: (p.get("stage") != "declared", p["id"]))[0]
+        return None
+
+    def _sight_panels(self, now, seen, roster):
+        """A box presenting an Instruments panel is on the bench now (ROAD-3549).
+
+        The engine's roster stopped carrying VISA identities (its rows for the GPIB
+        gateway are a MAC and a ping), so a registry fed by the roster alone buried
+        every instrument while their panels were on the bus. A presented panel is a
+        sighting: it refreshes the record it is (same VISA resource, else same serial
+        and model); a box no record knows is filed by its serial, else by the MAC of the
+        gateway it sits behind plus its bus address — never by an IP alone."""
+        if not self.panels:
+            return
+        macs = {str(r.get("address") or ""): str(r.get("mac") or "").lower() for r in roster if r.get("mac")}
+        by_res = {P_visa(r.get("resource")): k for k, r in self.records.items() if r.get("resource")}
+        for pan in self.panels.presented():
+            model, serial, res = pan.get("model"), str(pan.get("serial") or "").strip(), pan.get("resource")
+            if not model or _key(model) in UNNAMED:
+                continue
+            key = by_res.get(P_visa(res)) if res else None
+            if not key and serial:
+                key = next((k for k, r in self.records.items()
+                            if str(r.get("serial") or "") == serial and _key(r.get("model")) == _key(model)), None)
+            if not key:
+                part = self._part_by_model(model, pan.get("type"))
+                if not part:
+                    continue   # a model the library does not know: no part is made from a panel
+                make = part.get("manufacturer") or ""
+                if serial and serial not in ("0", "N/A") and make:
+                    key = f"serial:{P.slug(make)}:{P.slug(model)}:{serial}"
+                else:
+                    m = re.match(r"^TCPIP0?::([\d.]+)::(gpib\d+,[\d,]+)", str(res or ""), re.I)
+                    mac = macs.get(m.group(1)) if m else None
+                    if not mac:
+                        continue   # nothing but an address to know it by: not filed
+                    key = f"mac:{mac}/{m.group(2).lower()}"
+                rec = self.records.get(key) or {"key": key, "first_seen": now, "make": make, "model": model,
+                                                "part": part["id"]}
+                rec.update({"family": pan.get("type"), "protocol": "visa", "resource": res, "serial": serial or None,
+                            "name": rec.get("name") or f"{make} {model}".strip()})
+                self.records[key] = rec
+            rec = self.records[key]
+            seen.add(key)
+            rec["last_seen"] = max(now, rec.get("last_seen") or 0)
+            rec["died_at"] = None
+            rec["sighted_by"] = "panel"
 
     def poll_nmos(self):
         """The IS-04 registry's devices and nodes, all pages. Registered = alive: the
