@@ -1,0 +1,70 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+"""APK's property sets for the editors' own models saved as IFC (ROAD-3583: every page that saves a model
+writes its .ifc twin through APKSoftapp.saveModel), merged into apk_psets.APK. Same row shape as
+apk_psets.APK: (name, TemplateType, measure, description).
+
+  EDITORS.PanelBuddy / EDITORS.PatchPanel  js/panelIfc.js: a patch panel is an IfcDistributionBoard
+      DISTRIBUTIONFRAME (a wall plate an IfcOutlet AUDIOVISUALOUTLET), its jacks IfcDistributionPort,
+      each endpoint an IfcRelConnectsPorts. APK_Panel holds the editor's layout words; a jack's normalling
+      is added to APK_Terminal.
+  EDITORS.Speaker.Like.audio  js/model/speakerIfc.js: the box is one IfcAudioVisualApplianceType SPEAKER
+      shaped like a BIM loudspeaker part (Pset_ManufacturerTypeInformation, Pset_AudioVisualApplianceTypeSpeaker,
+      APK_LoudspeakerType, the Body box); APK_SpeakerBuild is how it was built on the baffle. A driver is
+      not an appliance of its own, so its figures are tables keyed by the driver's id (only what a driver
+      states is written: a reflex port has no sensitivity).
+"""
+L, ID, R = "IfcLabel", "IfcIdentifier", "IfcReal"
+LEN, POS, FREQ = "IfcLengthMeasure", "IfcPositiveLengthMeasure", "IfcFrequencyMeasure"
+S, LIST, TABLE = "P_SINGLEVALUE", "P_LISTVALUE", "P_TABLEVALUE"
+
+APK_EDITORS = {
+    "APK_Panel": ("IfcDistributionBoard,IfcOutlet", [
+        ("FormFactor", S, L, "rack | wallplate: the panel the editor draws (a rack panel is a DISTRIBUTIONFRAME, a wall plate an outlet)."),
+        ("Layout", S, L, "paired | linear: a patchbay's ports are pairs, port n over port n + PortsPerRow; else one list."),
+        ("PortsPerRow", S, "IfcInteger", "Jacks in one row (a paired panel's pair count)."),
+        ("HardwareType", S, L, "The editor's hardware word for the panel (the BIM part, when one was picked, is the type)."),
+    ]),
+    "APK_SpeakerBuild": ("IfcAudioVisualApplianceType", [
+        ("Kind", S, L, "monitor | main | sub ...: the class of box the editor built."),
+        ("TemplateId", S, ID, "The editor's id for the box (the template it started from)."),
+        ("WallThickness", S, POS, "Cabinet wall thickness, mm (the internal volume is the outer box less two walls each way)."),
+        ("BaffleColour", S, L, "The baffle colour it is drawn in, #rrggbb."),
+        ("DriverIds", LIST, ID, "The drivers and vents on the baffle, in order; the Driver* lists and tables below are keyed by these."),
+        ("DriverRoles", LIST, L, "woofer | mid | tweeter | horn | coax | port, one per DriverIds entry."),
+        ("DriverNames", LIST, L, "Each driver's name, one per DriverIds entry."),
+        ("DriverX", LIST, LEN, "Each driver's centre on the baffle from the centre line, mm, one per DriverIds entry."),
+        ("DriverY", LIST, LEN, "Each driver's centre on the baffle above the cabinet's base, mm, one per DriverIds entry."),
+        ("DriverDiameter", TABLE, ID, "Driver id -> its diameter, mm."),
+        ("DriverMouthWidth", TABLE, ID, "Driver id -> a horn's mouth width, mm."),
+        ("DriverMouthHeight", TABLE, ID, "Driver id -> a horn's mouth height, mm."),
+        ("DriverFrequencyLow", TABLE, ID, "Driver id -> its low corner, Hz."),
+        ("DriverFrequencyHigh", TABLE, ID, "Driver id -> its high corner, Hz."),
+        ("DriverSensitivity", TABLE, ID, "Driver id -> its sensitivity, dB SPL at 1 m for 1 W."),
+        ("DriverPowerHandling", TABLE, ID, "Driver id -> its power handling, W."),
+        ("DriverImpedance", TABLE, ID, "Driver id -> its nominal impedance, ohm."),
+        ("CrossoverFrequencies", LIST, FREQ, "The crossover points, low to high, Hz (APK_LoudspeakerType.CrossoverFrequency is the first)."),
+        ("CrossoverSlopes", LIST, R, "Each crossover's slope, dB per octave, one per CrossoverFrequencies entry."),
+        ("CrossoverTypes", LIST, L, "Each crossover's alignment (Linkwitz-Riley, Butterworth ...), one per CrossoverFrequencies entry."),
+    ]),
+}
+
+# Sets declared elsewhere that an editor adds to: their applicability and properties are ADDED to.
+APK_EDITORS_EXTEND = {
+    "APK_Terminal": ("IfcDistributionPort", [
+        ("Normalling", S, L, "A patch-bay jack: half | full | none | parallel ..., how it is normalled to its pair's other jack."),
+    ]),
+}
+
+# P_TABLEVALUE: the measure of the DEFINED values (IfcSimplePropertyTemplate.SecondaryMeasureType); the
+# row's measure is the defining one (the driver's id).
+SECONDARY = {
+    ("APK_SpeakerBuild", "DriverDiameter"): POS,
+    ("APK_SpeakerBuild", "DriverMouthWidth"): POS,
+    ("APK_SpeakerBuild", "DriverMouthHeight"): POS,
+    ("APK_SpeakerBuild", "DriverFrequencyLow"): FREQ,
+    ("APK_SpeakerBuild", "DriverFrequencyHigh"): FREQ,
+    ("APK_SpeakerBuild", "DriverSensitivity"): "IfcSoundPressureLevelMeasure",
+    ("APK_SpeakerBuild", "DriverPowerHandling"): "IfcPowerMeasure",
+    ("APK_SpeakerBuild", "DriverImpedance"): "IfcElectricResistanceMeasure",
+}

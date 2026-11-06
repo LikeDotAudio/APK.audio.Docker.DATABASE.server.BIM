@@ -301,6 +301,14 @@ _p, _q = _power_sets()
 APK.update(_p)
 QTO.update(_q)
 
+_editors = _module("apk_psets_editors")  # what the editors write and no other module declares (ROAD-3582 r3)
+APK.update(_editors.APK_EDITORS)
+for _name, (_applies, _props) in _editors.APK_EDITORS_EXTEND.items():  # sets the editors add to
+    _was_applies, _was_props = APK[_name]
+    _have = {row[0] for row in _was_props}
+    APK[_name] = (",".join(dict.fromkeys(_was_applies.split(",") + _applies.split(","))),
+                  _was_props + [row for row in _props if row[0] not in _have])
+
 _acoustic = _module("apk_psets_acoustic")
 APK.update(_acoustic.APK_ACOUSTIC)
 for _name, (_applies, _props) in _acoustic.APK_ACOUSTIC_EXTEND.items():  # sets the room adds to
@@ -309,6 +317,7 @@ for _name, (_applies, _props) in _acoustic.APK_ACOUSTIC_EXTEND.items():  # sets 
     APK[_name] = (",".join(dict.fromkeys(_was_applies.split(",") + _applies.split(","))),
                   _was_props + [row for row in _props if row[0] not in _have])
 SECONDARY = dict(_acoustic.SECONDARY)  # (set, property) -> a P_TABLEVALUE's SecondaryMeasureType
+SECONDARY.update(getattr(_editors, "SECONDARY", {}))  # the editors' tables (apk_psets_editors.py)
 
 _schematic = _module("apk_psets_schematic")  # the CAD's Flow schematic (cad-6)
 APK.update(_schematic.APK_SCHEMATIC)
