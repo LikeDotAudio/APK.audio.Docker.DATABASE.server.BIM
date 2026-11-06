@@ -47,6 +47,12 @@ the device presents (its family template's frames, verbatim), the protocols it s
 (the model's KOMAND set, a plugin's verbs, its bus topics) and its roles. contracts
 src/bim-part.ts is the schema; `problems()` below is the server's own check of it.
 
+A PART IS PRICE-FREE (owner 2026-11-06, ROAD-3598 answer 4): cost is project data. A unit price, a
+quote, a currency live in the BOM block (EDITORS.BOM apk.bom/2 `prices`, written out as the IfcCostSchedule
+of its .ifc twin), never in the library. `problems()` refuses a part with a price key anywhere in it
+(PRICE_KEY) or an IfcMonetaryMeasure in its IFC block; the importers already drop them
+(importers/import_all.py FORBIDDEN_KEY / scrub).
+
 Every dimension is millimetres (the CAD rule), weight kilograms, power watts.
 A field nobody knows is ABSENT, never null and never 0 — "unknown" and "zero"
 are different answers and the store must not blur them.
@@ -148,6 +154,9 @@ PART_ID = re.compile(r"^[a-z0-9-]+/[a-z0-9-]+$")
 # House rule: every screw is square-drive (Robertson). Any other drive word on a screw is refused.
 SCREW_DRIVE = re.compile(r"robertson|square", re.I)
 NOT_SQUARE = re.compile(r"phillips|pozi|slot|flat[- ]?blade|torx|hex|allen|tri[- ]?wing|spanner", re.I)
+# A key naming money never belongs in a part (the module header: cost is the BOM block's).
+PRICE_KEY = re.compile(r"msrp|price|pricing|cost|currency", re.I)
+MONETARY = "IfcMonetaryMeasure"
 
 
 def normalise_assembly(lines):
@@ -196,6 +205,26 @@ def assembly_problems(part):
         if "place" in line and line["place"] not in ASSEMBLY_PLACES:
             out.append(f"assembly[{i}].place must be one of {', '.join(ASSEMBLY_PLACES)}")
     return out
+
+
+def price_problems(part):
+    """Where a part carries money — a PRICE_KEY anywhere in it, or an IfcMonetaryMeasure value."""
+    found = []
+
+    def walk(o, path):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if PRICE_KEY.search(str(k)):
+                    found.append(f"{path}{k}")
+                walk(v, f"{path}{k}.")
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                walk(v, f"{path}{i}.")
+        elif o == MONETARY:
+            found.append(f"{path.rstrip('.')} = {MONETARY}")
+
+    walk(part, "")
+    return [f"a part is price-free (cost lives in the BOM block): {where}" for where in found]
 
 
 def screw_problems(part):
@@ -326,6 +355,7 @@ def problems(part):
     if part.get("ifc") is not None:
         out += ifc_block.problems(part["ifc"])
     out += assembly_problems(part)
+    out += price_problems(part)
     if not out:
         out += screw_problems(part)
     for role in part.get("roles") or []:

@@ -19,6 +19,10 @@ Counts (allocated / total), a stream's status, IS-05 activations, IS-07 events a
 derived and are never stored here. A CIDR, a gateway or a multicast group is a DESIGN value of the plan,
 never the identity of a device (identity stays serial / MAC / NMOS id).
 
+NATIVE STORE, IFC PROJECTION (owner 2026-11-06, ROAD-3598 answer 6): these rows ARE the plan, stored in
+bench.json; bench.ifc is projected from them on every write and is never loaded as the store (a twin edited
+or lost changes no plan; tests/test_data_policy.py). read() is the import of a model, not the store.
+
 THE IFC (emit(), called by bench_ifc._Model.build; read(), by bench_ifc.bench_from_ifc — lossless):
 
     IfcDistributionSystem 'Network' (DATA, ObjectType 'SITE NETWORK') ─IfcRelServicesBuildings─▶ IfcBuilding

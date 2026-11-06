@@ -20,7 +20,9 @@ Rust netbox-sync (`--from-model`), a browser page — sees the model, not a seco
 
 Interfaces are a device's ports with SystemType DATA (a fan-out port folds into the terminal it fans out
 of). `device_id` is APK_Identity.DeviceId — only ever serial-based (contracts src/ifc-identity.ts); a
-device without one has none here, and a consumer names it by its GlobalId. Nothing live is in it
+device without one has none here. A device's `name` is its BIM instance name, and that is what NetBox
+calls it (owner 2026-11-06, ROAD-3598: netbox-sync --from-model names a device by it, then by
+`device_id`, then by its GlobalId, and finds its row by the GlobalId). Nothing live is in it
 (address, state, last seen): the model never holds them.
 """
 from . import ifc_read as R
