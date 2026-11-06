@@ -45,6 +45,9 @@ BY_TEST = {
     "EDITORS.RACI": (["node", "--test", "tests/raciIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.PowerChain": (["node", "--test", "test/powerIfc.test.mjs"], "APK_IFC_PYTHON"),
     "EDITORS.Acoustic.Like.audio": (["node", "--test", "tests/ifc.test.mjs"], "APK_IFC_PYTHON"),
+    "EDITORS.Crosspoint": (["node", "--test", "tests/crosspointIfc.test.mjs"], "IFC_OUT"),
+    "EDITORS.DSPmockUp": (["node", "--test", "test/dspIfc.test.mjs"], "IFC_OUT"),
+    "EDITORS.TouchPanelBuilder": (["node", "--test", "tests/touchPanelIfc.test.mjs"], "IFC_OUT"),
 }
 
 # editor -> an ES module run in the editor's folder that prints one .ifc (its writer, its test's model)

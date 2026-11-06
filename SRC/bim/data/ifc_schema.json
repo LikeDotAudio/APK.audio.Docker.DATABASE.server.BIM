@@ -624,6 +624,16 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_CrosspointRoute": {
+   "applicable": "IfcDistributionPort",
+   "props": {
+    "RoutedFrom": [
+     "P_LISTVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_DrawingSheet": {
    "applicable": "IfcAnnotation",
    "props": {
@@ -662,6 +672,76 @@
     "Width": [
      "P_SINGLEVALUE",
      "IfcPositiveLengthMeasure"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_DspChain": {
+   "applicable": "IfcAudioVisualAppliance",
+   "props": {
+    "ModelId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "ProgrammingLabour": [
+     "P_SINGLEVALUE",
+     "IfcTimeMeasure"
+    ],
+    "StageBands": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "StageBypassed": [
+     "P_LISTVALUE",
+     "IfcBoolean"
+    ],
+    "StageDelay": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "StageEchoReturnLoss": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "StageFrequency": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "StageGain": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "StageIds": [
+     "P_LISTVALUE",
+     "IfcIdentifier"
+    ],
+    "StageLabels": [
+     "P_LISTVALUE",
+     "IfcLabel"
+    ],
+    "StageMuted": [
+     "P_LISTVALUE",
+     "IfcBoolean"
+    ],
+    "StagePriority": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "StageRoutes": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "StageThreshold": [
+     "P_TABLEVALUE",
+     "IfcIdentifier"
+    ],
+    "StageTypes": [
+     "P_LISTVALUE",
+     "IfcLabel"
+    ],
+    "TotalLabour": [
+     "P_SINGLEVALUE",
+     "IfcTimeMeasure"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
@@ -2195,6 +2275,48 @@
     "TerminalId": [
      "P_SINGLEVALUE",
      "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_TouchPanelLayout": {
+   "applicable": "IfcUnitaryControlElement",
+   "props": {
+    "Controls": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "DeviceId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "LayoutHash": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Pages": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "PanelId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "ResolutionHeight": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "ResolutionWidth": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "ScreenPreset": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Theme": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"

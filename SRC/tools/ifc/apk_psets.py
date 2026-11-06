@@ -336,6 +336,9 @@ for _name, (_applies, _props) in _acoustic.APK_ACOUSTIC_EXTEND.items():  # sets 
                   _was_props + [row for row in _props if row[0] not in _have])
 SECONDARY = dict(_acoustic.SECONDARY)  # (set, property) -> a P_TABLEVALUE's SecondaryMeasureType
 SECONDARY.update(getattr(_editors, "SECONDARY", {}))  # the editors' tables (apk_psets_editors.py)
+_control = _module("apk_psets_control")  # Crosspoint, DSPmockUp, TouchPanelBuilder (ROAD-3583)
+APK.update(_control.APK_CONTROL)
+SECONDARY.update(_control.SECONDARY)
 
 _schematic = _module("apk_psets_schematic")  # the CAD's Flow schematic (cad-6)
 APK.update(_schematic.APK_SCHEMATIC)
