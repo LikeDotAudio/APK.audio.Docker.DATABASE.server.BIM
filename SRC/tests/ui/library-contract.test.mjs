@@ -74,3 +74,19 @@ test('where the app is, and the iframe address a filter makes', () => {
     assert.strictEqual(u.searchParams.get('q'), '34401');
     assert.strictEqual(u.searchParams.get('f_connector'), 'BNC,GPIB');
 });
+
+test('the bench\'s boxes of a part, and opening one\'s own panel (ROAD-3596)', async () => {
+    const was = globalThis.fetch;
+    const asked = [];
+    globalThis.fetch = async (url) => { asked.push(url); return { ok: true, json: async () => ({ items: [
+        { name: 'dmm-2', state: 'offline', panel: { prefix: 'p2' } },
+        { name: 'dmm-1', state: 'online', panel: { prefix: 'APK.audio/Gui/Panels/dmm-1' } }] }) }; };
+    try {
+        const live = await L.liveDevices('keysight/34401a', 'http://bench:8080/api/bim/');
+        assert.strictEqual(asked[0], 'http://bench:8080/api/bim/parts/keysight/34401a/live');
+        assert.strictEqual(live.length, 2);
+        assert.strictEqual((await L.defaultGuiFor('keysight/34401a', 'http://bench:8080/api/bim')).name, 'dmm-1');
+        assert.deepStrictEqual(await L.liveDevices('keysight/34401a', ''), [], 'no API (a static site): none');
+    } finally { globalThis.fetch = was; }
+    assert.strictEqual(L.openDefaultGui({ name: 'x' }), false, 'no panel, nothing to open');
+});

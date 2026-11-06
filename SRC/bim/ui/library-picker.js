@@ -27,6 +27,8 @@
    build_os_manifests.py). Loaded from there, or when 8160 does not answer its health
    probe, it opens that copy, which reads the snapshot files beside it; set
    APKLibrary.base (or window.APK_LIBRARY_BASE before loading) to point elsewhere.
+   The bench's boxes of a part and their own panels (what the retired /api/bim/ui/picker.js
+   carried): APKLibrary.liveDevices(partId) / defaultGuiFor(partId) / openDefaultGui(device).
    The contract is ./contract/library@1/ (schema + samples, validated by its test).
    No dependencies; a classic script (works as a module import too: it sets the global). */
 (function (root) {
@@ -242,8 +244,45 @@ iframe{flex:1;border:0;background:#111}
         })();
     }
 
+    /* THE BENCH'S BOXES OF A PART (ROAD-3596, from the retired /api/bim/ui/picker.js).
+       Connected + discovered + known + presenting a panel: go for it. Live boxes are the
+       bench's, not the library's: they come from BIM's /api/bim on THIS page's origin (the
+       gateway, :8080's proxy) — APK_BIM_API or API.api moves it. No API (a static site): []. */
+    function apiBase() {
+        if (root.APK_BIM_API) return String(root.APK_BIM_API).replace(/\/$/, '');
+        const loc = root.location;
+        return loc && /^https?:$/.test(loc.protocol || '') ? `${loc.origin}/api/bim` : '';
+    }
+    /** The bench's devices of a part, online first, each with `panel` (its default GUI) or null. */
+    async function liveDevices(partId, api) {
+        const base = (api || API.api || '').replace(/\/$/, '');
+        if (!base || !partId) return [];
+        try {
+            const r = await fetch(`${base}/parts/${partId}/live`, { cache: 'no-store' });
+            if (!r.ok) return [];
+            const body = await r.json();
+            return Array.isArray(body.items) ? body.items : [];
+        } catch (_) { return []; }
+    }
+    /** The first ONLINE device of a part that presents a panel, or null. */
+    async function defaultGuiFor(partId, api) {
+        return (await liveDevices(partId, api)).find((d) => d && d.state === 'online' && d.panel && d.panel.prefix) || null;
+    }
+    /** Open a device's own panel in the OS shell (OS/Apps/Frames/go-to-device). False outside the shell. */
+    function openDefaultGui(device, label) {
+        const panel = (device && device.panel) || device;
+        if (!panel || !panel.prefix) return false;
+        const shell = root.top && root.top !== root ? root.top : (root.opener || null);
+        if (!shell) return false;
+        shell.postMessage({ apkos: 'device', action: 'open-console', prefix: panel.prefix,
+                            label: label || (device && device.name) || panel.model }, '*');
+        return true;
+    }
+
     const API = {
         PROTOCOL, MIME, PUBLIC,
+        api: apiBase(),
+        liveDevices, defaultGuiFor, openDefaultGui,
         base: root.APK_LIBRARY_BASE || baseOf(script),
         fallback: PUBLIC,
         pick, dragSource, readDrop, carries,
