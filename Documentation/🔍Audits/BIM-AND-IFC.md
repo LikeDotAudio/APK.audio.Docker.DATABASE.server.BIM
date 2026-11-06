@@ -4,6 +4,29 @@ Audit, 2026-11-06, against `SRC/bim/part.py`, `SRC/bim/ifc.py` and the 18,678 pa
 
 ← [Audits](INDEX.md)
 
+> **Target schema: ISO 16739-1:2024 — *Industry Foundation Classes (IFC) for data sharing in the
+> construction and facility management industries — Part 1: Data schema* = IFC4.3, schema id
+> `IFC4X3_ADD2`** (owner, 2026-11-06). The body below was first checked against IFC4 ADD2 TC1
+> (ISO 16739-1:2018). Where the 2024 schema differs, the table below wins. All of it was checked with
+> IfcOpenShell's `IFC4X3_ADD2` schema and Pset templates.
+>
+> | Item | IFC4 (2018) | **IFC4X3_ADD2 (2024)** |
+> |---|---|---|
+> | `Pset_ElectricalDeviceCommon` | occurrences only, no power | applies to **types too**, and adds **`NominalPowerConsumption`, `Power`, `HeatDissipation`, `NumberOfPowerSupplyPorts`, `EarthingStyle`**. Device watts and heat now have ISO names, so the "no power property" and "heat has no word" notes below are void |
+> | `Pset_DistributionPortTypeCable` | `ConnectionType` | renamed **`ElectricalConnectionType`**, adds `HasConnector`, `IsWelded` |
+> | `Pset_DistributionPortCommon` | `ColorCode` | **`ColourCode`** (+ `PortNumber`) |
+> | `Pset_ManufacturerTypeInformation` | IfcElement | applies to **IfcElementType** too (the part = type), adds `OperationalDocument`, `SafetyDocument`, `PerformanceCertificate` |
+> | `Pset_ManufacturerOccurrence` | | adds `ManufacturingDate` |
+> | `Qto_AudioVisualApplianceBaseQuantities` · `GrossWeight` | occurrence | type too |
+> | `IfcAudioVisualApplianceTypeEnum` | | adds `RECORDINGEQUIPMENT`, `COMMUNICATIONTERMINAL` |
+> | `IfcCommunicationsApplianceTypeEnum` | | adds `IPNETWORKEQUIPMENT`, `TRANSITIONCOMPONENT`, `OPTICALNETWORKUNIT`, … |
+> | `IfcDistributionPortTypeEnum` | CABLE … | adds **`WIRELESS`** (RF links, Wi-Fi, wireless mics) |
+> | `IfcDiscreteAccessoryTypeEnum` | BRACKET … | adds **`SOUNDABSORPTION`**, `CABLEARRANGER`, `LOCK` |
+> | `IfcDistributionSystemEnum` | | adds `MONITORINGSYSTEM`, `FIXEDTRANSMISSIONNETWORK`, `MOBILENETWORK` |
+> | `IfcFlowDirectionEnum`, `IfcDistributionPort`, `IfcElementAssembly`, `IfcRelConnectsPorts` attributes | | unchanged |
+>
+> `ifc.py` writes `FILE_SCHEMA(('IFC4'))` today. The target is `FILE_SCHEMA(('IFC4X3_ADD2'))`.
+
 ## What BIM means in this project
 
 **BIM (Building Information Modeling)** usually means a 3D building model whose objects carry data. Here
