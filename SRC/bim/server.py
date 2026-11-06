@@ -35,7 +35,8 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/bench.ifc                      the stored bench as one IFC4X3_ADD2 model (bim/bench_ifc.py), equal
                                                  to its APK_BIM_STATE/bench.ifc twin once a patch has been written
   GET    /api/bim/site.ifc                       the same model plus every identified registry device (instances.py)
-  PUT    /api/bim/bench/connections/<id>         save a patch {a: {ref, pin}, b: {ref, pin}, domain?, why?}
+  PUT    /api/bim/bench/connections/<id>         save a patch {a: {ref, pin}, b: {ref, pin}, domain?, why?}; 409
+                                                 bench_terminal_in_use when another connection ends a or b
   DELETE /api/bim/bench/connections/<id>         remove a patch (an assumed connection is the seed's, not a patch)
   PUT    /api/bim/parts/<maker>/<model>          save (validated; id must match the path)
   PUT    /api/bim/parts/<maker>/<model>.ifc      IFC IN (bim/ifc_read.py): the body is an IFC file; its type (the one
@@ -281,8 +282,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(400, "a patch is a JSON object {a: {ref, pin}, b: {ref, pin}}")
             try:
                 return self._send(200, self.bench.put_connection(m.group(1), body))
-            except PermissionError as exc:
-                return self._error(409, str(exc))
+            except PermissionError as exc:   # an assumed row, or a terminal already used (bench.TerminalInUse)
+                return self._error(409, str(exc), getattr(exc, "code", None))
             except ValueError as exc:
                 return self._error(422, str(exc))
         m = PART_RE.match(path)

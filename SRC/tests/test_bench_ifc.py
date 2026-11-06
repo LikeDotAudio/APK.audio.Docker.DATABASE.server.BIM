@@ -94,6 +94,18 @@ def audio_pair(doc):
     return {"ref": a[0], "pin": a[1]["pin"]}, {"ref": b[0], "pin": b[1]["pin"]}
 
 
+def free_declared_port(doc):
+    """{ref, port}: a port an instance's part declares, the instance never showed, and no connection ends."""
+    used = {B._end_key(c[e]) for c in doc["connections"] for e in ("a", "b")}
+    for inst in doc["instances"]:
+        shown = {t.get("terminal") for t in inst["terminals"]}
+        for n, row in enumerate((library().get(inst["part"]) or {}).get("ports") or []):
+            for name, _ in B.ifc.terminals(row, n):
+                if name not in shown and ("port", inst["ref"], name) not in used:
+                    return {"ref": inst["ref"], "port": name}
+    raise AssertionError("the seed has no free declared port")
+
+
 class BenchIfc(unittest.TestCase):
     """Standard library only: the projection, its reader and the twin."""
 
@@ -151,6 +163,35 @@ class BenchIfc(unittest.TestCase):
         _, lost = B.report(bad, library())
         self.assertEqual(lost, [("U1.identity.mac", "an address is never identity")])
 
+    def test_sheet_seats_are_annotations_on_their_occurrence(self):
+        doc = seed()
+        E = entities(B.build(doc, library()))
+        sets = psets(E)
+        occ_of = {E[o].args[7]: o for o, s in sets.items() if "APK_BenchInstance" in s}
+        for o in occ_of.values():
+            self.assertFalse({"SheetX", "SheetY", "SheetWidth", "SheetHeight"} & set(sets[o]["APK_BenchInstance"]))
+        seats = {}
+        for e in E.values():
+            if e.type == "IFCRELASSIGNSTOPRODUCT":
+                for a in e.args[4]:
+                    self.assertEqual(E[a.id].type, "IFCANNOTATION")
+                    seats.setdefault(e.args[6].id, []).append(a.id)
+        with_sheet = [i for i in doc["instances"] if i.get("sheet")]
+        self.assertEqual(sum(len(v) for v in seats.values()), len(with_sheet))
+        for inst in with_sheet:
+            (ann,) = seats[occ_of[inst["ref"]]]
+            seat = sets[ann]["APK_SheetSeat"]
+            self.assertEqual(seat, {"Sheet": "Bench", "Width": inst["sheet"]["w"], "Height": inst["sheet"]["h"]})
+            at = E[E[E[ann].args[5].id].args[1].id]
+            self.assertEqual(B._plain(E[at.args[0].id].args[0]), [inst["sheet"]["x"], inst["sheet"]["y"], 0.0])
+        ctx = [e for e in E.values() if e.type == "IFCGEOMETRICREPRESENTATIONSUBCONTEXT" and e.args[0] == "Annotation"]
+        self.assertEqual([(c.args[1], c.args[8].value) for c in ctx], [("Plan", "GRAPH_VIEW")])
+        # a seat with no place cannot be written, and says so
+        bad = json.loads(json.dumps(doc))
+        bad["instances"][0]["sheet"] = {"w": 10}
+        _, lost = B.report(bad, library())
+        self.assertEqual([w for w, _ in lost], ["U1.sheet"])
+
     def test_groups_and_derived_systems(self):
         doc = seed()
         E = entities(B.build(doc, library()))
@@ -191,12 +232,15 @@ class BenchIfc(unittest.TestCase):
             rels = [e for e in E.values() if e.type == "IFCRELCONNECTSPORTS" and e.args[2] == "Bench:X1"]
             self.assertEqual(len(rels), 2)
             self.assertEqual(psets(E)[cables[0].id]["Qto_CableSegmentBaseQuantities"], {"Length": 1500.0})
-            # a declared part port the instance never showed can be patched too
-            port_end = next(c["a"] for c in bench.doc["connections"] if c["a"].get("port"))
+            # a declared part port the instance never showed can be patched too — a free one (one cable per terminal)
             free = next({"ref": i["ref"], "pin": t["pin"]} for i in bench.doc["instances"] for t in i["terminals"]
                         if t["domain"] == "network" and i["ref"] not in ("U106", "U107")
                         and not any(B._end_key(c[e]) == ("pin", i["ref"], t["pin"]) for c in bench.doc["connections"] for e in "ab"))
-            bench.put_connection("Bench:X2", {"a": dict(port_end), "b": free, "domain": "network", "medium": "wireless"})
+            used_port = next(c["a"] for c in bench.doc["connections"] if c["a"].get("port"))
+            with self.assertRaises(PermissionError):
+                bench.put_connection("Bench:X2", {"a": dict(used_port), "b": free, "domain": "network"})
+            port_end = free_declared_port(bench.doc)
+            bench.put_connection("Bench:X2", {"a": port_end, "b": free, "domain": "network", "medium": "wireless"})
             state = json.loads(Path(tmp, "bench.json").read_text("utf-8"))
             self.assertEqual(B.bench_from_ifc(Path(tmp, "bench.ifc").read_text("utf-8")), state)
             with self.assertRaises(ValueError):
@@ -303,6 +347,20 @@ class BenchIfcOracle(unittest.TestCase):
             node = node.Decomposes[0].RelatingObject
             chain.append(node.is_a())
         self.assertEqual(chain, ["IfcBuildingStorey", "IfcBuilding", "IfcSite", "IfcProject"])
+
+    def test_seats_are_graph_view_annotations_assigned_to_their_occurrence(self):
+        anns = self.f.by_type("IfcAnnotation")
+        self.assertEqual(len(anns), sum(1 for i in self.doc["instances"] if i.get("sheet")))
+        for ann in anns:
+            (rel,) = [r for r in ann.HasAssignments if r.is_a("IfcRelAssignsToProduct")]
+            self.assertEqual(rel.RelatingProduct.Tag, ann.Name)
+            self.assertEqual(ann.ContainedInStructure, ())   # the space contains devices and cables only
+            self.assertEqual(ann.ObjectPlacement.PlacementRelTo.PlacesObject[0].is_a(), "IfcSpace")
+            for rep in ann.Representation.Representations:
+                ctx = rep.ContextOfItems
+                self.assertEqual((ctx.ContextIdentifier, ctx.ContextType, ctx.TargetView), ("Annotation", "Plan", "GRAPH_VIEW"))
+        for occ in self.f.by_type("IfcElement"):
+            self.assertIsNone(occ.ObjectPlacement)   # its room position, not the sheet seat
 
     def test_a_wirelist_query_gives_back_every_connection(self):
         U = ifcopenshell.util.system

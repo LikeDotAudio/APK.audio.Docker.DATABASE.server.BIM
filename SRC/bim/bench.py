@@ -62,6 +62,20 @@ PART_FIELDS = ("id", "manufacturer", "model", "name", "category", "class", "symb
 ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 
 
+class TerminalInUse(PermissionError):
+    """A patch on a terminal another connection already ends (contracts/problems: bench_terminal_in_use).
+
+    One cable per terminal: IfcPort.ConnectedTo / ConnectedFrom are each SET [0:1], so a port joins one
+    IfcRelConnectsPorts per role. The seed's assumed fabric (U106:C1, U107:C1) predates the rule and is
+    kept as drawn (Bench.shared_terminals lists it; bench_ifc fans it out); the rule binds every new PUT."""
+    code = "bench_terminal_in_use"
+
+    def __init__(self, end, other):
+        self.end, self.other = end, other
+        name = end.get("pin") or "port %s" % end.get("port")
+        super().__init__(f"{end.get('ref')} {name} already ends connection {other}: one cable per terminal")
+
+
 def squeeze(text):
     return re.sub(r"[^a-z0-9]", "", str(text or "").lower())
 
@@ -326,6 +340,28 @@ class Bench:
             out["length_mm"] = n
         return out or None
 
+    def _ends_in_use(self, skip=None):
+        """(ref, pin) / (ref, port) end -> [ids of the connections that end there], skip's own aside."""
+        out = {}
+        for c in self.doc.get("connections") or []:
+            if c.get("id") == skip:
+                continue
+            for e in ("a", "b"):
+                ids = out.setdefault(bench_ifc._end_key(c.get(e)), [])
+                if c.get("id") not in ids:
+                    ids.append(c.get("id"))
+        return out
+
+    def shared_terminals(self):
+        """[{ref, pin | port, connections}] for every terminal more than one connection ends: what the
+        stored bench had before one-cable-per-terminal (the seed: U106:C1 x102, U107:C1 x11, all assumed).
+        Kept as drawn, never dropped; a new PUT on one of them is refused like any used terminal."""
+        out = []
+        for (kind, ref, name), ids in self._ends_in_use().items():
+            if len(ids) > 1:
+                out.append({"ref": ref, kind: name, "connections": ids})
+        return out
+
     def put_connection(self, cid, body):
         """Save one PATCHED connection (the Simulation closing a route). An assumed
         one is the seed's — what the bench was taken to be — and is not this call's."""
@@ -343,6 +379,10 @@ class Bench:
             old = next((c for c in conns if c.get("id") == cid), None)
             if old and old.get("kind") != "patched":
                 raise PermissionError(f"{cid} is {old.get('kind')}, not a patch")
+            used = self._ends_in_use(skip=cid)
+            for end in (a, b):
+                if used.get(bench_ifc._end_key(end)):
+                    raise TerminalInUse(end, used[bench_ifc._end_key(end)][0])
             row = {"id": cid, "kind": "patched", "medium": str(body.get("medium") or "wired"),
                    "domain": str(body.get("domain") or ""), "why": str(body.get("why") or ""), "a": a, "b": b,
                    "cable": cable}

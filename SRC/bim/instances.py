@@ -105,6 +105,13 @@ def engine_key(row):
     return None if not key or ANY_IP.search(key) else key
 
 
+def first_key(rec):
+    """The key a record was first filed under: its oldest alias, else its key. A device first known by
+    its MAC keeps that first key's IFC GlobalId once it reads its serial (bench_ifc, ROAD-3581)."""
+    aliases = [a for a in (rec or {}).get("aliases") or [] if a and not ANY_IP.search(str(a))]
+    return aliases[0] if aliases else (rec or {}).get("key")
+
+
 class Instances:
     def __init__(self, library, state_dir, source=None, panels=None):
         self.library = library
@@ -179,7 +186,9 @@ class Instances:
             return
         seen = set()
         with self.lock:
-            for row in roster if isinstance(roster, list) else []:
+            rows = roster if isinstance(roster, list) else []
+            live_keys = {k for r in rows for k in (identity_key(r), engine_key(r)) if k}
+            for row in rows:
                 ident = row.get("identity") or {}
                 make, model = ident.get("make"), ident.get("model")
                 key = identity_key(row)
@@ -189,7 +198,8 @@ class Instances:
                     self._remember_unnamed(row, now, seen)
                     continue  # unidentified: nothing to tie to a part
                 seen.add(key)
-                rec = self.records.get(key) or {"key": key, "first_seen": ident.get("first_seen") or now}
+                rec = self.records.get(key) or self._upgrade(key, row, live_keys) \
+                    or {"key": key, "first_seen": ident.get("first_seen") or now}
                 if not rec.get("part") or not self.library.get(rec["part"]):   # new, or its part was folded/renamed
                     rec["part"] = self.resolve(make, model, ident.get("family"), ident.get("protocol"))
                 last = int(ident.get("last_seen") or row.get("last_seen") or now)
@@ -218,6 +228,28 @@ class Instances:
                     rec["died_at"] = now   # buried by the engine: remember when we noticed
             self.source_ok, self.error, self.polled_at = True, None, now
             self._save()
+
+    def _upgrade(self, key, row, live_keys):
+        """A serial: key for a device the registry filed earlier by its MAC (or the engine's own key) — the
+        same box, now read: that record moves to the new key, the old key kept in `aliases` (first first),
+        so whatever was bound to it, its first_seen and its IFC GlobalId (first_key) hold. Never when the
+        old key is still a row of its own in this sweep (a GPIB gateway's MAC its instruments share)."""
+        if not key.startswith("serial:"):
+            return None
+        ident = row.get("identity") or {}
+        mac = str(row.get("mac") or ident.get("mac") or "").lower()
+        for old in dict.fromkeys(k for k in (f"mac:{mac}" if mac else None, str(ident.get("id") or ""),
+                                              str(row.get("key") or "")) if k):
+            if old == key or old in live_keys or old not in self.records or ANY_IP.search(old):
+                continue
+            if str(self.records[old].get("key", old)).startswith("serial:"):
+                continue   # another device's serial record: never merged
+            rec = self.records.pop(old)
+            rec.pop("unidentified", None)
+            rec["aliases"] = [a for a in rec.get("aliases") or [] if a != key] + [old]
+            rec["key"] = key
+            return rec
+        return None
 
     def _remember_unnamed(self, row, now, seen):
         key = engine_key(row)
@@ -389,7 +421,7 @@ class Instances:
 
     def get(self, key):
         with self.lock:
-            rec = self.records.get(key)
+            rec = self.records.get(key) or next((r for r in self.records.values() if key in (r.get("aliases") or [])), None)
         return self.view(rec, int(time.time())) if rec else None
 
     def forget(self, key):

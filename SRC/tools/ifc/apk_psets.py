@@ -86,6 +86,7 @@ APK = {
         ("Firmware", "P_SINGLEVALUE", "IfcLabel", "Firmware the device reports."),
         ("UsbById", "P_SINGLEVALUE", "IfcIdentifier", "The /dev/serial/by-id name of the USB adapter (it carries the adapter's iSerial)."),
         ("IdentityRead", "P_SINGLEVALUE", "IfcText", "How and when the identity was read, as evidence."),
+        ("IdentityAliases", "P_LISTVALUE", "IfcIdentifier", "Earlier identity keys of the same device, oldest first (the mac: it was filed by before it read its serial:). The occurrence's GlobalId is the oldest one's, so it never changes on an upgrade."),
     ]),
     "APK_BenchInstance": ("IfcElement", [
         ("Part", "P_SINGLEVALUE", "IfcIdentifier", "The BIM part <maker>/<model> the bench instance is (its type's APK_Part.PartId)."),
@@ -96,10 +97,14 @@ APK = {
         ("NoLive", "P_SINGLEVALUE", "IfcText", "Why the instance has no live state to join."),
         ("SameBoxAs", "P_SINGLEVALUE", "IfcIdentifier", "The ref of the instance that is the same physical box, drawn twice."),
         ("Declared", "P_SINGLEVALUE", "IfcLabel", "Who declared the instance, and when."),
-        ("SheetX", "P_SINGLEVALUE", "IfcLengthMeasure", "Its seat on the bench sheet, x, mm (a schematic coordinate, not a room position)."),
-        ("SheetY", "P_SINGLEVALUE", "IfcLengthMeasure", "Its seat on the bench sheet, y, mm."),
-        ("SheetWidth", "P_SINGLEVALUE", "IfcLengthMeasure", "Its seat's width on the bench sheet, mm."),
-        ("SheetHeight", "P_SINGLEVALUE", "IfcLengthMeasure", "Its seat's height on the bench sheet, mm."),
+    ]),
+    # The seat on the bench sheet (simulation-bench-5): an IfcAnnotation in the 'Annotation' / Plan / GRAPH_VIEW
+    # subcontext, placed at (x, y) mm, assigned to its occurrence by IfcRelAssignsToProduct. A schematic seat,
+    # never the device's room position (the occurrence's own ObjectPlacement is kept for that).
+    "APK_SheetSeat": ("IfcAnnotation", [
+        ("Sheet", "P_SINGLEVALUE", "IfcLabel", "The sheet the seat is on ('Bench': the bench sheet)."),
+        ("Width", "P_SINGLEVALUE", "IfcLengthMeasure", "The seat's width on the sheet, mm (also its outline)."),
+        ("Height", "P_SINGLEVALUE", "IfcLengthMeasure", "The seat's height on the sheet, mm (also its outline)."),
     ]),
     "APK_Connection": ("IfcElement,IfcDistributionPort", [
         ("ConnectionId", "P_SINGLEVALUE", "IfcIdentifier", "The bench connection id (also the IfcRelConnectsPorts Name). On the cable, or on the a-end port of a bare link, since a relationship takes no property set."),

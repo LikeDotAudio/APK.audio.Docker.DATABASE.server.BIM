@@ -88,22 +88,6 @@
     "SameBoxAs": [
      "P_SINGLEVALUE",
      "IfcIdentifier"
-    ],
-    "SheetHeight": [
-     "P_SINGLEVALUE",
-     "IfcLengthMeasure"
-    ],
-    "SheetWidth": [
-     "P_SINGLEVALUE",
-     "IfcLengthMeasure"
-    ],
-    "SheetX": [
-     "P_SINGLEVALUE",
-     "IfcLengthMeasure"
-    ],
-    "SheetY": [
-     "P_SINGLEVALUE",
-     "IfcLengthMeasure"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
@@ -479,6 +463,10 @@
      "P_SINGLEVALUE",
      "IfcLabel"
     ],
+    "IdentityAliases": [
+     "P_LISTVALUE",
+     "IfcIdentifier"
+    ],
     "IdentityKey": [
      "P_SINGLEVALUE",
      "IfcIdentifier"
@@ -624,6 +612,24 @@
     "WindLoadCoefficient": [
      "P_SINGLEVALUE",
      "IfcReal"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_SheetSeat": {
+   "applicable": "IfcAnnotation",
+   "props": {
+    "Height": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
+    ],
+    "Sheet": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Width": [
+     "P_SINGLEVALUE",
+     "IfcLengthMeasure"
     ]
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"

@@ -13,8 +13,12 @@ an IFC home, and tests/test_bench_ifc.py holds bench_from_ifc(build(doc)) == doc
     each instance   an OCCURRENCE of its type's occurrence class (IfcRelDefinesByType), contained in the
                     space; Tag = ref, Name = name, Description = about; Pset_ManufacturerOccurrence.SerialNumber;
                     APK_Identity (IdentityKey, MacAddress, AnnouncedIds = its NMOS / Cast uuid, UsbSerial,
-                    UsbById, IdentityRead) — never an IP; APK_BenchInstance (Part, Kind, Make, Brand, Icon,
-                    NoLive, SameBoxAs, Declared, its seat on the bench sheet in mm)
+                    UsbById, IdentityRead, IdentityAliases) — never an IP; APK_BenchInstance (Part, Kind, Make,
+                    Brand, Icon, NoLive, SameBoxAs, Declared). Its ObjectPlacement stays the room's (none yet)
+    its sheet seat  an IfcAnnotation 'SheetSeat' (simulation-bench-5) in the 'Annotation' / 'Plan' / GRAPH_VIEW
+                    subcontext: placed at (x, y, 0) mm relative to the space (not contained: the space holds
+                    devices and cables), outlined w x h (Curve2D), APK_SheetSeat
+                    (Sheet 'Bench', Width, Height), assigned to its occurrence by IfcRelAssignsToProduct
     each terminal   its own IfcDistributionPort nested on the occurrence (IfcRelNests, in order). IFC4X3 has
                     no port type and assign_type copies none, so the occurrence's ports are written here:
                     Name = terminal, Description = signal, FlowDirection from side, SystemType from domain
@@ -39,13 +43,15 @@ an IFC home, and tests/test_bench_ifc.py holds bench_from_ifc(build(doc)) == doc
                     serving the building (IfcRelServicesBuildings)
 
 `build(doc, library, registry=records)` is the SITE model (network-discovery-1): every identified registry
-record (instances.py) no bench instance already is becomes an occurrence too (GlobalId inst/<identity key>),
+record (instances.py) no bench instance already is becomes an occurrence too (GlobalId inst/<first key>: its
+oldest alias, so a mac: record that reads its serial: keeps its GlobalId; IdentityAliases lists them),
 its ports instantiated from its type's port rows, its identity in the same sets; a record that IS a bench
 instance lends that occurrence its IdentityKey, Firmware and Protocol. Live fields (address, last_seen,
 state, services, panel) are never written. bench_from_ifc reads only the bench occurrences back.
 
 GlobalIds are uuid5 of roles (contracts src/ifc/guid.ts): bench/<name>/inst/<ref>,
-bench/<name>/inst/<ref>/port/<terminal id>, bench/<name>/conn/<id>[/cable|/A|/B], inst/<identity key>;
+bench/<name>/inst/<ref>/port/<terminal id>, bench/<name>/inst/<ref>/seat/Bench, bench/<name>/conn/<id>[/cable|/A|/B],
+inst/<first identity key>;
 types keep part/<id>. Nothing is a clock: the same document gives the same bytes. Standard library only.
 """
 import configparser
@@ -81,6 +87,7 @@ OCCURRENCE_ATTRS = {
     "IfcMechanicalFastener": ELEMENT_ATTRS[:8] + ("NominalDiameter", "NominalLength", "PredefinedType"),
 }
 PROXY = "IfcBuildingElementProxy"
+SHEET = "Bench"   # the sheet an instance's `sheet` seats it on (APK_SheetSeat.Sheet)
 
 # where each bench field lives (anything else is reported by unmapped() and fails the round-trip test)
 INSTANCE_KEYS = {"ref", "name", "part", "group", "kind", "identity", "make", "brand", "icon", "about",
@@ -90,7 +97,7 @@ TERMINAL_KEYS = {"pin", "id", "side", "index", "terminal", "domain", "signal", "
                  "point", "topic", "group", "connector", "bay", "card", "link"}
 CONNECTION_KEYS = {"id", "kind", "medium", "domain", "why", "a", "b", "cable"}
 CABLE_KEYS = {"part", "tag", "length_mm", "status", "colour"}
-DOC_KEYS = {"schema", "name", "seeded_from", "units", "instances", "connections", "source"}
+DOC_KEYS = {"schema", "name", "seeded_from", "units", "instances", "connections", "systems", "source"}
 
 
 def spine_names(path=None):
@@ -346,9 +353,13 @@ class _Model:
         W, doc = self.W, self.doc
         for where in unmapped(doc):
             self.lost.append((where, "no IFC home"))
-        project = self.add("IFCPROJECT('%s',%s,%s,%s,$,$,$,(%s),%s)" % (
+        # the sheet seats' context: a 2D 'Plan' context, its 'Annotation' subcontext a GRAPH_VIEW (a schematic)
+        plan = self.add("IFCGEOMETRICREPRESENTATIONCONTEXT($,'Plan',2,1.E-05,%s,$)" % self.add(
+            "IFCAXIS2PLACEMENT2D(%s,$)" % self.add("IFCCARTESIANPOINT((0.,0.))")))
+        self.seat_ctx = self.add("IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Annotation','Plan',*,*,*,*,%s,$,.GRAPH_VIEW.,$)" % plan)
+        project = self.add("IFCPROJECT('%s',%s,%s,%s,$,$,$,(%s,%s),%s)" % (
             self.g("project"), self.oh, s(self.name), s("The bench as one IFC model (apk.bim.bench/1, projected)"),
-            W.ctx, W.units))
+            W.ctx, plan, W.units))
         self.pset("APK_Bench", [("Schema", doc.get("schema")), ("SeededFrom", doc.get("seeded_from")),
                                 ("Units", doc.get("units"))], [project], lambda *r: self.g("APK_Bench", *r))
         spine, parent, place = [], project, None
@@ -360,7 +371,7 @@ class _Model:
             self.add("IFCRELAGGREGATES('%s',%s,$,$,%s,(%s))" % (self.g(key, "aggregates"), self.oh, parent, ref))
             spine.append(ref)
             parent = ref
-        self.building, self.space = spine[1], spine[3]
+        self.building, self.space, self.space_place = spine[1], spine[3], place
         library = self.add("IFCPROJECTLIBRARY('%s',%s,'Bench parts',%s,$,$,$,$,$)" % (
             self.g("library"), self.oh, s("One type per BIM part the bench uses, as each part's own file writes it")))
         self.add("IFCRELDECLARES('%s',%s,$,$,%s,(%s))" % (self.g("library", "declared"), self.oh, project, library))
@@ -453,13 +464,13 @@ class _Model:
                               ("AnnouncedIds", [clean["uuid"]] if clean.get("uuid") is not None else None),
                               ("UsbSerial", clean.get("usb")), ("UsbById", clean.get("by_id")),
                               ("IdentityRead", clean.get("read")),
+                              ("IdentityAliases", self.aliases(rec)),
                               ("Protocol", (rec or {}).get("protocol")), ("Firmware", (rec or {}).get("firmware"))]),
             ("APK_BenchInstance", [("Part", pid), ("Kind", inst.get("kind")), ("Make", inst.get("make")),
                                    ("Brand", inst.get("brand")), ("Icon", inst.get("icon")), ("NoLive", inst.get("no_live")),
-                                   ("SameBoxAs", inst.get("same_box_as")), ("Declared", inst.get("declared")),
-                                   ("SheetX", sheet.get("x")), ("SheetY", sheet.get("y")),
-                                   ("SheetWidth", sheet.get("w")), ("SheetHeight", sheet.get("h"))]),
+                                   ("SameBoxAs", inst.get("same_box_as")), ("Declared", inst.get("declared"))]),
         ])
+        self.seat(occ, ref, sheet)
         by_name, by_group = self.type_rows(part)
         ports = []
         for term in inst.get("terminals") or []:
@@ -471,6 +482,38 @@ class _Model:
         for key2 in declared:
             ports += self.declared_port(ref, key2[2], uses, conns, by_name)
         self.nest(occ, ports, self.g("inst", ref, "nests"))
+
+    @staticmethod
+    def aliases(rec):
+        """A registry record's earlier identity keys, oldest first (instances.py `aliases`); never an address."""
+        out = [str(a) for a in (rec or {}).get("aliases") or [] if a and not is_ip(a)]
+        return out or None
+
+    def seat(self, occ, ref, sheet):
+        """The instance's seat on the bench sheet: a placed, outlined IfcAnnotation assigned to its occurrence."""
+        if not sheet:
+            return
+        x, y = _number(sheet.get("x")), _number(sheet.get("y"))
+        if x is None or y is None:
+            self.lost.append(("%s.sheet" % ref, "a seat is placed at x, y mm: %r" % (sheet,)))
+            return
+        gid = lambda *r: self.g("inst", ref, "seat", SHEET, *r)  # noqa: E731
+        at = self.add("IFCAXIS2PLACEMENT3D(%s,$,$)" % self.add("IFCCARTESIANPOINT((%s,%s,0.))" % (ifc.f(x), ifc.f(y))))
+        place = self.add("IFCLOCALPLACEMENT(%s,%s)" % (self.space_place, at))
+        w, h = _number(sheet.get("w")), _number(sheet.get("h"))
+        shape = "$"
+        if w and h and w > 0 and h > 0:
+            corners = [self.add("IFCCARTESIANPOINT((%s,%s))" % (ifc.f(px), ifc.f(py)))
+                       for px, py in ((0, 0), (w, 0), (w, h), (0, h))]
+            line = self.add("IFCPOLYLINE((%s))" % ",".join(corners + corners[:1]))
+            rep = self.add("IFCSHAPEREPRESENTATION(%s,'Annotation','Curve2D',(%s))" % (self.seat_ctx, line))
+            shape = self.add("IFCPRODUCTDEFINITIONSHAPE($,$,(%s))" % rep)
+        ann = self.add("IFCANNOTATION('%s',%s,%s,%s,'SheetSeat',%s,%s,.USERDEFINED.)" % (
+            gid(), self.oh, s(ref), s("Its seat on the bench sheet: a schematic place, not its room position"), place, shape))
+        # placed in the space but not contained in it: what the space contains is its devices and cables
+        self.add("IFCRELASSIGNSTOPRODUCT('%s',%s,'Sheet seat',$,(%s),$,%s)" % (gid("assigned"), self.oh, ann, occ))
+        self.pset("APK_SheetSeat", [("Sheet", SHEET), ("Width", sheet.get("w")), ("Height", sheet.get("h"))], [ann],
+                  lambda *r: gid("APK_SheetSeat", *r))
 
     def terminal(self, ref, term, uses, conns, by_name, by_group):
         tid = term.get("id")
@@ -528,7 +571,8 @@ class _Model:
             if id(rec) in taken or rec.get("unidentified") or not rec.get("part") or not key or is_ip(key):
                 continue
             type_ref, t, entity = self.type_of(rec["part"], library)
-            gid = lambda *r, k=key: ifc.guid("inst", k, *[str(x) for x in r])  # noqa: E731
+            first = (self.aliases(rec) or [key])[0]   # an upgraded mac: -> serial: record keeps its first GlobalId
+            gid = lambda *r, k=first: ifc.guid("inst", k, *[str(x) for x in r])  # noqa: E731
             occ = self.element(entity, gid(), rec.get("name"), None, None, type_ref,
                                predefined="USERDEFINED" if not type_ref else None,
                                object_type=rec["part"] if not type_ref else None)
@@ -537,6 +581,7 @@ class _Model:
                 ("Pset_ManufacturerOccurrence", [("SerialNumber", serial if serial.lower() not in PLACEHOLDER_SERIAL else None)]),
                 ("APK_Identity", [("IdentityKey", key), ("MacAddress", _mac(rec.get("mac"))),
                                   ("AnnouncedIds", [str(x) for x in rec.get("ids") or []] or None),
+                                  ("IdentityAliases", self.aliases(rec)),
                                   ("Protocol", rec.get("protocol")), ("Firmware", rec.get("firmware"))]),
             ])
             part = self.library.get(rec["part"]) if self.library else None
@@ -812,7 +857,7 @@ def bench_from_ifc(text):
                 out[p.args[0]] = _plain(p.args[3])
         return out
 
-    sets, owner, nested, group_of, rels = {}, {}, {}, {}, []
+    sets, owner, nested, group_of, rels, seats = {}, {}, {}, {}, [], {}
     for i in sorted(E):
         t = ty[i]
         if t == "IFCRELDEFINESBYPROPERTIES":
@@ -834,6 +879,21 @@ def bench_from_ifc(text):
                     group_of[_rid(o)] = E[g].args[2]
         elif t == "IFCRELCONNECTSPORTS":
             rels.append(i)
+        elif t == "IFCRELASSIGNSTOPRODUCT":
+            for o in arg(i, 4) or []:
+                if ty.get(_rid(o)) == "IFCANNOTATION":
+                    seats.setdefault(_rid(arg(i, 6)), []).append(_rid(o))
+
+    def seat_of(occ):
+        """{x, y, w, h} of the occurrence's bench-sheet seat annotation, or None."""
+        for a in seats.get(occ, []):
+            S = sets.get(a, {}).get("APK_SheetSeat", {})
+            if S.get("Sheet") != SHEET:
+                continue
+            at = E[_rid(E[_rid(E[a].args[5])].args[1])]
+            xyz = _plain(E[_rid(at.args[0])].args[0])
+            return drop_none({"x": xyz[0], "y": xyz[1], "w": S.get("Width"), "h": S.get("Height")})
+        return None
 
     def drop_none(d):
         return {k: v for k, v in d.items() if v is not None}
@@ -856,7 +916,9 @@ def bench_from_ifc(text):
                               "mac": ident_set.get("MacAddress"), "uuid": ids[0] if ids else None,
                               "usb": ident_set.get("UsbSerial"), "by_id": ident_set.get("UsbById"),
                               "read": ident_set.get("IdentityRead")})
-        sheet = drop_none({"x": bi.get("SheetX"), "y": bi.get("SheetY"), "w": bi.get("SheetWidth"), "h": bi.get("SheetHeight")})
+        # the seat annotation; a twin written before simulation-bench-5 kept it as APK_BenchInstance Sheet*
+        sheet = seat_of(i) or drop_none({"x": bi.get("SheetX"), "y": bi.get("SheetY"), "w": bi.get("SheetWidth"),
+                                         "h": bi.get("SheetHeight")})
         inst = drop_none({"ref": ref, "name": e.args[2], "part": bi.get("Part"), "group": group_of.get(i),
                           "kind": bi.get("Kind"), "identity": identity or None, "make": bi.get("Make"),
                           "brand": bi.get("Brand"), "icon": bi.get("Icon"), "about": e.args[3],
