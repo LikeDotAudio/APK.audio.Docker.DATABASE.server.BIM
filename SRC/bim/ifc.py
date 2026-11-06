@@ -24,6 +24,18 @@ The file is a library of one type:
                                 Container, MediaFormat words) and APK_Terminal (Group, Domain, Side,
                                 Face, Block, Card, Pinout, PinCount, impedances, levels with their unit)
 
+    If<X>Type ─IfcRelAggregates 'Kit'─▶ IfcElementAssembly ACCESSORY_ASSEMBLY × one per AssemblyPlace (SITE,
+                                FACTORY, NOTDEFINED) ─IfcRelAggregates─▶ one placeholder occurrence per unit of each
+                                `assembly` line (qty 4 screws = 4 IfcMechanicalFastener), Name = the member part id,
+                                APK_KitComponent (PartId, Role, Line). This is IFC4X3's "Type Element Aggregation"
+                                concept template (IfcElementType IsDecomposedBy IfcRelAggregates -> IfcElement): an
+                                occurrence of the type must carry equivalent aggregated elements of the same names,
+                                which the rig model (bim/bom.py, bench_ifc kits=True) writes, typed by each member's
+                                own type (a rig's types carry no placeholders). The placeholders are untyped (the twin is a library of ONE type, built
+                                from its JSON alone): their class is the line's role (KIT_ROLE_ENTITY).
+    IfcActor (TheActor IfcOrganization Identification = maker slug, Roles MANUFACTURER) ─IfcRelAssignsToActor
+                                (ActingRole MANUFACTURER)─▶ the maker's types (bom-fm-3; write_makers)
+
 The type entity and predefined type come from the hub mapping table (contracts/ifc/mapping.json, vendored
 in bim/data/ with the connector vocabulary and the units): the part's own ifc block > the first matching
 class rule > its category. A part that is not a physical element (software, a protocol, a concept) is an
@@ -435,16 +447,19 @@ def build(part):
         guid(pid, "library"), W.oh, s(part.get("name") or pid), s("APK.audio BIM part %s" % pid)))
     W.add("IFCRELDECLARES('%s',%s,$,$,%s,(%s))" % (guid(pid, "library", "declared"), W.oh, project, library))
     type_ref, t, apk_part = write_type(W, part, library)
+    if type_ref is not None:
+        write_makers(W, [(part, type_ref)])
     if type_ref is None:  # not a physical element: no type, the library still says which part it is
         W.defines(W.pset("APK_Part", apk_part, "apk"), [library], "apk")
     return W.text(part)
 
 
-def write_type(W, part, library):
+def write_type(W, part, library, kit=True):
     """Write one part's type object (its sets, body map and nested ports) into W, declared in `library`.
 
     Returns (type ref or None, type_for(part), the APK_Part pairs). None writes nothing: the part is not a
-    physical element. Every GlobalId is the part's own (part/<id>, part/<id>/port/<row>/<n>, <id>/<role>/pset),
+    physical element. kit=False leaves out the type's kit placeholders (write_kit): a rig model writes
+    each occurrence's kit itself, typed. Every GlobalId is the part's own (part/<id>, part/<id>/port/<row>/<n>, <id>/<role>/pset),
     so a model holding many types (bim/bench_ifc.py) carries each exactly as its part file does."""
     pid = part["id"]
     blk, power, phys = ifc_block.derive(part)
@@ -456,12 +471,12 @@ def write_type(W, part, library):
         return None, t, apk_part
     scope, W.pid = W.pid, pid   # the type's sets are keyed by its part, whatever file holds it
     try:
-        return _write_type(W, part, library, t, blk, phys, apk_part), t, apk_part
+        return _write_type(W, part, library, t, blk, phys, apk_part, kit), t, apk_part
     finally:
         W.pid = scope
 
 
-def _write_type(W, part, library, t, blk, phys, apk_part):
+def _write_type(W, part, library, t, blk, phys, apk_part, kit=True):
     pid = part["id"]
     entity, pre = t["entity"], t["predefined"]
     psets = []
@@ -510,10 +525,13 @@ def _write_type(W, part, library, t, blk, phys, apk_part):
         "RepresentationMaps": maps, "Tag": s(pid), "ElementType": s(t.get("element_type")), "PredefinedType": enum(pre),
         "AssemblyPlace": ".NOTDEFINED.",  # mandatory on IfcFurnitureType; a part does not say where it is assembled
     }
+    attrs.update(fastener_size(phys))   # IfcMechanicalFastenerType's own attributes (only it has them)
     order = ifc_block.schema()["entities"][entity]["attributes"]
     type_ref = W.add("%s(%s)" % (entity.upper(), ",".join(attrs.get(a, "$") for a in order)))
     W.add("IFCRELDECLARES('%s',%s,$,$,%s,(%s))" % (guid(pid, "declared"), W.oh, library, type_ref))
     write_ports(W, part, type_ref)
+    if kit:   # a rig model (bench_ifc) writes the kit on each occurrence instead, typed (bim/bom.py)
+        write_kit(W, part, type_ref)
     if t.get("frame"):
         write_frame(W, part, library, type_ref, t, phys)
     return type_ref
@@ -561,3 +579,113 @@ def write_frame(W, part, library, assembly_ref, t, phys):
     W.add("IFCRELDECLARES('%s',%s,$,$,%s,(%s))" % (guid(pid, "frame", "declared"), W.oh, library, ref))
     W.add("IFCRELAGGREGATES('%s',%s,'Frame',$,%s,(%s))" % (guid(pid, "frame", "aggregates"), W.oh, assembly_ref, ref))
     return ref
+
+
+# ---------------------------------------------------------------- the kit (bom-fm-1)
+
+# A kit line's placeholder class in the type's own file, by its role (the member's real class is its own
+# part's, written where the member's type is in the file: the rig model). (entity, PredefinedType or None)
+KIT_ROLE_ENTITY = {
+    "fastener": ("IfcMechanicalFastener", None),
+    "mount": ("IfcDiscreteAccessory", None),
+    "accessory": ("IfcDiscreteAccessory", None),
+    "supply": ("IfcBuildingElementProxy", None),
+}
+KIT_PLACES = (("site", "SITE"), ("factory", "FACTORY"), (None, "NOTDEFINED"))
+# occurrence attribute order, where it is not GlobalId .. Tag, PredefinedType (IFC4X3_ADD2, checked by
+# tests/test_bom.py against the schema)
+_ELEMENT = ("GlobalId", "OwnerHistory", "Name", "Description", "ObjectType", "ObjectPlacement", "Representation", "Tag")
+OCCURRENCE_ORDER = {
+    "IfcElementAssembly": _ELEMENT + ("AssemblyPlace", "PredefinedType"),
+    "IfcMechanicalFastener": _ELEMENT + ("NominalDiameter", "NominalLength", "PredefinedType"),
+}
+
+
+def occurrence(entity, attrs):
+    """One occurrence's STEP record: attrs by name, $ for the rest, in the entity's own order."""
+    order = OCCURRENCE_ORDER.get(entity, _ELEMENT + ("PredefinedType",))
+    return "%s(%s)" % (entity.upper(), ",".join(attrs.get(a, "$") for a in order))
+
+
+FASTENER_SIZE = (("NominalDiameter", "diameter_mm"), ("NominalLength", "length_mm"))
+
+
+def fastener_size(phys):
+    """{NominalDiameter, NominalLength} (IfcPositiveLengthMeasure, mm) from physical.diameter_mm / length_mm:
+    attributes of IfcMechanicalFastenerType and of each fastener occurrence (Pset_MechanicalFastenerCommon
+    is gone in 4.3). Absent when unknown."""
+    out = {}
+    for attr, key in FASTENER_SIZE:
+        n = _num((phys or {}).get(key))
+        if n is not None and n > 0:
+            out[attr] = f(n)
+    return out
+
+
+def kit_groups(part):
+    """[(place word or None, AssemblyPlace, [(line index, line)])] — the part's valid kit lines by place,
+    SITE first, then FACTORY, then unknown; lines in their own order."""
+    lines = [(i, ln) for i, ln in enumerate(part.get("assembly") or [])
+             if isinstance(ln, dict) and isinstance(ln.get("qty"), int) and not isinstance(ln.get("qty"), bool)
+             and ln["qty"] >= 1 and ln.get("part") and ln.get("role") in KIT_ROLE_ENTITY]
+    out = []
+    for word, enum_ in KIT_PLACES:
+        group = [(i, ln) for i, ln in lines if ln.get("place") == word or
+                 (word is None and ln.get("place") not in ("site", "factory"))]
+        if group:
+            out.append((word, enum_, group))
+    return out
+
+
+def kit_set(line, i):
+    return [("PartId", line["part"]), ("Role", line["role"]), ("Line", i)]
+
+
+def write_kit(W, part, type_ref):
+    """The type's kit as IFC4X3 Type Element Aggregation (see the module doc). Returns the assembly refs."""
+    pid = part["id"]
+    groups = kit_groups(part)
+    if not groups:
+        return []
+    assemblies = []
+    for word, place, lines in groups:
+        key = word or "any"
+        asm = W.add(occurrence("IfcElementAssembly", {
+            "GlobalId": "'%s'" % guid("part", pid, "kit", key), "OwnerHistory": W.oh,
+            "Name": s("%s kit" % (word or "unplaced").capitalize()),
+            "Description": s("What each %s comes with or needs" % (part.get("name") or pid)),
+            "AssemblyPlace": "." + place + ".", "PredefinedType": ".ACCESSORY_ASSEMBLY."}))
+        assemblies.append(asm)
+        members = []
+        for i, line in lines:
+            entity, pre = KIT_ROLE_ENTITY[line["role"]]
+            units = [W.add(occurrence(entity, {
+                "GlobalId": "'%s'" % guid("part", pid, "kit", str(i), str(n)), "OwnerHistory": W.oh,
+                "Name": s(line["part"]), "Description": s(line["role"]), "PredefinedType": enum(pre)}))
+                for n in range(1, line["qty"] + 1)]
+            W.defines(W.pset("APK_KitComponent", kit_set(line, i), "kit/%d" % i), units, "kit/%d" % i)
+            members += units
+        W.add("IFCRELAGGREGATES('%s',%s,'Kit',$,%s,(%s))" % (
+            guid(pid, "kit", key, "aggregates"), W.oh, asm, ",".join(members)))
+    W.add("IFCRELAGGREGATES('%s',%s,'Kit',$,%s,(%s))" % (guid(pid, "kit", "aggregates"), W.oh, type_ref, ",".join(assemblies)))
+    return assemblies
+
+
+# ---------------------------------------------------------------- the makers (bom-fm-3)
+
+def write_makers(W, typed):
+    """One IfcActor per maker, its IfcOrganization (Identification = the maker slug, Roles MANUFACTURER),
+    assigned to that maker's types by one IfcRelAssignsToActor (ActingRole MANUFACTURER). `typed` is
+    [(part, type ref)]; the actor's GlobalId is maker/<slug> in every file, the assignment's <file>/maker/<slug>."""
+    by = {}
+    for part, ref in typed:
+        slug_ = str(part.get("maker") or "").strip()
+        if ref and slug_:
+            by.setdefault(slug_, [part.get("manufacturer") or slug_, []])[1].append(ref)
+    for slug_ in sorted(by):
+        name, refs = by[slug_]
+        role = W.add("IFCACTORROLE(.MANUFACTURER.,$,$)")
+        org = W.add("IFCORGANIZATION(%s,%s,$,(%s),$)" % (s(slug_), s(name), role))
+        actor = W.add("IFCACTOR('%s',%s,%s,%s,$,%s)" % (guid("maker", slug_), W.oh, s(name), s("Manufacturer"), org))
+        W.add("IFCRELASSIGNSTOACTOR('%s',%s,'Manufacturer',$,(%s),$,%s,%s)" % (
+            guid(W.pid, "maker", slug_, "assigns"), W.oh, ",".join(dict.fromkeys(refs)), actor, role))

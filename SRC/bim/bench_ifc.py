@@ -9,7 +9,8 @@ an IFC home, and tests/test_bench_ifc.py holds bench_from_ifc(build(doc)) == doc
     IfcProject 'Bench' (+APK_Bench) ─IfcRelAggregates─▶ IfcSite ▶ IfcBuilding ▶ IfcBuildingStorey ▶ IfcSpace
                                         names from config.ini [site]: Site / Building / Level 0 / The Lab
     IfcProject ─IfcRelDeclares─▶ IfcProjectLibrary 'Bench parts' ─IfcRelDeclares─▶ one TYPE per part used,
-                                        written by ifc.write_type, so it is the part file's own type
+                                        written by ifc.write_type, so it is the part file's own type (less
+                                        its kit placeholders: kits=True writes each occurrence's kit, bim/bom.py)
     each instance   an OCCURRENCE of its type's occurrence class (IfcRelDefinesByType), contained in the
                     space; Tag = ref, Name = name, Description = about; Pset_ManufacturerOccurrence.SerialNumber;
                     APK_Identity (IdentityKey, MacAddress, AnnouncedIds = its NMOS / Cast uuid, UsbSerial,
@@ -223,8 +224,10 @@ def is_cabled(conn):
 
 
 class _Model:
-    def __init__(self, doc, library, registry, names):
+    def __init__(self, doc, library, registry, names, kits=False):
         self.doc = doc
+        self.kits = kits        # bom.ifc: expand each occurrence's kit (bim/bom.py)
+        self.makers = []        # (part, type ref) of every type written: one IfcActor per maker
         self.library = library
         self.registry = list(registry or [])
         self.names = names or spine_names()
@@ -239,6 +242,7 @@ class _Model:
         self.end_port = {}      # (connection index, 'a'|'b') -> port ref
         self.port_info = {}     # port ref -> (flow, system)
         self.groups = {}        # family name -> [occurrence refs]
+        self.kit_warnings = []  # bim/bom.py kit_tree's (a cycle, a missing member)
         self.pin_port = {}      # (ref, pin) -> its terminal's main port (the network plan's members)
         self.racks = racks_of(doc, library)   # rack ref -> its part (the instances that are racks)
         self.rack_places = {}   # rack ref -> its IfcLocalPlacement
@@ -322,12 +326,14 @@ class _Model:
             part = {**part, "ifc": {"entity": rule["entity"], "predefined_type": "USERDEFINED",
                                     "element_type": str(part.get("class") or part.get("category") or "APK part")}}
         start = len(self.W.w.lines)
-        ref, t, _ = ifc.write_type(self.W, part, library_ref)
+        ref, t, _ = ifc.write_type(self.W, part, library_ref, kit=False)
         if (t or {}).get("frame"):   # the rack's frame type, written by ifc.write_frame with the assembly type
             head = "IFCFURNITURETYPE('%s'," % ifc.guid("part", pid, "frame")
             for i in range(start, len(self.W.w.lines)):
                 if self.W.w.lines[i].startswith(head):
                     self.frame_types[pid] = "#%d" % (i + 1)
+        if ref:
+            self.makers.append((part, ref))
         occ = (t or {}).get("occurrence") or PROXY
         self.types[pid] = (ref, t, occ)
         if ref:
@@ -335,9 +341,10 @@ class _Model:
         return self.types[pid]
 
     def element(self, entity, gid, name, desc, tag, type_ref, predefined=None, object_type=None, placement=None,
-                contained=True):
+                contained=True, attrs=None):
         attrs = {"GlobalId": "'%s'" % gid, "OwnerHistory": self.oh, "Name": s(name), "Description": s(desc),
-                 "Tag": s(tag), "ObjectType": s(object_type), "ObjectPlacement": placement or "$"}
+                 "Tag": s(tag), "ObjectType": s(object_type), "ObjectPlacement": placement or "$",
+                 **(attrs or {})}
         if predefined:
             attrs["PredefinedType"] = "." + predefined + "."
         if entity == "IfcElementAssembly":
@@ -449,6 +456,7 @@ class _Model:
             self.add("IFCRELAGGREGATES('%s',%s,'Rack',$,%s,(%s))" % (
                 self.g("inst", rack, "aggregates"), self.oh, self.occ[rack], ",".join(self.held[rack])))
         self.rollups()
+        ifc.write_makers(W, self.makers)
         for type_ref, (pid, occs) in self.typed.items():
             if occs:
                 self.add("IFCRELDEFINESBYTYPE('%s',%s,$,$,(%s),%s)" % (
@@ -542,6 +550,39 @@ class _Model:
         for key2 in declared:
             ports += self.declared_port(ref, key2[2], uses, conns, by_name)
         self.nest(occ, ports, self.g("inst", ref, "nests"))
+        if self.kits:
+            from . import bom
+            self.kit(occ, bom.kit_tree(self.library, pid, ("inst", ref), ref, warnings=self.kit_warnings), library)
+
+    def kit(self, whole, groups, library):
+        """An occurrence's expanded kit (bim/bom.py kit_tree): one ACCESSORY_ASSEMBLY per place aggregated
+        by the occurrence, each aggregating its units, typed by their member's type; recursively."""
+        assemblies = []
+        for group in groups:
+            asm = self.add(ifc.occurrence("IfcElementAssembly", {
+                "GlobalId": "'%s'" % self.g(*group["roles"]), "OwnerHistory": self.oh,
+                "Name": s("%s kit" % (group["place"] or "unplaced").capitalize()),
+                "AssemblyPlace": "." + group["enum"] + ".", "PredefinedType": ".ACCESSORY_ASSEMBLY."}))
+            assemblies.append(asm)
+            units, by_line = [], {}
+            for u in group["units"]:
+                type_ref, t, entity = self.type_of(u["part"], library)
+                size = ifc.fastener_size((u["member"] or {}).get("physical")) if entity == "IfcMechanicalFastener" else {}
+                occ = self.element(entity, self.g(*u["roles"]), u["part"], u["role"], u["ref"], type_ref,
+                                   predefined="USERDEFINED" if not type_ref else None,
+                                   object_type=u["part"] if not type_ref else None, contained=False, attrs=size)
+                units.append(occ)
+                by_line.setdefault(u["line"], (u, []))[1].append(occ)
+                if u["kit"]:
+                    self.kit(occ, u["kit"], library)
+            for i, (u, occs) in by_line.items():
+                self.pset("APK_KitComponent", [("PartId", u["part"]), ("Role", u["role"]), ("Line", i), ("Of", u["of"])],
+                          occs, lambda *r, roles=group["roles"], i=i: self.g(*roles, "line", i, *r))
+            self.add("IFCRELAGGREGATES('%s',%s,'Kit',$,%s,(%s))" % (
+                self.g(*group["roles"], "aggregates"), self.oh, asm, ",".join(units)))
+        if assemblies:
+            self.add("IFCRELAGGREGATES('%s',%s,'Kit',$,%s,(%s))" % (
+                self.g(*groups[0]["roles"][:-2], "kit", "aggregates"), self.oh, whole, ",".join(assemblies)))
 
     # ---- racks ----------------------------------------------------------------------------------------
     def rack_of(self, inst):
@@ -924,9 +965,10 @@ def rack_problems(doc, library):
     return out
 
 
-def build(doc, library, registry=None, names=None):
-    """The bench (+ the registry's records, for the site model) as one IFC4X3_ADD2 STEP text."""
-    return _Model(doc, library, registry, names).build()
+def build(doc, library, registry=None, names=None, kits=False):
+    """The bench (+ the registry's records, for the site model) as one IFC4X3_ADD2 STEP text; kits=True
+    expands every occurrence's kit (bom.ifc, bim/bom.py)."""
+    return _Model(doc, library, registry, names, kits).build()
 
 
 def report(doc, library, registry=None, names=None):

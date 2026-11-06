@@ -34,6 +34,9 @@ the path whole); the same routes answer without the prefix for a hand run.
                                                  instance merged with its live state; parts=1 adds the parts it names
   GET    /api/bim/bench.ifc                      the stored bench as one IFC4X3_ADD2 model (bim/bench_ifc.py), equal
                                                  to its APK_BIM_STATE/bench.ifc twin once a patch has been written
+  GET    /api/bim/bom[?rig=bench]               the bill of materials as a query over the rig's occurrences (bim/bom.py,
+                                                 apk.bim.bom/1): one line per type, qty = its occurrences, kits expanded
+  GET    /api/bim/bom.ifc[?rig=bench]           the rig as IFC4X3_ADD2 with every kit expanded (bench_ifc kits=True)
   GET    /api/bim/site.ifc                       the same model plus every identified registry device (instances.py)
   GET    /api/bim/site.json                      site.ifc rendered as JSON keyed by GlobalId (bim/site_json.py): spine,
                                                  types, devices + DATA interfaces, cables, vlans, prefixes, streams —
@@ -191,6 +194,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.bench.view(qs.get("parts", ["0"])[0] in ("1", "true")))
         if path == "/bench/systems":
             return self._send(200, self.bench.systems())
+        if path in ("/bom", "/bom.ifc"):
+            from . import bom
+            rig = qs.get("rig", ["bench"])[0] or "bench"
+            if rig not in bom.RIGS:
+                return self._error(404, "no rig %r: a BOM is asked of %s (a drawing's placements are ROAD-3582's next step)"
+                                   % (rig, ", ".join(bom.RIGS)))
+            with self.bench.lock:
+                doc = json.loads(json.dumps({k: v for k, v in self.bench.doc.items() if k != "source"}))
+            if path == "/bom":
+                return self._send(200, bom.body(doc, lib, rig))
+            return self._send(200, bom.ifc_text(doc, lib), "application/x-step; charset=utf-8")
         if path in ("/bench.ifc", "/site.ifc", "/site.json"):
             registry = None
             if path != "/bench.ifc" and self.instances:

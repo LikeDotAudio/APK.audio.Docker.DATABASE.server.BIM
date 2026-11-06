@@ -1088,6 +1088,10 @@ def _type_part(F, t, library_sets=(), maker=None):
     phys = {}
     if apk.get("Mount"):
         phys["mount"] = apk["Mount"]
+    for attr, key in W.FASTENER_SIZE:   # IfcMechanicalFastenerType.NominalDiameter / NominalLength
+        size = F.mm(_attr(t, attr)) if entity == "IfcMechanicalFastenerType" else None
+        if isinstance(size, (int, float)) and size > 0:
+            phys[key] = size
     box = _body_box(F, t)
     if box and all(isinstance(x, (int, float)) and x > 0 for x in box):
         phys["width_mm"], phys["depth_mm"], phys["height_mm"] = box
@@ -1137,6 +1141,9 @@ def _type_part(F, t, library_sets=(), maker=None):
                 break
     if rows:
         part["ports"] = rows
+    kit = _kit(F, t)
+    if kit:
+        part["assembly"] = kit
     if entity and pre == "USERDEFINED" and not et:   # CorrectPredefinedType wants the word: the class, else the name
         et = part.get("class") or part.get("name") or part.get("model")
     if entity:
@@ -1155,6 +1162,33 @@ def _type_part(F, t, library_sets=(), maker=None):
     if F.unhandled:
         report["unhandled"] = dict(F.unhandled)
     return part, report
+
+
+_PLACE = {"SITE": "site", "FACTORY": "factory"}
+
+
+def _kit(F, t):
+    """The part's `assembly` from its type's Type Element Aggregation (ifc.write_kit): the type aggregates
+    ACCESSORY_ASSEMBLY occurrences (AssemblyPlace = place), each aggregating one element per unit whose
+    APK_KitComponent names the line (PartId, Role, Line); qty = the units of a line. [] when none."""
+    lines = {}
+    for rel in referrers(F.f, t.id, "IFCRELAGGREGATES", 4):
+        for asm in (F.f.by_id.get(i) for i in _refs_in(_arg(rel, 5))):
+            if asm is None or asm.type != "IFCELEMENTASSEMBLY":
+                continue
+            place = _arg(asm, 8)
+            place = _PLACE.get(place.value) if isinstance(place, Enum) else None
+            for sub in referrers(F.f, asm.id, "IFCRELAGGREGATES", 4):
+                for unit in (F.f.by_id.get(i) for i in _refs_in(_arg(sub, 5))):
+                    if unit is None:
+                        continue
+                    kc = next((props for name, _, props in F.sets(F.defs_of(unit)) if name == "APK_KitComponent"), None)
+                    if not kc or not kc.get("PartId") or not isinstance(kc.get("Line"), int):
+                        continue
+                    line = lines.setdefault(kc["Line"], {"part": kc["PartId"], "qty": 0, "role": kc.get("Role"),
+                                                          "place": place})
+                    line["qty"] += 1
+    return [{k: v for k, v in lines[i].items() if v is not None} for i in sorted(lines)]
 
 
 def _frame_pairs():
@@ -1276,6 +1310,7 @@ CARRIED_GAPS = {
               "labels are one Pinout, read back as labels (the library's spelling)",
     "derived_protocols": "a port's protocols list equal to the signal-formats ids its own words name is not told apart from them",
     "redundant_type": "an ifc entity / predefined_type / element_type the mapping gives anyway is not restated",
+    "fastener_size": "physical.diameter_mm / length_mm are IfcMechanicalFastenerType attributes: written on a fastener only",
     "port_defaults": "a row without side / domain is written as input / signal; a count that is not a whole number >= 1 is 1",
 }
 
@@ -1308,6 +1343,10 @@ def _carried(part):
             phys["height_mm"] = round(phys["rack_units"] * P.RU_MM, 2)
         if phys != before:
             hit.add("partial_box")
+    if entity != "IfcMechanicalFastenerType" and any(k in phys for _, k in W.FASTENER_SIZE):
+        for _, k in W.FASTENER_SIZE:
+            phys.pop(k, None)
+        hit.add("fastener_size")
     p["physical"] = phys
     if not W.applies(entity, pre, "Pset_ManufacturerTypeInformation"):
         hit.add("set_not_applicable")

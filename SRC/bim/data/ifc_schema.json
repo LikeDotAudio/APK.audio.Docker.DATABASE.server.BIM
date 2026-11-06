@@ -854,6 +854,28 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_KitComponent": {
+   "applicable": "IfcElement",
+   "props": {
+    "Line": [
+     "P_SINGLEVALUE",
+     "IfcInteger"
+    ],
+    "Of": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "PartId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "Role": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Listener": {
    "applicable": "IfcVirtualElement",
    "props": {

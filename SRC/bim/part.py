@@ -19,7 +19,8 @@ the path IS the id and no index can disagree with the disk.
       "category": "Audio", "class": "DSP", "symbol": "🎛️",
       "stage": "declared" | "seeded" | "stub",
       "seeded": {"from": "...", "fields": [...]},   # what an unverified seed corpus filled
-      "physical": {"rack_units", "width_mm", "height_mm", "depth_mm", "weight_kg", "mount"},
+      "physical": {"rack_units", "width_mm", "height_mm", "depth_mm", "weight_kg", "mount",
+                   "diameter_mm", "length_mm"},   # a fastener's nominal size (IfcMechanicalFastenerType)
       "power": {"watts", "btu_hr", "voltage_v", "current_a"},
       "ifc": {"entity", "predefined_type", "element_type", "psets": {...}, "qto": {"GrossWeight"}},
                                                     # the ISO-named facts (bim/ifc_block.py), kept equal to
@@ -29,6 +30,9 @@ the path IS the id and no index can disagree with the disk.
                  "nominal_level", "maximum_level"}],   # block: the panel section a port sits in; card: the
                                                        # option card carrying it; a level is {"value", "unit": dBu|dBV|dBm}
       "slots": [...],
+      "assembly": [{"part": "<maker>/<model>", "qty": 4, "role": "mount|fastener|accessory|supply",
+                    "place": "factory|site"}],   # the kit a unit of this part comes with / needs (bom-fm-1):
+                                                 # counted per occurrence by bim/bom.py; place absent = unknown
       "media": {"images": [{"view", "url"}], "manuals": [{"type", "url"}], "product_page"},
       "ext": {"patch_panel": {...}, "microphone": {...}, "ifc": {...}},
       "aka": [...], "sources": [...], "note": "...",
@@ -76,7 +80,7 @@ RACK_WIDTH_MM = 482.6
 TOP_KEYS = (
     "schema", "id", "manufacturer", "maker", "model", "part_number", "name",
     "description", "category", "class", "symbol", "stage", "physical", "power", "ifc",
-    "ports", "slots", "media", "ext", "roles", "protocols", "panel",
+    "ports", "slots", "assembly", "media", "ext", "roles", "protocols", "panel",
     "aka", "model_aka", "sources", "seeded", "note", "updated_at",
 )
 
@@ -133,6 +137,81 @@ SEEN_ONLY = {"bench", "discovered"}
 
 
 ROLES = ("inputs", "metering", "monitoring", "source")
+
+# THE KIT (ROAD-3582 bom-fm-1): what each unit of a part comes with or needs, counted per occurrence.
+# In IFC it is the type's "Type Element Aggregation" (IFC4X3 concept template: IfcElementType
+# IsDecomposedBy IfcRelAggregates -> IfcElement): bim/ifc.py write_kit.
+ASSEMBLY_ROLES = ("mount", "fastener", "accessory", "supply")
+ASSEMBLY_PLACES = ("factory", "site")   # IfcAssemblyPlaceEnum FACTORY / SITE
+ASSEMBLY_KEYS = ("part", "qty", "role", "place")
+PART_ID = re.compile(r"^[a-z0-9-]+/[a-z0-9-]+$")
+# House rule: every screw is square-drive (Robertson). Any other drive word on a screw is refused.
+SCREW_DRIVE = re.compile(r"robertson|square", re.I)
+NOT_SQUARE = re.compile(r"phillips|pozi|slot|flat[- ]?blade|torx|hex|allen|tri[- ]?wing|spanner", re.I)
+
+
+def normalise_assembly(lines):
+    """The kit in its canonical form: each line's keys in order, and a line naming the same
+    (part, role, place) as an earlier one folded into it (the quantities add)."""
+    out, at = [], {}
+    for line in lines if isinstance(lines, list) else []:
+        if not isinstance(line, dict):
+            out.append(line)
+            continue
+        line = {k: line[k] for k in ASSEMBLY_KEYS if line.get(k) not in (None, "")} | \
+            {k: v for k, v in line.items() if k not in ASSEMBLY_KEYS}
+        key = (line.get("part"), line.get("role"), line.get("place"))
+        q = line.get("qty")
+        if key in at and isinstance(q, int) and not isinstance(q, bool) and isinstance(out[at[key]].get("qty"), int):
+            out[at[key]] = dict(out[at[key]], qty=out[at[key]]["qty"] + q)
+            continue
+        at[key] = len(out)
+        out.append(line)
+    return out
+
+
+def assembly_problems(part):
+    out = []
+    lines = part.get("assembly")
+    if lines is None:
+        return out
+    if not isinstance(lines, list):
+        return ["assembly is a list of {part, qty, role, place}"]
+    for i, line in enumerate(lines):
+        if not isinstance(line, dict):
+            out.append(f"assembly[{i}] is {{part, qty, role, place}}")
+            continue
+        extra = sorted(set(line) - set(ASSEMBLY_KEYS))
+        if extra:
+            out.append(f"assembly[{i}] has unknown keys {', '.join(extra)} (part, qty, role, place)")
+        if not PART_ID.match(str(line.get("part") or "")):
+            out.append(f"assembly[{i}].part is a BIM part id <maker>/<model>")
+        elif line["part"] == part.get("id"):
+            out.append(f"assembly[{i}].part is the part itself: a kit cannot hold its own part")
+        q = line.get("qty")
+        if not isinstance(q, int) or isinstance(q, bool) or q < 1:
+            out.append(f"assembly[{i}].qty must be a positive whole number")
+        if line.get("role") not in ASSEMBLY_ROLES:
+            out.append(f"assembly[{i}].role must be one of {', '.join(ASSEMBLY_ROLES)}")
+        if "place" in line and line["place"] not in ASSEMBLY_PLACES:
+            out.append(f"assembly[{i}].place must be one of {', '.join(ASSEMBLY_PLACES)}")
+    return out
+
+
+def screw_problems(part):
+    """A screw is square-drive (Robertson): its IFC ElementType may not name another drive."""
+    from . import ifc   # ifc does not import part; imported here so part stays light
+    try:
+        t = ifc.type_for(part)
+    except Exception:   # noqa: BLE001 — a malformed ifc block is ifc_block.problems()' to say
+        return []
+    if t.get("entity") != "IfcMechanicalFastenerType" or t.get("predefined") != "SCREW":
+        return []
+    word = str(t.get("element_type") or "")
+    if NOT_SQUARE.search(word) or (word and not SCREW_DRIVE.search(word)):
+        return [f"a screw is square-drive (Robertson): element_type {word!r} names another drive "
+                f"(say 'Robertson (square-drive) screw')"]
+    return []
 SCPI_VERBS = ("set", "do", "rig", "nab")
 
 
@@ -200,6 +279,8 @@ def normalise(part):
         part["ext"] = {k: v for k, v in part["ext"].items() if k != "ifc"}
     if not part.get("name"):
         part["name"] = f"{part.get('manufacturer', '')} {part.get('model', '')}".strip()
+    if isinstance(part.get("assembly"), list):
+        part["assembly"] = normalise_assembly(part["assembly"])
     # a panel's frames and a KOMAND set are carried VERBATIM: an empty field in them is the
     # template's own (a blank label, an empty list) and pruning it would change the panel
     verbatim = {k: part.pop(k) for k in ("panel", "protocols") if part.get(k)}
@@ -244,6 +325,9 @@ def problems(part):
             out.append('protocols.speaks names protocol parts: {"kind": "protocol", "part": "protocol/<type>"}')
     if part.get("ifc") is not None:
         out += ifc_block.problems(part["ifc"])
+    out += assembly_problems(part)
+    if not out:
+        out += screw_problems(part)
     for role in part.get("roles") or []:
         if role not in ROLES:
             out.append(f"roles must be among {', '.join(ROLES)}")

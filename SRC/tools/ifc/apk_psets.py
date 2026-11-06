@@ -68,6 +68,14 @@ APK = {
         ("Symbol", "P_SINGLEVALUE", "IfcLabel", "The part's symbol glyph."),
         ("Mount", "P_SINGLEVALUE", "IfcLabel", "How the part mounts (rack, desk, wall, ...)."),
     ]),
+    # The kit (ROAD-3582 bom-fm-1): each element aggregated under an ACCESSORY_ASSEMBLY of a type (its
+    # placeholders, bim/ifc.py write_kit) or of an occurrence (the rig, bim/bom.py) names the part kit line it is.
+    "APK_KitComponent": ("IfcElement", [
+        ("PartId", "P_SINGLEVALUE", "IfcIdentifier", "The BIM part <maker>/<model> this kit unit is (the kit line's part)."),
+        ("Role", "P_SINGLEVALUE", "IfcLabel", "mount | fastener | accessory | supply: what the unit is to the device it comes with."),
+        ("Line", "P_SINGLEVALUE", "IfcInteger", "The kit line's index in the part's assembly list (0 first); every unit of a line shares it."),
+        ("Of", "P_SINGLEVALUE", "IfcIdentifier", "In a rig: the Tag (bench ref) of the occurrence whose kit this unit is."),
+    ]),
     "APK_Signal": ("IfcDistributionPort", [
         ("Codec", "P_LISTVALUE", "IfcIdentifier", "Audio/video coding the port's stream uses (contracts ifc/signal-formats.json, slot Codec), e.g. H.265, AAC."),
         ("Container", "P_LISTVALUE", "IfcIdentifier", "Stream/file wrapper (slot Container), e.g. MPEG-TS, MXF. Transports go in Pset_DistributionPortTypeCable.Protocols."),
