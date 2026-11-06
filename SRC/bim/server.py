@@ -37,6 +37,9 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/bom[?rig=bench]               the bill of materials as a query over the rig's occurrences (bim/bom.py,
                                                  apk.bim.bom/1): one line per type, qty = its occurrences, kits expanded
   GET    /api/bim/bom.ifc[?rig=bench]           the rig as IFC4X3_ADD2 with every kit expanded (bench_ifc kits=True)
+  GET    /api/bim/bom?rig=<drawing>[&project=]  the same over a CAD drawing's placements: its newest .ifc twin in the
+                                                 model archive /api/files/ifc/<project = drawing>/ (config.ini [files]),
+                                                 404 bom_drawing_not_stored when the archive has none
   GET    /api/bim/site.ifc                       the same model plus every identified registry device (instances.py)
   GET    /api/bim/site.json                      site.ifc rendered as JSON keyed by GlobalId (bim/site_json.py): spine,
                                                  types, devices + DATA interfaces, cables, vlans, prefixes, streams —
@@ -197,9 +200,17 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/bom", "/bom.ifc"):
             from . import bom
             rig = qs.get("rig", ["bench"])[0] or "bench"
-            if rig not in bom.RIGS:
-                return self._error(404, "no rig %r: a BOM is asked of %s (a drawing's placements are ROAD-3582's next step)"
-                                   % (rig, ", ".join(bom.RIGS)))
+            if rig not in bom.RIGS:   # a CAD drawing's placements: its .ifc twin in the model archive
+                if path == "/bom.ifc":
+                    return self._error(404, "bom.ifc is the bench's; a drawing's model is its own .ifc in the model "
+                                       "archive (/api/files/ifc/<project>/)", bom.NOT_STORED)
+                try:
+                    text, url = bom.fetch_drawing(rig, (qs.get("project", [""])[0] or None))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                except bom.NotStored as exc:
+                    return self._error(404, str(exc), bom.NOT_STORED)
+                return self._send(200, bom.drawing_body(text, lib, rig, url))
             with self.bench.lock:
                 doc = json.loads(json.dumps({k: v for k, v in self.bench.doc.items() if k != "source"}))
             if path == "/bom":

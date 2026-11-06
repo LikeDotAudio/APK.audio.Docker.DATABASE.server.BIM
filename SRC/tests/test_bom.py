@@ -13,6 +13,8 @@ import json
 import sys
 import threading
 import unittest
+import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -209,12 +211,131 @@ class Route(unittest.TestCase):
             self.assertEqual({line["type"]: line["qty"] for line in got["lines"]}, {AMP["id"]: 1, EARS["id"]: 1, SCREW["id"]: 6})
             text = urllib.request.urlopen(base + "/bom.ifc").read().decode()
             self.assertTrue(text.startswith("ISO-10303-21;"))
-            with self.assertRaises(urllib.error.HTTPError) as cm:
-                urllib.request.urlopen(base + "/bom?rig=drawing-9")
-            self.assertEqual(cm.exception.code, 404)
+            with Store({}) as store, env(APK_BIM_MODEL_STORE=store):
+                with self.assertRaises(urllib.error.HTTPError) as cm:
+                    urllib.request.urlopen(base + "/bom?rig=drawing-9")
+                self.assertEqual(cm.exception.code, 404)
+                self.assertEqual(json.loads(cm.exception.read())["code"], bom.NOT_STORED)
+            # a drawing the archive holds: its placements' lines
+            drawing = B.build(rig(AMP["id"], AMP["id"]), lib)
+            with Store({"studio": {"studio-20261106T120000Z.ifc": drawing}}) as store, env(APK_BIM_MODEL_STORE=store):
+                got = json.loads(urllib.request.urlopen(base + "/bom?rig=studio").read())
+                self.assertEqual({line["type"]: line["qty"] for line in got["lines"]}, {AMP["id"]: 2, EARS["id"]: 2, SCREW["id"]: 12})
+                self.assertTrue(got["source"].endswith("/studio/studio-20261106T120000Z.ifc"))
+                with self.assertRaises(urllib.error.HTTPError) as cm:
+                    urllib.request.urlopen(base + "/bom?rig=bad%20id")
+                self.assertEqual(cm.exception.code, 400)
+                with self.assertRaises(urllib.error.HTTPError) as cm:
+                    urllib.request.urlopen(base + "/bom.ifc?rig=studio")
+                self.assertEqual(cm.exception.code, 404)
         finally:
             srv.shutdown()
             srv.server_close()
+
+
+class env:
+    """Set environment variables for a with-block."""
+    def __init__(self, **kw):
+        self.kw, self.old = kw, {}
+
+    def __enter__(self):
+        import os
+        for k, v in self.kw.items():
+            self.old[k] = os.environ.get(k)
+            os.environ[k] = v
+
+    def __exit__(self, *exc):
+        import os
+        for k, v in self.old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+class Store:
+    """A stand-in model archive: {project: {name: text}} served as Storage-Portal's /api/files/ifc/ does
+    (a project folder lists [{name, type, mtime, size}] as JSON, an unknown one is 404)."""
+    def __init__(self, projects, mtimes=None):
+        self.projects, self.mtimes = projects, mtimes or {}
+
+    def __enter__(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        outer = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                parts = urllib.parse.unquote(self.path).strip("/").split("/")
+                files = outer.projects.get(parts[0]) if parts and parts[0] else None
+                if files is None or len(parts) > 2 or (len(parts) == 2 and parts[1] not in files):
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                if len(parts) == 1:
+                    data = json.dumps([{"name": n, "type": "file", "mtime": outer.mtimes.get(n, "Fri, 06 Nov 2026 12:00:00 GMT"),
+                                        "size": len(t)} for n, t in files.items()] + [{"name": "sub", "type": "directory"}]).encode()
+                else:
+                    data = files[parts[1]].encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        return "http://127.0.0.1:%d/" % self.srv.server_address[1]
+
+    def __exit__(self, *exc):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+
+class Drawing(unittest.TestCase):
+    """GET /api/bim/bom?rig=<drawing> (ROAD-3582 r4): the same lines over a drawing's .ifc placements."""
+    LIB = Lib(SCREW, EARS, AMP)
+
+    def q(self, body):
+        return {line["type"]: line["qty"] for line in body["lines"]}
+
+    def test_a_drawing_counts_as_the_bench_does(self):
+        doc = rig(AMP["id"], AMP["id"])
+        bench = bom.body(doc, self.LIB)
+        # kits not in the file: expanded from the library; kits in the file (bom.ifc): counted as they are, not twice
+        for text in (B.build(doc, self.LIB), bom.ifc_text(doc, self.LIB)):
+            got = bom.drawing_body(text, self.LIB, "studio")
+            self.assertEqual(self.q(got), self.q(bench))
+            self.assertEqual(got["totals"], bench["totals"])
+            self.assertEqual(len({o["globalId"] for line in got["lines"] for o in line["occurrences"]}), got["totals"]["occurrences"])
+            amps = next(line for line in got["lines"] if line["type"] == AMP["id"])
+            self.assertEqual([o["globalId"] for o in amps["occurrences"]],
+                             [ifc.guid("bench", "Bench", "inst", "U1"), ifc.guid("bench", "Bench", "inst", "U2")])
+            self.assertFalse(amps["kit"])
+            self.assertTrue(next(line for line in got["lines"] if line["type"] == SCREW["id"])["kit"])
+
+    def test_a_types_own_kit_is_not_a_placement(self):
+        # a part twin holds its type's kit as occurrences under the type: none of them is placed
+        self.assertEqual(bom.drawing_occurrences(ifc.build(AMP)), [])
+
+    def test_the_newest_stored_version_of_that_drawing(self):
+        old = B.build(rig(AMP["id"]), self.LIB)
+        new = B.build(rig(AMP["id"], AMP["id"]), self.LIB)
+        files = {"studio-20261105T090000Z.ifc": old, "studio-20261106T090000Z.ifc": new, "other.ifc": old, "studio.json": "{}"}
+        with Store({"lab": files}, {"studio-20261105T090000Z.ifc": "2026-11-05T09:00:00Z",
+                                    "studio-20261106T090000Z.ifc": "2026-11-06T09:00:00Z"}) as base:
+            text, url = bom.fetch_drawing("studio", "lab", base=base)
+            self.assertEqual(text, new)
+            self.assertTrue(url.endswith("/lab/studio-20261106T090000Z.ifc"))
+            with self.assertRaises(bom.NotStored):
+                bom.fetch_drawing("nowhere", "lab", base=base)
+            with self.assertRaises(bom.NotStored):
+                bom.fetch_drawing("studio", base=base)   # project defaults to the drawing id: none
+        with self.assertRaises(ValueError):
+            bom.fetch_drawing("../etc", base="http://127.0.0.1:9/")
+        with self.assertRaises(bom.NotStored):   # nobody answers
+            bom.fetch_drawing("studio", base="http://127.0.0.1:9/")
 
 
 if __name__ == "__main__":
