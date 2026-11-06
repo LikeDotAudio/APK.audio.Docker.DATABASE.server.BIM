@@ -628,6 +628,28 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_Signal": {
+   "applicable": "IfcDistributionPort",
+   "props": {
+    "Codec": [
+     "P_LISTVALUE",
+     "IfcIdentifier"
+    ],
+    "Container": [
+     "P_LISTVALUE",
+     "IfcIdentifier"
+    ],
+    "Logic": [
+     "P_LISTVALUE",
+     "IfcIdentifier"
+    ],
+    "MediaFormat": [
+     "P_LISTVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Symmetry": {
    "applicable": "IfcElement,IfcAnnotation",
    "props": {

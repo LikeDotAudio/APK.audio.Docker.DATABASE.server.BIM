@@ -67,6 +67,12 @@ APK = {
         ("Symbol", "P_SINGLEVALUE", "IfcLabel", "The part's symbol glyph."),
         ("Mount", "P_SINGLEVALUE", "IfcLabel", "How the part mounts (rack, desk, wall, ...)."),
     ]),
+    "APK_Signal": ("IfcDistributionPort", [
+        ("Codec", "P_LISTVALUE", "IfcIdentifier", "Audio/video coding the port's stream uses (contracts ifc/signal-formats.json, slot Codec), e.g. H.265, AAC."),
+        ("Container", "P_LISTVALUE", "IfcIdentifier", "Stream/file wrapper (slot Container), e.g. MPEG-TS, MXF. Transports go in Pset_DistributionPortTypeCable.Protocols."),
+        ("MediaFormat", "P_LISTVALUE", "IfcIdentifier", "Media file format (slot MediaFormat), e.g. PNG, PDF."),
+        ("Logic", "P_LISTVALUE", "IfcIdentifier", "Dataflow node word (slot Logic). A port typed only by Logic is a CAD dataflow node, not an IFC port."),
+    ]),
     "APK_Identity": ("IfcElement", [
         ("IdentityKey", "P_SINGLEVALUE", "IfcIdentifier", "Who the device IS: serial:, mac: or nmos: key. Never an IP; an address- or hash-derived id is a bus key, not identity (contracts src/ifc-identity.ts)."),
         ("DeviceId", "P_SINGLEVALUE", "IfcIdentifier", "The bus deviceId, only when it is serial-based."),

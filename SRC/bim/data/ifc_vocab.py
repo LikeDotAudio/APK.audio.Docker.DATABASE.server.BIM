@@ -48,6 +48,19 @@ def units() -> dict:
     return _load("units.json")
 
 
+def signal_formats() -> dict:
+    """ifc/signal-formats.json: what a port carries when it is not a connector (ROAD-3588)."""
+    return _load("signal-formats.json")
+
+
+def resolve_signal_format(text: object) -> dict | None:
+    """The signal format a word names (case-insensitive id), or None. Connectors: resolve_connector."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+    want = text.strip().upper()
+    return next((f for f in signal_formats()["formats"] if f["id"].upper() == want), None)
+
+
 # ------------------------------------------------------------------ connectors
 
 _DQ = re.compile("[“”″]")

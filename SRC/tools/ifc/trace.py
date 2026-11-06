@@ -56,9 +56,33 @@ def trace(model, routes=None):
         walk(s, [s], {s.id()})
     return paths, problems
 
+def networks(model):
+    """Bidirectional (SOURCEANDSINK) links, e.g. Ethernet/Dante, have no start or end: report what each
+    device can reach. A device joins its links together (a switch forwards), so a network is a connected
+    component of devices over IfcRelConnectsPorts. Returns [(SystemType, [device names])], largest first."""
+    parent = {}
+    def find(x):
+        while parent.setdefault(x, x) != x:
+            parent[x] = parent[parent[x]]; x = parent[x]
+        return x
+    systems = {}
+    for rel in model.by_type("IfcRelConnectsPorts"):
+        a, b = U.get_port_element(rel.RelatingPort), U.get_port_element(rel.RelatedPort)
+        if not a or not b: continue
+        parent[find(a.id())] = find(b.id())
+        systems[a.id()] = systems[b.id()] = rel.RelatingPort.SystemType
+    groups = {}
+    for e in list(parent):
+        groups.setdefault(find(e), []).append(model.by_id(e))
+    out = [(systems.get(g[0].id()), sorted(x.Name or x.GlobalId for x in g)) for g in groups.values()]
+    return sorted(out, key=lambda x: -len(x[1]))
+
 if __name__ == "__main__":
     m = ifcopenshell.open(sys.argv[1])
     paths, problems = trace(m)
     for p in paths:
         print("  →  ".join(label(x) for x in p))
     for pr in problems: print("PROBLEM", pr)
+    nets = networks(m)
+    if nets:
+        print(f"{len(nets)} connected network(s): " + "; ".join(f"{s} {len(d)} devices" for s, d in nets[:8]))

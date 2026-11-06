@@ -29,6 +29,7 @@ COPIES = {
     "ifc/mapping.json": "ifc/mapping.json",
     "ifc/connectors.json": "ifc/connectors.json",
     "ifc/units.json": "ifc/units.json",
+    "ifc/signal-formats.json": "ifc/signal-formats.json",
     "ifc_vocab.py": "python/apkaudio_contracts/ifc_vocab.py",
 }
 SCHEMA = "IFC4X3_ADD2"
