@@ -211,7 +211,7 @@ errors, though. Each one below was checked against IfcOpenShell's IFC4 schema:
 | GlobalIds `'port_audio_in_01'`, `'8f4e2b10-…'` | must be 22-character IFC base64 (`ifc.guid()`, deterministic per part + role) |
 | a hand-placed `#300` placement on every port | optional. Leave it `$` unless the port is drawn |
 
-The same DSP run through `ifc.build()` today validates with **0 errors** (IfcOpenShell `validate`, IFC4).
+The same DSP run through `ifc.build()` today validates with **0 schema errors** (IfcOpenShell `validate`, IFC4). **With EXPRESS rules on (`express_rules=True`), every export fails one rule, `IfcOwnerHistory.CorrectChangeAction`** (`.ADDED.` without a LastModifiedDate). `bim-core-1` / ROAD-3579 fixes it.
 So does `keithley/2400`, with 16 ports:
 
 ```text
