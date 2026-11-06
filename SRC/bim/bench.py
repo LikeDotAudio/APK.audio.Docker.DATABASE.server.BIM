@@ -66,14 +66,79 @@ class TerminalInUse(PermissionError):
     """A patch on a terminal another connection already ends (contracts/problems: bench_terminal_in_use).
 
     One cable per terminal: IfcPort.ConnectedTo / ConnectedFrom are each SET [0:1], so a port joins one
-    IfcRelConnectsPorts per role. The seed's assumed fabric (U106:C1, U107:C1) predates the rule and is
-    kept as drawn (Bench.shared_terminals lists it; bench_ifc fans it out); the rule binds every new PUT."""
+    IfcRelConnectsPorts per role. It holds everywhere, the assumed fabric too: the switch (U106) and the
+    access point (U107) have one port per attached link (split_shared_terminals, ROAD-3598 answer 10)."""
     code = "bench_terminal_in_use"
 
     def __init__(self, end, other):
         self.end, self.other = end, other
         name = end.get("pin") or "port %s" % end.get("port")
         super().__init__(f"{end.get('ref')} {name} already ends connection {other}: one cable per terminal")
+
+
+BACKUP = "bench.pre-one-cable.json"
+TERMINAL_ORDER = ("pin", "id", "side", "index", "terminal", "group", "domain", "signal", "bay", "node", "point",
+                  "topic", "status", "link", "sheet")
+
+
+def split_shared_terminals(doc):
+    """One cable per terminal on the ASSUMED fabric: a terminal (or a declared port) of an assumed
+    instance that N > 1 connections end becomes N terminals, one per link, in connection order.
+
+    The first keeps its pin, id and GlobalId (bench_ifc: inst/<ref>/port/<id>); the others take the next
+    free C<n>. All N are named `<name> 1..N` (the part's group-of-N naming, bench_ifc.port_names) and
+    carry `group` = the old name, so the part's port row still types them. Each connection end that
+    named the shared terminal names its own. Ids follow connection order, so the seed and a state
+    copied from it split alike. A real device's shared terminal is never split (that would invent
+    ports it has not shown): Bench.shared_terminals still lists it. → [(ref, old pin | port:<name>,
+    [pins])] of what changed; [] when nothing was shared."""
+    insts = {i.get("ref"): i for i in doc.get("instances") or []}
+    uses = {}
+    for c in doc.get("connections") or []:
+        for e in ("a", "b"):
+            end = c.get(e) or {}
+            if (insts.get(end.get("ref")) or {}).get("kind") == "assumed":
+                uses.setdefault(bench_ifc._end_key(end), []).append(end)
+    changed = []
+    for (kind, ref, name), ends in uses.items():
+        if len(ends) < 2:
+            continue
+        inst = insts[ref]
+        terms = inst.setdefault("terminals", [])
+        old = next((t for t in terms if t.get("pin") == name), None) if kind == "pin" else None
+        label = (old or {}).get("terminal") or name
+        taken = {t.get("id") for t in terms}
+        side = (old or {}).get("side") or "connection"
+        domain = (old or {}).get("domain") or "network"
+        head = str((old or {}).get("signal") or "assumed %s" % label).split(" — ")[0]
+        pins = []
+        for k, end in enumerate(ends, 1):
+            if k == 1 and old:
+                t = old
+            else:
+                n = 1
+                while "C%d" % n in taken:
+                    n += 1
+                taken.add("C%d" % n)
+                t = json.loads(json.dumps({key: old[key] for key in ("side", "domain", "link", "status", "sheet")
+                                           if old and key in old}))
+                t.update({"pin": "%s:C%d" % (ref, n), "id": "C%d" % n, "side": side, "index": n, "domain": domain})
+                t.setdefault("status", "declared")
+                terms.append(t)
+            t["terminal"] = "%s %d" % (label, k)
+            t["group"] = label
+            t["signal"] = "%s — port %d of %d, for %s" % (head, k, len(ends), next(
+                c.get("id") for c in doc["connections"] if end is c.get("a") or end is c.get("b")))
+            t["node"] = re.sub(r"\W+", "_", "%s_%s_%s" % (ref, t["id"], t["terminal"]))
+            ordered = {k: t[k] for k in TERMINAL_ORDER if k in t}
+            ordered.update(t)
+            t.clear()
+            t.update(ordered)
+            end.clear()
+            end.update({"ref": ref, "pin": t["pin"], "terminal": t["terminal"]})
+            pins.append(t["pin"])
+        changed.append((ref, name if kind == "pin" else "port:%s" % name, pins))
+    return changed
 
 
 def squeeze(text):
@@ -93,6 +158,22 @@ class Bench:
         self.seed = Path(seed) if seed else None
         self.lock = threading.RLock()
         self.doc = self._load()
+        self._one_cable_per_terminal()
+
+    def _one_cable_per_terminal(self):
+        """A stored bench written before one-cable-per-terminal held everywhere (its assumed fabric
+        shared: U106:C1 x102, U107:C1 x11) is migrated once on load: the document as it was is kept
+        beside it as bench.pre-one-cable.json, then the split one is saved with its twin."""
+        changed = split_shared_terminals(self.doc)
+        if not changed or self.doc.get("source") != "state":
+            return changed
+        backup = self.state.with_name(BACKUP)
+        if not backup.exists():
+            backup.write_bytes(self.state.read_bytes())
+        self._save()
+        print("bench: one cable per terminal — split %s (the document before: %s)" % (
+            ", ".join("%s %s -> %d" % (ref, old, len(pins)) for ref, old, pins in changed), backup), flush=True)
+        return changed
 
     def _load(self):
         for path in (self.state, self.seed):
@@ -417,9 +498,9 @@ class Bench:
         return out
 
     def shared_terminals(self):
-        """[{ref, pin | port, connections}] for every terminal more than one connection ends: what the
-        stored bench had before one-cable-per-terminal (the seed: U106:C1 x102, U107:C1 x11, all assumed).
-        Kept as drawn, never dropped; a new PUT on one of them is refused like any used terminal."""
+        """[{ref, pin | port, connections}] for every terminal more than one connection ends. Empty: the
+        assumed fabric has one port per link (split_shared_terminals) and a PUT on a used terminal is
+        refused, so a row here is a document written by hand around the rule."""
         out = []
         for (kind, ref, name), ids in self._ends_in_use().items():
             if len(ids) > 1:

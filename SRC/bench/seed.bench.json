@@ -9969,10 +9969,1627 @@
      "id": "C1",
      "side": "connection",
      "index": 1,
-     "terminal": "fabric",
+     "terminal": "fabric 1",
+     "group": "fabric",
      "domain": "network",
-     "signal": "assumed switch fabric — 93 wired endpoint(s)",
-     "node": "U106_C1_fabric",
+     "signal": "assumed switch fabric — port 1 of 102, for L1",
+     "node": "U106_C1_fabric_1",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C2",
+     "id": "C2",
+     "side": "connection",
+     "index": 2,
+     "terminal": "fabric 2",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 2 of 102, for L2",
+     "node": "U106_C2_fabric_2",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C3",
+     "id": "C3",
+     "side": "connection",
+     "index": 3,
+     "terminal": "fabric 3",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 3 of 102, for L3",
+     "node": "U106_C3_fabric_3",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C4",
+     "id": "C4",
+     "side": "connection",
+     "index": 4,
+     "terminal": "fabric 4",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 4 of 102, for L4",
+     "node": "U106_C4_fabric_4",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C5",
+     "id": "C5",
+     "side": "connection",
+     "index": 5,
+     "terminal": "fabric 5",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 5 of 102, for L10",
+     "node": "U106_C5_fabric_5",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C6",
+     "id": "C6",
+     "side": "connection",
+     "index": 6,
+     "terminal": "fabric 6",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 6 of 102, for L11",
+     "node": "U106_C6_fabric_6",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C7",
+     "id": "C7",
+     "side": "connection",
+     "index": 7,
+     "terminal": "fabric 7",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 7 of 102, for L13",
+     "node": "U106_C7_fabric_7",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C8",
+     "id": "C8",
+     "side": "connection",
+     "index": 8,
+     "terminal": "fabric 8",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 8 of 102, for L14",
+     "node": "U106_C8_fabric_8",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C9",
+     "id": "C9",
+     "side": "connection",
+     "index": 9,
+     "terminal": "fabric 9",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 9 of 102, for L15",
+     "node": "U106_C9_fabric_9",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C10",
+     "id": "C10",
+     "side": "connection",
+     "index": 10,
+     "terminal": "fabric 10",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 10 of 102, for L16",
+     "node": "U106_C10_fabric_10",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C11",
+     "id": "C11",
+     "side": "connection",
+     "index": 11,
+     "terminal": "fabric 11",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 11 of 102, for L22",
+     "node": "U106_C11_fabric_11",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C12",
+     "id": "C12",
+     "side": "connection",
+     "index": 12,
+     "terminal": "fabric 12",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 12 of 102, for L23",
+     "node": "U106_C12_fabric_12",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C13",
+     "id": "C13",
+     "side": "connection",
+     "index": 13,
+     "terminal": "fabric 13",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 13 of 102, for L24",
+     "node": "U106_C13_fabric_13",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C14",
+     "id": "C14",
+     "side": "connection",
+     "index": 14,
+     "terminal": "fabric 14",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 14 of 102, for L25",
+     "node": "U106_C14_fabric_14",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C15",
+     "id": "C15",
+     "side": "connection",
+     "index": 15,
+     "terminal": "fabric 15",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 15 of 102, for L26",
+     "node": "U106_C15_fabric_15",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C16",
+     "id": "C16",
+     "side": "connection",
+     "index": 16,
+     "terminal": "fabric 16",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 16 of 102, for L27",
+     "node": "U106_C16_fabric_16",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C17",
+     "id": "C17",
+     "side": "connection",
+     "index": 17,
+     "terminal": "fabric 17",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 17 of 102, for L28",
+     "node": "U106_C17_fabric_17",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C18",
+     "id": "C18",
+     "side": "connection",
+     "index": 18,
+     "terminal": "fabric 18",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 18 of 102, for L29",
+     "node": "U106_C18_fabric_18",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C19",
+     "id": "C19",
+     "side": "connection",
+     "index": 19,
+     "terminal": "fabric 19",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 19 of 102, for L30",
+     "node": "U106_C19_fabric_19",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C20",
+     "id": "C20",
+     "side": "connection",
+     "index": 20,
+     "terminal": "fabric 20",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 20 of 102, for L31",
+     "node": "U106_C20_fabric_20",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C21",
+     "id": "C21",
+     "side": "connection",
+     "index": 21,
+     "terminal": "fabric 21",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 21 of 102, for L32",
+     "node": "U106_C21_fabric_21",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C22",
+     "id": "C22",
+     "side": "connection",
+     "index": 22,
+     "terminal": "fabric 22",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 22 of 102, for L33",
+     "node": "U106_C22_fabric_22",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C23",
+     "id": "C23",
+     "side": "connection",
+     "index": 23,
+     "terminal": "fabric 23",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 23 of 102, for L34",
+     "node": "U106_C23_fabric_23",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C24",
+     "id": "C24",
+     "side": "connection",
+     "index": 24,
+     "terminal": "fabric 24",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 24 of 102, for L35",
+     "node": "U106_C24_fabric_24",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C25",
+     "id": "C25",
+     "side": "connection",
+     "index": 25,
+     "terminal": "fabric 25",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 25 of 102, for L36",
+     "node": "U106_C25_fabric_25",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C26",
+     "id": "C26",
+     "side": "connection",
+     "index": 26,
+     "terminal": "fabric 26",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 26 of 102, for L37",
+     "node": "U106_C26_fabric_26",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C27",
+     "id": "C27",
+     "side": "connection",
+     "index": 27,
+     "terminal": "fabric 27",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 27 of 102, for L38",
+     "node": "U106_C27_fabric_27",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C28",
+     "id": "C28",
+     "side": "connection",
+     "index": 28,
+     "terminal": "fabric 28",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 28 of 102, for L39",
+     "node": "U106_C28_fabric_28",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C29",
+     "id": "C29",
+     "side": "connection",
+     "index": 29,
+     "terminal": "fabric 29",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 29 of 102, for L40",
+     "node": "U106_C29_fabric_29",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C30",
+     "id": "C30",
+     "side": "connection",
+     "index": 30,
+     "terminal": "fabric 30",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 30 of 102, for L41",
+     "node": "U106_C30_fabric_30",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C31",
+     "id": "C31",
+     "side": "connection",
+     "index": 31,
+     "terminal": "fabric 31",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 31 of 102, for L42",
+     "node": "U106_C31_fabric_31",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C32",
+     "id": "C32",
+     "side": "connection",
+     "index": 32,
+     "terminal": "fabric 32",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 32 of 102, for L43",
+     "node": "U106_C32_fabric_32",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C33",
+     "id": "C33",
+     "side": "connection",
+     "index": 33,
+     "terminal": "fabric 33",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 33 of 102, for L44",
+     "node": "U106_C33_fabric_33",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C34",
+     "id": "C34",
+     "side": "connection",
+     "index": 34,
+     "terminal": "fabric 34",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 34 of 102, for L45",
+     "node": "U106_C34_fabric_34",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C35",
+     "id": "C35",
+     "side": "connection",
+     "index": 35,
+     "terminal": "fabric 35",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 35 of 102, for L46",
+     "node": "U106_C35_fabric_35",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C36",
+     "id": "C36",
+     "side": "connection",
+     "index": 36,
+     "terminal": "fabric 36",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 36 of 102, for L47",
+     "node": "U106_C36_fabric_36",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C37",
+     "id": "C37",
+     "side": "connection",
+     "index": 37,
+     "terminal": "fabric 37",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 37 of 102, for L48",
+     "node": "U106_C37_fabric_37",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C38",
+     "id": "C38",
+     "side": "connection",
+     "index": 38,
+     "terminal": "fabric 38",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 38 of 102, for L49",
+     "node": "U106_C38_fabric_38",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C39",
+     "id": "C39",
+     "side": "connection",
+     "index": 39,
+     "terminal": "fabric 39",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 39 of 102, for L50",
+     "node": "U106_C39_fabric_39",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C40",
+     "id": "C40",
+     "side": "connection",
+     "index": 40,
+     "terminal": "fabric 40",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 40 of 102, for L51",
+     "node": "U106_C40_fabric_40",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C41",
+     "id": "C41",
+     "side": "connection",
+     "index": 41,
+     "terminal": "fabric 41",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 41 of 102, for L52",
+     "node": "U106_C41_fabric_41",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C42",
+     "id": "C42",
+     "side": "connection",
+     "index": 42,
+     "terminal": "fabric 42",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 42 of 102, for L53",
+     "node": "U106_C42_fabric_42",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C43",
+     "id": "C43",
+     "side": "connection",
+     "index": 43,
+     "terminal": "fabric 43",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 43 of 102, for L54",
+     "node": "U106_C43_fabric_43",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C44",
+     "id": "C44",
+     "side": "connection",
+     "index": 44,
+     "terminal": "fabric 44",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 44 of 102, for L55",
+     "node": "U106_C44_fabric_44",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C45",
+     "id": "C45",
+     "side": "connection",
+     "index": 45,
+     "terminal": "fabric 45",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 45 of 102, for L56",
+     "node": "U106_C45_fabric_45",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C46",
+     "id": "C46",
+     "side": "connection",
+     "index": 46,
+     "terminal": "fabric 46",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 46 of 102, for L57",
+     "node": "U106_C46_fabric_46",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C47",
+     "id": "C47",
+     "side": "connection",
+     "index": 47,
+     "terminal": "fabric 47",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 47 of 102, for L58",
+     "node": "U106_C47_fabric_47",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C48",
+     "id": "C48",
+     "side": "connection",
+     "index": 48,
+     "terminal": "fabric 48",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 48 of 102, for L59",
+     "node": "U106_C48_fabric_48",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C49",
+     "id": "C49",
+     "side": "connection",
+     "index": 49,
+     "terminal": "fabric 49",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 49 of 102, for L60",
+     "node": "U106_C49_fabric_49",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C50",
+     "id": "C50",
+     "side": "connection",
+     "index": 50,
+     "terminal": "fabric 50",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 50 of 102, for L61",
+     "node": "U106_C50_fabric_50",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C51",
+     "id": "C51",
+     "side": "connection",
+     "index": 51,
+     "terminal": "fabric 51",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 51 of 102, for L62",
+     "node": "U106_C51_fabric_51",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C52",
+     "id": "C52",
+     "side": "connection",
+     "index": 52,
+     "terminal": "fabric 52",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 52 of 102, for L63",
+     "node": "U106_C52_fabric_52",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C53",
+     "id": "C53",
+     "side": "connection",
+     "index": 53,
+     "terminal": "fabric 53",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 53 of 102, for L64",
+     "node": "U106_C53_fabric_53",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C54",
+     "id": "C54",
+     "side": "connection",
+     "index": 54,
+     "terminal": "fabric 54",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 54 of 102, for L65",
+     "node": "U106_C54_fabric_54",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C55",
+     "id": "C55",
+     "side": "connection",
+     "index": 55,
+     "terminal": "fabric 55",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 55 of 102, for L66",
+     "node": "U106_C55_fabric_55",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C56",
+     "id": "C56",
+     "side": "connection",
+     "index": 56,
+     "terminal": "fabric 56",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 56 of 102, for L67",
+     "node": "U106_C56_fabric_56",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C57",
+     "id": "C57",
+     "side": "connection",
+     "index": 57,
+     "terminal": "fabric 57",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 57 of 102, for L68",
+     "node": "U106_C57_fabric_57",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C58",
+     "id": "C58",
+     "side": "connection",
+     "index": 58,
+     "terminal": "fabric 58",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 58 of 102, for L69",
+     "node": "U106_C58_fabric_58",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C59",
+     "id": "C59",
+     "side": "connection",
+     "index": 59,
+     "terminal": "fabric 59",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 59 of 102, for L70",
+     "node": "U106_C59_fabric_59",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C60",
+     "id": "C60",
+     "side": "connection",
+     "index": 60,
+     "terminal": "fabric 60",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 60 of 102, for L71",
+     "node": "U106_C60_fabric_60",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C61",
+     "id": "C61",
+     "side": "connection",
+     "index": 61,
+     "terminal": "fabric 61",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 61 of 102, for L72",
+     "node": "U106_C61_fabric_61",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C62",
+     "id": "C62",
+     "side": "connection",
+     "index": 62,
+     "terminal": "fabric 62",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 62 of 102, for L73",
+     "node": "U106_C62_fabric_62",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C63",
+     "id": "C63",
+     "side": "connection",
+     "index": 63,
+     "terminal": "fabric 63",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 63 of 102, for L74",
+     "node": "U106_C63_fabric_63",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C64",
+     "id": "C64",
+     "side": "connection",
+     "index": 64,
+     "terminal": "fabric 64",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 64 of 102, for L75",
+     "node": "U106_C64_fabric_64",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C65",
+     "id": "C65",
+     "side": "connection",
+     "index": 65,
+     "terminal": "fabric 65",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 65 of 102, for L76",
+     "node": "U106_C65_fabric_65",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C66",
+     "id": "C66",
+     "side": "connection",
+     "index": 66,
+     "terminal": "fabric 66",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 66 of 102, for L77",
+     "node": "U106_C66_fabric_66",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C67",
+     "id": "C67",
+     "side": "connection",
+     "index": 67,
+     "terminal": "fabric 67",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 67 of 102, for L78",
+     "node": "U106_C67_fabric_67",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C68",
+     "id": "C68",
+     "side": "connection",
+     "index": 68,
+     "terminal": "fabric 68",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 68 of 102, for L79",
+     "node": "U106_C68_fabric_68",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C69",
+     "id": "C69",
+     "side": "connection",
+     "index": 69,
+     "terminal": "fabric 69",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 69 of 102, for L80",
+     "node": "U106_C69_fabric_69",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C70",
+     "id": "C70",
+     "side": "connection",
+     "index": 70,
+     "terminal": "fabric 70",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 70 of 102, for L81",
+     "node": "U106_C70_fabric_70",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C71",
+     "id": "C71",
+     "side": "connection",
+     "index": 71,
+     "terminal": "fabric 71",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 71 of 102, for L82",
+     "node": "U106_C71_fabric_71",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C72",
+     "id": "C72",
+     "side": "connection",
+     "index": 72,
+     "terminal": "fabric 72",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 72 of 102, for L83",
+     "node": "U106_C72_fabric_72",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C73",
+     "id": "C73",
+     "side": "connection",
+     "index": 73,
+     "terminal": "fabric 73",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 73 of 102, for L84",
+     "node": "U106_C73_fabric_73",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C74",
+     "id": "C74",
+     "side": "connection",
+     "index": 74,
+     "terminal": "fabric 74",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 74 of 102, for L85",
+     "node": "U106_C74_fabric_74",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C75",
+     "id": "C75",
+     "side": "connection",
+     "index": 75,
+     "terminal": "fabric 75",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 75 of 102, for L86",
+     "node": "U106_C75_fabric_75",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C76",
+     "id": "C76",
+     "side": "connection",
+     "index": 76,
+     "terminal": "fabric 76",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 76 of 102, for L87",
+     "node": "U106_C76_fabric_76",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C77",
+     "id": "C77",
+     "side": "connection",
+     "index": 77,
+     "terminal": "fabric 77",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 77 of 102, for L88",
+     "node": "U106_C77_fabric_77",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C78",
+     "id": "C78",
+     "side": "connection",
+     "index": 78,
+     "terminal": "fabric 78",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 78 of 102, for L89",
+     "node": "U106_C78_fabric_78",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C79",
+     "id": "C79",
+     "side": "connection",
+     "index": 79,
+     "terminal": "fabric 79",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 79 of 102, for L90",
+     "node": "U106_C79_fabric_79",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C80",
+     "id": "C80",
+     "side": "connection",
+     "index": 80,
+     "terminal": "fabric 80",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 80 of 102, for L91",
+     "node": "U106_C80_fabric_80",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C81",
+     "id": "C81",
+     "side": "connection",
+     "index": 81,
+     "terminal": "fabric 81",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 81 of 102, for L92",
+     "node": "U106_C81_fabric_81",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C82",
+     "id": "C82",
+     "side": "connection",
+     "index": 82,
+     "terminal": "fabric 82",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 82 of 102, for L93",
+     "node": "U106_C82_fabric_82",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C83",
+     "id": "C83",
+     "side": "connection",
+     "index": 83,
+     "terminal": "fabric 83",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 83 of 102, for L94",
+     "node": "U106_C83_fabric_83",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C84",
+     "id": "C84",
+     "side": "connection",
+     "index": 84,
+     "terminal": "fabric 84",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 84 of 102, for L95",
+     "node": "U106_C84_fabric_84",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C85",
+     "id": "C85",
+     "side": "connection",
+     "index": 85,
+     "terminal": "fabric 85",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 85 of 102, for L96",
+     "node": "U106_C85_fabric_85",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C86",
+     "id": "C86",
+     "side": "connection",
+     "index": 86,
+     "terminal": "fabric 86",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 86 of 102, for L97",
+     "node": "U106_C86_fabric_86",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C87",
+     "id": "C87",
+     "side": "connection",
+     "index": 87,
+     "terminal": "fabric 87",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 87 of 102, for L98",
+     "node": "U106_C87_fabric_87",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C88",
+     "id": "C88",
+     "side": "connection",
+     "index": 88,
+     "terminal": "fabric 88",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 88 of 102, for L99",
+     "node": "U106_C88_fabric_88",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C89",
+     "id": "C89",
+     "side": "connection",
+     "index": 89,
+     "terminal": "fabric 89",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 89 of 102, for L100",
+     "node": "U106_C89_fabric_89",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C90",
+     "id": "C90",
+     "side": "connection",
+     "index": 90,
+     "terminal": "fabric 90",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 90 of 102, for L101",
+     "node": "U106_C90_fabric_90",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C91",
+     "id": "C91",
+     "side": "connection",
+     "index": 91,
+     "terminal": "fabric 91",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 91 of 102, for L102",
+     "node": "U106_C91_fabric_91",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C92",
+     "id": "C92",
+     "side": "connection",
+     "index": 92,
+     "terminal": "fabric 92",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 92 of 102, for L103",
+     "node": "U106_C92_fabric_92",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C93",
+     "id": "C93",
+     "side": "connection",
+     "index": 93,
+     "terminal": "fabric 93",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 93 of 102, for L104",
+     "node": "U106_C93_fabric_93",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C94",
+     "id": "C94",
+     "side": "connection",
+     "index": 94,
+     "terminal": "fabric 94",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 94 of 102, for L105",
+     "node": "U106_C94_fabric_94",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C95",
+     "id": "C95",
+     "side": "connection",
+     "index": 95,
+     "terminal": "fabric 95",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 95 of 102, for Lab_Instruments:L1",
+     "node": "U106_C95_fabric_95",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C96",
+     "id": "C96",
+     "side": "connection",
+     "index": 96,
+     "terminal": "fabric 96",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 96 of 102, for Lab_Instruments:L2",
+     "node": "U106_C96_fabric_96",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C97",
+     "id": "C97",
+     "side": "connection",
+     "index": 97,
+     "terminal": "fabric 97",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 97 of 102, for Lab_Instruments:L3",
+     "node": "U106_C97_fabric_97",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C98",
+     "id": "C98",
+     "side": "connection",
+     "index": 98,
+     "terminal": "fabric 98",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 98 of 102, for Lab_Instruments:L4",
+     "node": "U106_C98_fabric_98",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C99",
+     "id": "C99",
+     "side": "connection",
+     "index": 99,
+     "terminal": "fabric 99",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 99 of 102, for Lab_Instruments:L5",
+     "node": "U106_C99_fabric_99",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C100",
+     "id": "C100",
+     "side": "connection",
+     "index": 100,
+     "terminal": "fabric 100",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 100 of 102, for Lab_Instruments:L6",
+     "node": "U106_C100_fabric_100",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C101",
+     "id": "C101",
+     "side": "connection",
+     "index": 101,
+     "terminal": "fabric 101",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 101 of 102, for Lab_Instruments:L7",
+     "node": "U106_C101_fabric_101",
+     "status": "declared",
+     "sheet": {
+      "dx": 48.0,
+      "dy": -17.4
+     }
+    },
+    {
+     "pin": "U106:C102",
+     "id": "C102",
+     "side": "connection",
+     "index": 102,
+     "terminal": "fabric 102",
+     "group": "fabric",
+     "domain": "network",
+     "signal": "assumed switch fabric — port 102 of 102, for Lab_Instruments:L8",
+     "node": "U106_C102_fabric_102",
      "status": "declared",
      "sheet": {
       "dx": 48.0,
@@ -9999,10 +11616,11 @@
      "id": "C1",
      "side": "connection",
      "index": 1,
-     "terminal": "cell",
+     "terminal": "cell 1",
+     "group": "cell",
      "domain": "network",
-     "signal": "assumed 802.11 cell — 11 associated device(s)",
-     "node": "U107_C1_cell",
+     "signal": "assumed 802.11 cell — port 1 of 11, for L5",
+     "node": "U107_C1_cell_1",
      "status": "declared",
      "link": "wireless",
      "sheet": {
@@ -10023,6 +11641,176 @@
      "sheet": {
       "dx": 48.0,
       "dy": -17.4
+     }
+    },
+    {
+     "pin": "U107:C3",
+     "id": "C3",
+     "side": "connection",
+     "index": 3,
+     "terminal": "cell 2",
+     "group": "cell",
+     "domain": "network",
+     "signal": "assumed 802.11 cell — port 2 of 11, for L6",
+     "node": "U107_C3_cell_2",
+     "status": "declared",
+     "link": "wireless",
+     "sheet": {
+      "dx": 82.0,
+      "dy": 105.4
+     }
+    },
+    {
+     "pin": "U107:C4",
+     "id": "C4",
+     "side": "connection",
+     "index": 4,
+     "terminal": "cell 3",
+     "group": "cell",
+     "domain": "network",
+     "signal": "assumed 802.11 cell — port 3 of 11, for L7",
+     "node": "U107_C4_cell_3",
+     "status": "declared",
+     "link": "wireless",
+     "sheet": {
+      "dx": 82.0,
+      "dy": 105.4
+     }
+    },
+    {
+     "pin": "U107:C5",
+     "id": "C5",
+     "side": "connection",
+     "index": 5,
+     "terminal": "cell 4",
+     "group": "cell",
+     "domain": "network",
+     "signal": "assumed 802.11 cell — port 4 of 11, for L8",
+     "node": "U107_C5_cell_4",
+     "status": "declared",
+     "link": "wireless",
+     "sheet": {
+      "dx": 82.0,
+      "dy": 105.4
+     }
+    },
+    {
+     "pin": "U107:C6",
+     "id": "C6",
+     "side": "connection",
+     "index": 6,
+     "terminal": "cell 5",
+     "group": "cell",
+     "domain": "network",
+     "signal": "assumed 802.11 cell — port 5 of 11, for L9",
+     "node": "U107_C6_cell_5",
+     "status": "declared",
+     "link": "wireless",
+     "sheet": {
+      "dx": 82.0,
+      "dy": 105.4
+     }
+    },
+    {
+     "pin": "U107:C7",
+     "id": "C7",
+     "side": "connection",
+     "index": 7,
+     "terminal": "cell 6",
+     "group": "cell",
+     "domain": "network",
+     "signal": "assumed 802.11 cell — port 6 of 11, for L12",
+     "node": "U107_C7_cell_6",
+     "status": "declared",
+     "link": "wireless",
+     "sheet": {
+      "dx": 82.0,
+      "dy": 105.4
+     }
+    },
+    {
+     "pin": "U107:C8",
+     "id": "C8",
+     "side": "connection",
+     "index": 8,
+     "terminal": "cell 7",
+     "group": "cell",
+     "domain": "network",
+     "signal": "assumed 802.11 cell — port 7 of 11, for L17",
+     "node": "U107_C8_cell_7",
+     "status": "declared",
+     "link": "wireless",
+     "sheet": {
+      "dx": 82.0,
+      "dy": 105.4
+     }
+    },
+    {
+     "pin": "U107:C9",
+     "id": "C9",
+     "side": "connection",
+     "index": 9,
+     "terminal": "cell 8",
+     "group": "cell",
+     "domain": "network",
+     "signal": "assumed 802.11 cell — port 8 of 11, for L18",
+     "node": "U107_C9_cell_8",
+     "status": "declared",
+     "link": "wireless",
+     "sheet": {
+      "dx": 82.0,
+      "dy": 105.4
+     }
+    },
+    {
+     "pin": "U107:C10",
+     "id": "C10",
+     "side": "connection",
+     "index": 10,
+     "terminal": "cell 9",
+     "group": "cell",
+     "domain": "network",
+     "signal": "assumed 802.11 cell — port 9 of 11, for L19",
+     "node": "U107_C10_cell_9",
+     "status": "declared",
+     "link": "wireless",
+     "sheet": {
+      "dx": 82.0,
+      "dy": 105.4
+     }
+    },
+    {
+     "pin": "U107:C11",
+     "id": "C11",
+     "side": "connection",
+     "index": 11,
+     "terminal": "cell 10",
+     "group": "cell",
+     "domain": "network",
+     "signal": "assumed 802.11 cell — port 10 of 11, for L20",
+     "node": "U107_C11_cell_10",
+     "status": "declared",
+     "link": "wireless",
+     "sheet": {
+      "dx": 82.0,
+      "dy": 105.4
+     }
+    },
+    {
+     "pin": "U107:C12",
+     "id": "C12",
+     "side": "connection",
+     "index": 12,
+     "terminal": "cell 11",
+     "group": "cell",
+     "domain": "network",
+     "signal": "assumed 802.11 cell — port 11 of 11, for L21",
+     "node": "U107_C12_cell_11",
+     "status": "declared",
+     "link": "wireless",
+     "sheet": {
+      "dx": 82.0,
+      "dy": 105.4
      }
     }
    ]
@@ -12150,7 +13938,7 @@
    "b": {
     "ref": "U106",
     "pin": "U106:C1",
-    "terminal": "fabric"
+    "terminal": "fabric 1"
    }
   },
   {
@@ -12166,8 +13954,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C2",
+    "terminal": "fabric 2"
    }
   },
   {
@@ -12183,8 +13971,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C3",
+    "terminal": "fabric 3"
    }
   },
   {
@@ -12200,8 +13988,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C4",
+    "terminal": "fabric 4"
    }
   },
   {
@@ -12218,7 +14006,7 @@
    "b": {
     "ref": "U107",
     "pin": "U107:C1",
-    "terminal": "cell"
+    "terminal": "cell 1"
    }
   },
   {
@@ -12234,8 +14022,8 @@
    },
    "b": {
     "ref": "U107",
-    "pin": "U107:C1",
-    "terminal": "cell"
+    "pin": "U107:C3",
+    "terminal": "cell 2"
    }
   },
   {
@@ -12251,8 +14039,8 @@
    },
    "b": {
     "ref": "U107",
-    "pin": "U107:C1",
-    "terminal": "cell"
+    "pin": "U107:C4",
+    "terminal": "cell 3"
    }
   },
   {
@@ -12268,8 +14056,8 @@
    },
    "b": {
     "ref": "U107",
-    "pin": "U107:C1",
-    "terminal": "cell"
+    "pin": "U107:C5",
+    "terminal": "cell 4"
    }
   },
   {
@@ -12285,8 +14073,8 @@
    },
    "b": {
     "ref": "U107",
-    "pin": "U107:C1",
-    "terminal": "cell"
+    "pin": "U107:C6",
+    "terminal": "cell 5"
    }
   },
   {
@@ -12302,8 +14090,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C5",
+    "terminal": "fabric 5"
    }
   },
   {
@@ -12319,8 +14107,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C6",
+    "terminal": "fabric 6"
    }
   },
   {
@@ -12336,8 +14124,8 @@
    },
    "b": {
     "ref": "U107",
-    "pin": "U107:C1",
-    "terminal": "cell"
+    "pin": "U107:C7",
+    "terminal": "cell 6"
    }
   },
   {
@@ -12353,8 +14141,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C7",
+    "terminal": "fabric 7"
    }
   },
   {
@@ -12370,8 +14158,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C8",
+    "terminal": "fabric 8"
    }
   },
   {
@@ -12387,8 +14175,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C9",
+    "terminal": "fabric 9"
    }
   },
   {
@@ -12404,8 +14192,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C10",
+    "terminal": "fabric 10"
    }
   },
   {
@@ -12421,8 +14209,8 @@
    },
    "b": {
     "ref": "U107",
-    "pin": "U107:C1",
-    "terminal": "cell"
+    "pin": "U107:C8",
+    "terminal": "cell 7"
    }
   },
   {
@@ -12438,8 +14226,8 @@
    },
    "b": {
     "ref": "U107",
-    "pin": "U107:C1",
-    "terminal": "cell"
+    "pin": "U107:C9",
+    "terminal": "cell 8"
    }
   },
   {
@@ -12455,8 +14243,8 @@
    },
    "b": {
     "ref": "U107",
-    "pin": "U107:C1",
-    "terminal": "cell"
+    "pin": "U107:C10",
+    "terminal": "cell 9"
    }
   },
   {
@@ -12472,8 +14260,8 @@
    },
    "b": {
     "ref": "U107",
-    "pin": "U107:C1",
-    "terminal": "cell"
+    "pin": "U107:C11",
+    "terminal": "cell 10"
    }
   },
   {
@@ -12489,8 +14277,8 @@
    },
    "b": {
     "ref": "U107",
-    "pin": "U107:C1",
-    "terminal": "cell"
+    "pin": "U107:C12",
+    "terminal": "cell 11"
    }
   },
   {
@@ -12506,8 +14294,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C11",
+    "terminal": "fabric 11"
    }
   },
   {
@@ -12523,8 +14311,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C12",
+    "terminal": "fabric 12"
    }
   },
   {
@@ -12540,8 +14328,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C13",
+    "terminal": "fabric 13"
    }
   },
   {
@@ -12557,8 +14345,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C14",
+    "terminal": "fabric 14"
    }
   },
   {
@@ -12574,8 +14362,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C15",
+    "terminal": "fabric 15"
    }
   },
   {
@@ -12591,8 +14379,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C16",
+    "terminal": "fabric 16"
    }
   },
   {
@@ -12608,8 +14396,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C17",
+    "terminal": "fabric 17"
    }
   },
   {
@@ -12625,8 +14413,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C18",
+    "terminal": "fabric 18"
    }
   },
   {
@@ -12642,8 +14430,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C19",
+    "terminal": "fabric 19"
    }
   },
   {
@@ -12659,8 +14447,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C20",
+    "terminal": "fabric 20"
    }
   },
   {
@@ -12676,8 +14464,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C21",
+    "terminal": "fabric 21"
    }
   },
   {
@@ -12693,8 +14481,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C22",
+    "terminal": "fabric 22"
    }
   },
   {
@@ -12710,8 +14498,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C23",
+    "terminal": "fabric 23"
    }
   },
   {
@@ -12727,8 +14515,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C24",
+    "terminal": "fabric 24"
    }
   },
   {
@@ -12744,8 +14532,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C25",
+    "terminal": "fabric 25"
    }
   },
   {
@@ -12761,8 +14549,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C26",
+    "terminal": "fabric 26"
    }
   },
   {
@@ -12778,8 +14566,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C27",
+    "terminal": "fabric 27"
    }
   },
   {
@@ -12795,8 +14583,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C28",
+    "terminal": "fabric 28"
    }
   },
   {
@@ -12812,8 +14600,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C29",
+    "terminal": "fabric 29"
    }
   },
   {
@@ -12829,8 +14617,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C30",
+    "terminal": "fabric 30"
    }
   },
   {
@@ -12846,8 +14634,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C31",
+    "terminal": "fabric 31"
    }
   },
   {
@@ -12863,8 +14651,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C32",
+    "terminal": "fabric 32"
    }
   },
   {
@@ -12880,8 +14668,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C33",
+    "terminal": "fabric 33"
    }
   },
   {
@@ -12897,8 +14685,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C34",
+    "terminal": "fabric 34"
    }
   },
   {
@@ -12914,8 +14702,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C35",
+    "terminal": "fabric 35"
    }
   },
   {
@@ -12931,8 +14719,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C36",
+    "terminal": "fabric 36"
    }
   },
   {
@@ -12948,8 +14736,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C37",
+    "terminal": "fabric 37"
    }
   },
   {
@@ -12965,8 +14753,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C38",
+    "terminal": "fabric 38"
    }
   },
   {
@@ -12982,8 +14770,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C39",
+    "terminal": "fabric 39"
    }
   },
   {
@@ -12999,8 +14787,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C40",
+    "terminal": "fabric 40"
    }
   },
   {
@@ -13016,8 +14804,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C41",
+    "terminal": "fabric 41"
    }
   },
   {
@@ -13033,8 +14821,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C42",
+    "terminal": "fabric 42"
    }
   },
   {
@@ -13050,8 +14838,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C43",
+    "terminal": "fabric 43"
    }
   },
   {
@@ -13067,8 +14855,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C44",
+    "terminal": "fabric 44"
    }
   },
   {
@@ -13084,8 +14872,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C45",
+    "terminal": "fabric 45"
    }
   },
   {
@@ -13101,8 +14889,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C46",
+    "terminal": "fabric 46"
    }
   },
   {
@@ -13118,8 +14906,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C47",
+    "terminal": "fabric 47"
    }
   },
   {
@@ -13135,8 +14923,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C48",
+    "terminal": "fabric 48"
    }
   },
   {
@@ -13152,8 +14940,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C49",
+    "terminal": "fabric 49"
    }
   },
   {
@@ -13169,8 +14957,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C50",
+    "terminal": "fabric 50"
    }
   },
   {
@@ -13186,8 +14974,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C51",
+    "terminal": "fabric 51"
    }
   },
   {
@@ -13203,8 +14991,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C52",
+    "terminal": "fabric 52"
    }
   },
   {
@@ -13220,8 +15008,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C53",
+    "terminal": "fabric 53"
    }
   },
   {
@@ -13237,8 +15025,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C54",
+    "terminal": "fabric 54"
    }
   },
   {
@@ -13254,8 +15042,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C55",
+    "terminal": "fabric 55"
    }
   },
   {
@@ -13271,8 +15059,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C56",
+    "terminal": "fabric 56"
    }
   },
   {
@@ -13288,8 +15076,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C57",
+    "terminal": "fabric 57"
    }
   },
   {
@@ -13305,8 +15093,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C58",
+    "terminal": "fabric 58"
    }
   },
   {
@@ -13322,8 +15110,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C59",
+    "terminal": "fabric 59"
    }
   },
   {
@@ -13339,8 +15127,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C60",
+    "terminal": "fabric 60"
    }
   },
   {
@@ -13356,8 +15144,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C61",
+    "terminal": "fabric 61"
    }
   },
   {
@@ -13373,8 +15161,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C62",
+    "terminal": "fabric 62"
    }
   },
   {
@@ -13390,8 +15178,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C63",
+    "terminal": "fabric 63"
    }
   },
   {
@@ -13407,8 +15195,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C64",
+    "terminal": "fabric 64"
    }
   },
   {
@@ -13424,8 +15212,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C65",
+    "terminal": "fabric 65"
    }
   },
   {
@@ -13441,8 +15229,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C66",
+    "terminal": "fabric 66"
    }
   },
   {
@@ -13458,8 +15246,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C67",
+    "terminal": "fabric 67"
    }
   },
   {
@@ -13475,8 +15263,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C68",
+    "terminal": "fabric 68"
    }
   },
   {
@@ -13492,8 +15280,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C69",
+    "terminal": "fabric 69"
    }
   },
   {
@@ -13509,8 +15297,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C70",
+    "terminal": "fabric 70"
    }
   },
   {
@@ -13526,8 +15314,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C71",
+    "terminal": "fabric 71"
    }
   },
   {
@@ -13543,8 +15331,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C72",
+    "terminal": "fabric 72"
    }
   },
   {
@@ -13560,8 +15348,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C73",
+    "terminal": "fabric 73"
    }
   },
   {
@@ -13577,8 +15365,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C74",
+    "terminal": "fabric 74"
    }
   },
   {
@@ -13594,8 +15382,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C75",
+    "terminal": "fabric 75"
    }
   },
   {
@@ -13611,8 +15399,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C76",
+    "terminal": "fabric 76"
    }
   },
   {
@@ -13628,8 +15416,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C77",
+    "terminal": "fabric 77"
    }
   },
   {
@@ -13645,8 +15433,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C78",
+    "terminal": "fabric 78"
    }
   },
   {
@@ -13662,8 +15450,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C79",
+    "terminal": "fabric 79"
    }
   },
   {
@@ -13679,8 +15467,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C80",
+    "terminal": "fabric 80"
    }
   },
   {
@@ -13696,8 +15484,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C81",
+    "terminal": "fabric 81"
    }
   },
   {
@@ -13713,8 +15501,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C82",
+    "terminal": "fabric 82"
    }
   },
   {
@@ -13730,8 +15518,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C83",
+    "terminal": "fabric 83"
    }
   },
   {
@@ -13747,8 +15535,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C84",
+    "terminal": "fabric 84"
    }
   },
   {
@@ -13764,8 +15552,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C85",
+    "terminal": "fabric 85"
    }
   },
   {
@@ -13781,8 +15569,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C86",
+    "terminal": "fabric 86"
    }
   },
   {
@@ -13798,8 +15586,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C87",
+    "terminal": "fabric 87"
    }
   },
   {
@@ -13815,8 +15603,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C88",
+    "terminal": "fabric 88"
    }
   },
   {
@@ -13832,8 +15620,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C89",
+    "terminal": "fabric 89"
    }
   },
   {
@@ -13849,8 +15637,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C90",
+    "terminal": "fabric 90"
    }
   },
   {
@@ -13866,8 +15654,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C91",
+    "terminal": "fabric 91"
    }
   },
   {
@@ -13883,8 +15671,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C92",
+    "terminal": "fabric 92"
    }
   },
   {
@@ -13900,8 +15688,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C93",
+    "terminal": "fabric 93"
    }
   },
   {
@@ -13917,8 +15705,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C94",
+    "terminal": "fabric 94"
    }
   },
   {
@@ -13933,8 +15721,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C95",
+    "terminal": "fabric 95"
    }
   },
   {
@@ -13949,8 +15737,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C96",
+    "terminal": "fabric 96"
    }
   },
   {
@@ -13965,8 +15753,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C97",
+    "terminal": "fabric 97"
    }
   },
   {
@@ -13981,8 +15769,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C98",
+    "terminal": "fabric 98"
    }
   },
   {
@@ -13997,8 +15785,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C99",
+    "terminal": "fabric 99"
    }
   },
   {
@@ -14013,8 +15801,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C100",
+    "terminal": "fabric 100"
    }
   },
   {
@@ -14029,8 +15817,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C101",
+    "terminal": "fabric 101"
    }
   },
   {
@@ -14045,8 +15833,8 @@
    },
    "b": {
     "ref": "U106",
-    "pin": "U106:C1",
-    "terminal": "fabric"
+    "pin": "U106:C102",
+    "terminal": "fabric 102"
    }
   }
  ]

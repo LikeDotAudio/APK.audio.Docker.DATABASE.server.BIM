@@ -7,6 +7,7 @@
     python3 SRC/importers/import_bench.py --bench … --dry-run    # count, write nothing
     python3 SRC/importers/import_bench.py --fold-family PODS/POD.THIN/OS/Simulation/Families/*.json
                                                   # once: links only a family sheet drew
+    python3 SRC/importers/import_bench.py --one-cable    # the seed in place: one fabric port per link
 
 Bench.json (Devices, Pins, Links) was the last place the bench's devices and
 cables were written down outside BIM; its builder was retired in 2240c51e5 and
@@ -26,6 +27,13 @@ endpoint …). Stub parts carry `sources: ["bench"]` and, as ports, only the
 terminals EVERY instance of the type showed whose names are not addresses;
 each instance keeps the rest as its own terminals.
 
+ONE CABLE PER TERMINAL (ROAD-3598 answer 10). The sheet drew the assumed
+fabric as one shared terminal each (the switch's `fabric`, the access point's
+`cell`) that every endpoint's link ended. Every write here splits them
+(bench.split_shared_terminals): one port per attached link, `fabric 1..N`, the
+first keeping its pin and GlobalId — so IfcPort.ConnectedTo / ConnectedFrom
+(SET [0:1]) hold for the fabric too.
+
 Rules, not lists: the type comes from the protocol prefix of each pin's
 capture point, the brand from the sheet's own `brand` column.
 """
@@ -39,7 +47,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from bim import part as P  # noqa: E402
-from bim.bench import SCHEMA  # noqa: E402
+from bim.bench import SCHEMA, split_shared_terminals  # noqa: E402
 from bim.instances import Instances  # noqa: E402
 from bim.store import Library  # noqa: E402
 
@@ -233,6 +241,7 @@ def build(bench_doc, library):
     doc = {"schema": SCHEMA, "name": "Bench",
            "seeded_from": "PODS/POD.THIN/OS/Simulation/Bench.json (Devices, Pins, Links)",
            "units": "mm", "instances": instances, "connections": connections}
+    split_shared_terminals(doc)
     return doc, parts
 
 
@@ -308,6 +317,7 @@ def fold_family_links(seed, families, library):
             added.append({"id": f"{stem}:{link['link']}", "kind": link["kind"], "medium": link["medium"],
                           "domain": link["domain"], "why": link.get("why") or "", "a": ends[0], "b": ends[1]})
     seed["connections"].extend(added)
+    split_shared_terminals(seed)
     return added
 
 
@@ -315,12 +325,24 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--fold-family", nargs="+", metavar="FAMILY.json",
                     help="once: add to the seed the assumed links these family sheets drew and the bench sheet did not")
+    ap.add_argument("--one-cable", action="store_true",
+                    help="the seed in place: split the assumed fabric's shared terminals, one port per link")
     ap.add_argument("--bench")
     ap.add_argument("--library", default=str(HERE.parent / "library"))
     ap.add_argument("--out", default=str(HERE.parent / "bench" / "seed.bench.json"))
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
     library = Library(args.library)
+    if args.one_cable:
+        out = Path(args.out)
+        seed = json.loads(out.read_text("utf-8"))
+        changed = split_shared_terminals(seed)
+        for ref, old, pins in changed:
+            print(f"  {ref} {old} -> {len(pins)} terminals ({pins[0]} .. {pins[-1]})")
+        print(f"{len(changed)} shared terminal(s) split")
+        if changed and not args.dry_run:
+            out.write_text(json.dumps(seed, indent=1, ensure_ascii=False) + "\n", "utf-8")
+        return 0
     if args.fold_family:
         out = Path(args.out)
         seed = json.loads(out.read_text("utf-8"))
@@ -332,7 +354,7 @@ def main(argv=None):
             out.write_text(json.dumps(seed, indent=1, ensure_ascii=False) + "\n", "utf-8")
         return 0
     if not args.bench:
-        ap.error("--bench is required unless --fold-family")
+        ap.error("--bench is required unless --fold-family or --one-cable")
     doc, parts = build(json.loads(Path(args.bench).read_text("utf-8")), library)
     unresolved = [i["ref"] for i in doc["instances"] if not (library.get(i["part"]) or any(p["id"] == i["part"] for p in parts))]
     print(f"{len(doc['instances'])} instances, {sum(len(i['terminals']) for i in doc['instances'])} terminals, "

@@ -30,7 +30,9 @@ an IFC home, and tests/test_bench_ifc.py holds bench_from_ifc(build(doc)) == doc
     a {ref, port}   end (a declared part port the instance never showed) is a port with Status 'declared'
     fan-out         IfcPort.ConnectedTo / ConnectedFrom are SET [0:1], so a terminal ending N > 1 connections
                     is written once with its data plus N ports '<terminal> / <connection id>', each
-                    APK_Terminal.FansOutOf = its pin (or port:<name>), one per connection
+                    APK_Terminal.FansOutOf = its pin (or port:<name>), one per connection. A stored bench never
+                    needs it (one cable per terminal holds everywhere, the assumed fabric has a port per link:
+                    bench.split_shared_terminals); it stays so a document written around the rule still exports valid
     a connection    IfcRelConnectsPorts Name = id, Description = why. A real cable (a `cable` block, or
                     patched + wired) is an IfcCableSegment occurrence (Tag = cable tag, typed by the cable
                     part, Qto_CableSegmentBaseQuantities.Length mm) with two end ports A and B and two
