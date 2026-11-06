@@ -625,13 +625,18 @@
             if (o.onResults) o.onResults(Object.assign({ title: query.title }, r));
             for (const fn of listeners.results) fn(Object.assign({ title: query.title }, r));
         };
+        /* only the newest query is drawn: over plain GETs (no socket yet) an older answer can
+           arrive after a newer one — the start page after a lens's first page */
+        let asked = 0;
         const run = async () => {
+            const mine = ++asked;
             where.textContent = '…';
             try {
                 const r = await src.search({ q: query.q, category: query.category, maker: query.maker, page, per: o.per,
                                             filters: query.filters, sort: query.sort, view: query.view, ids: query.ids });
-                if (r) draw(r);                     // null: superseded by a newer query
-                if (r) for (const fn of listeners.state) fn(state());
+                if (!r || mine !== asked) return;   // null or stale: superseded by a newer query
+                draw(r);
+                for (const fn of listeners.state) fn(state());
             } catch (err) {
                 where.textContent = `the library did not answer (${err.message})`;
             }
