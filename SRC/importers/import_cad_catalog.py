@@ -10,7 +10,7 @@ way protocol/<type> parts already are, so the BIM library finds it and the picke
 it with a ref:
 
     library/concept/<definition id, slugged>.bim.json
-        maker "concept", category "Other", class "Concept · <set>", stage "declared"
+        maker "concept", category "Concepts", class "Concept · <set>", stage "declared"
         (the CAD's own definition is the source), sources ["cad-catalog"]
         ports  the definition's ports in BIM's sides and domains (control → connection +
                control, power → supply + power; a domain BIM does not have — numeric,
@@ -53,7 +53,7 @@ def entry(set_name, b):
     words = str(b.get("name") or b["id"]).replace("_", " ").title()
     part = {"schema": P.SCHEMA, "id": f"concept/{model}", "maker": "concept", "manufacturer": "Concept", "model": model,
             "name": f"{words} ({SETS[set_name]})", "description": b.get("description") or "",
-            "category": "Other", "class": f"Concept · {SETS[set_name]}", "stage": "declared", "sources": ["cad-catalog"],
+            "category": "Concepts", "class": f"Concept · {SETS[set_name]}", "stage": "declared", "sources": ["cad-catalog"],
             "ports": [port_of(p) for p in b.get("ports") or []],
             "ext": {"cad": {"definition": b["id"], "name": b.get("name"), "size": b.get("size"), "glyph": b.get("glyph"),
                             "ports": b.get("ports")}}}

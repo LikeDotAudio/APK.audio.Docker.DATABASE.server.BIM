@@ -30,7 +30,7 @@ class CadCatalog(unittest.TestCase):
             lib = Library(tmp)
             add = lib.get("concept/math-add")
             self.assertEqual(P.problems(add), [])
-            self.assertEqual((add["category"], add["class"], add["stage"]), ("Other", "Concept · Math & Logic", "declared"))
+            self.assertEqual((add["category"], add["class"], add["stage"]), ("Concepts", "Concept · Math & Logic", "declared"))
             self.assertEqual([(p["side"], p["domain"], p.get("signal")) for p in add["ports"]],
                              [("input", "signal", "numeric"), ("output", "signal", "numeric"), ("supply", "power", None)])
             self.assertEqual(add["ext"]["cad"]["definition"], "math.add", "the CAD can draw the same symbol again")

@@ -51,6 +51,7 @@
     "Test & Measurement": { "entity": "IfcFlowInstrumentType", "predefined": "USERDEFINED", "element_type": "{class}" },
     "Computing": { "entity": "IfcCommunicationsApplianceType", "predefined": "COMPUTER" },
     "Accessories": { "entity": "IfcDiscreteAccessoryType", "predefined": "USERDEFINED", "element_type": "{class}" },
+    "Concepts": { "entity": null, "note": "Not a physical element: a schematic/dataflow concept (adapter, mux, ST 2022-7, logic). No IFC type is written; the twin is the IfcProjectLibrary carrying APK_Part (ROAD-3587/3588)." },
     "Other": { "entity": "IfcBuildingElementProxyType", "predefined": "USERDEFINED", "element_type": "{class}" }
   },
   "classes": [

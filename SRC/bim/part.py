@@ -65,7 +65,7 @@ STAGES = ("declared", "seeded", "stub")
 # own category words map onto these in the importers; `class` keeps the finer word.
 CATEGORIES = (
     "Audio", "Microphones", "Video", "Network", "Control", "Power",
-    "Infrastructure", "Test & Measurement", "Computing", "Accessories", "Other",
+    "Infrastructure", "Test & Measurement", "Computing", "Accessories", "Concepts", "Other",
 )
 
 RU_MM = 44.45
