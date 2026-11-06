@@ -1759,6 +1759,46 @@
    },
    "template": "PSET_TYPEDRIVENOVERRIDE"
   },
+  "APK_SnpStream": {
+   "applicable": "IfcDistributionCircuit",
+   "props": {
+    "Enabled": [
+     "P_SINGLEVALUE",
+     "IfcBoolean"
+    ],
+    "Leg": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "SignalType": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "StreamId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
+  "APK_SnpUnit": {
+   "applicable": "IfcCommunicationsAppliance",
+   "props": {
+    "DeviceId": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
+    ],
+    "ManagementIp": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
+    "Personalities": [
+     "P_LISTVALUE",
+     "IfcLabel"
+    ]
+   },
+   "template": "PSET_TYPEDRIVENOVERRIDE"
+  },
   "APK_Space": {
    "applicable": "IfcSpace",
    "props": {

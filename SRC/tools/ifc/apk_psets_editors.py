@@ -13,6 +13,10 @@ apk_psets.APK: (name, TemplateType, measure, description).
       APK_LoudspeakerType, the Body box); APK_SpeakerBuild is how it was built on the baffle. A driver is
       not an appliance of its own, so its figures are tables keyed by the driver's id (only what a driver
       states is written: a reflex port has no sensitivity).
+  EDITORS.SnpWrangler  js/snpIfc.js: one SNP unit is an IfcCommunicationsAppliance NETWORKAPPLIANCE with two
+      media ports (red / blue); each ST 2110 sender leg is an IfcDistributionCircuit with APK_MediaStream (the
+      network plan's set), aggregated under its ST 2022-7 network. APK_SnpUnit is the unit's binding and
+      personalities, APK_SnpStream ties a leg back to the editor's stream row.
 """
 L, ID, R = "IfcLabel", "IfcIdentifier", "IfcReal"
 LEN, POS, FREQ = "IfcLengthMeasure", "IfcPositiveLengthMeasure", "IfcFrequencyMeasure"
@@ -46,6 +50,17 @@ APK_EDITORS = {
         ("CrossoverFrequencies", LIST, FREQ, "The crossover points, low to high, Hz (APK_LoudspeakerType.CrossoverFrequency is the first)."),
         ("CrossoverSlopes", LIST, R, "Each crossover's slope, dB per octave, one per CrossoverFrequencies entry."),
         ("CrossoverTypes", LIST, L, "Each crossover's alignment (Linkwitz-Riley, Butterworth ...), one per CrossoverFrequencies entry."),
+    ]),
+    "APK_SnpUnit": ("IfcCommunicationsAppliance", [
+        ("DeviceId", S, ID, "The discovered unit the block is bound to: its MAC or serial as the bus gave it. Never an IP."),
+        ("ManagementIp", S, L, "The planned management address of the unit: a design value, never its identity."),
+        ("Personalities", LIST, L, "The SNP personalities (application images) the unit runs, in slot order."),
+    ]),
+    "APK_SnpStream": ("IfcDistributionCircuit", [
+        ("StreamId", S, ID, "The editor's stream row id; both legs of one ST 2022-7 pair share it."),
+        ("Leg", S, L, "primary (red) | secondary (blue): which ST 2022-7 path this leg is."),
+        ("Enabled", S, "IfcBoolean", "The sender is enabled on the unit."),
+        ("SignalType", S, L, "VIDEO | AUDIO | ANC as the editor stores it (ObjectType is the ST 2110 essence)."),
     ]),
 }
 
