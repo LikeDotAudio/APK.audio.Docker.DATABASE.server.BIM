@@ -5,6 +5,8 @@
 
     python3 SRC/importers/import_bench.py --bench PODS/POD.THIN/OS/Simulation/Bench.json
     python3 SRC/importers/import_bench.py --bench … --dry-run    # count, write nothing
+    python3 SRC/importers/import_bench.py --fold-family PODS/POD.THIN/OS/Simulation/Families/*.json
+                                                  # once: links only a family sheet drew
 
 Bench.json (Devices, Pins, Links) was the last place the bench's devices and
 cables were written down outside BIM; its builder was retired in 2240c51e5 and
@@ -234,14 +236,103 @@ def build(bench_doc, library):
     return doc, parts
 
 
+def port_names(part):
+    """Every single port a part declares, by the name a sheet gives it: a group of one is its
+    group; a group of N is `<group> <label>` or `<group> <1..N>`. → [(side, name, port)]."""
+    out = []
+    for port in part.get("ports") or []:
+        n = max(1, int(port.get("count") or 1))
+        labels = port.get("labels") or []
+        for i in range(n):
+            name = port["group"] if n == 1 else f"{port['group']} {labels[i] if i < len(labels) else i + 1}"
+            out.append((port.get("side"), name, port))
+    return out
+
+
+def land(family_doc, seed, library):
+    """Where each pin of a family sheet (OS/Simulation/Families/*.json) lands on the BIM bench.
+
+    → ({family ref: bench ref}, {family pin: {"ref", "terminal"} | {"ref", "port"}}). A pin is
+    the instance's own terminal when one of the same side and name is left (in order — a
+    device may show two terminals of one name), else its part's declared port of that name."""
+    by_name = defaultdict(list)
+    for inst in seed["instances"]:
+        by_name[inst["name"]].append(inst)
+    refs = {}
+    for dev in rows(family_doc, "Devices"):
+        hits = by_name.get(dev["name"]) or []
+        if len(hits) != 1:
+            raise ValueError(f"{dev['ref']} {dev['name']!r}: {len(hits)} bench instances of that name")
+        refs[dev["ref"]] = hits[0]
+    left = {ref: list(inst.get("terminals", [])) for ref, inst in refs.items()}
+    pins = {}
+    for pin in rows(family_doc, "Pins"):
+        inst = refs[pin["ref"]]
+        mine = left[pin["ref"]]
+        t = next((t for t in mine if t["side"] == pin["side"] and t["terminal"] == pin["terminal"]), None)
+        if t:
+            mine.remove(t)
+            pins[pin["pin"]] = {"ref": inst["ref"], "terminal": t["id"]}
+            continue
+        part = library.get(inst["part"]) or {}
+        if pin["terminal"] not in {name for side, name, _ in port_names(part) if side == pin["side"]}:
+            raise ValueError(f"{pin['pin']} {pin['terminal']!r}: neither a terminal of {inst['ref']} nor a port of {inst['part']}")
+        pins[pin["pin"]] = {"ref": inst["ref"], "port": pin["terminal"]}
+    return {r: i["ref"] for r, i in refs.items()}, pins
+
+
+def fold_family_links(seed, families, library):
+    """The assumed links a family sheet drew that the bench sheet did not — the declared LAN
+    socket of an instrument on the switch — become bench connections. An end on a declared
+    port is {ref, port}: the part's port, since the instance never showed it."""
+    have = {frozenset((json.dumps(c["a"], sort_keys=True), json.dumps(c["b"], sort_keys=True))) for c in seed["connections"]}
+    added = []
+    for path in families:
+        doc = json.loads(Path(path).read_text("utf-8"))
+        _, pins = land(doc, seed, library)
+        stem = Path(path).stem
+        for link in rows(doc, "Links"):
+            a, b = pins[link["a_pin"]], pins[link["b_pin"]]
+            ends = []
+            for e in (a, b):
+                inst = next(i for i in seed["instances"] if i["ref"] == e["ref"])
+                if "terminal" in e:
+                    t = next(t for t in inst["terminals"] if t["id"] == e["terminal"])
+                    ends.append({"ref": e["ref"], "pin": t["pin"], "terminal": t["terminal"]})
+                else:
+                    ends.append({"ref": e["ref"], "port": e["port"]})
+            key = frozenset(json.dumps(x, sort_keys=True) for x in ends)
+            if key in have:
+                continue
+            have.add(key)
+            added.append({"id": f"{stem}:{link['link']}", "kind": link["kind"], "medium": link["medium"],
+                          "domain": link["domain"], "why": link.get("why") or "", "a": ends[0], "b": ends[1]})
+    seed["connections"].extend(added)
+    return added
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--bench", required=True)
+    ap.add_argument("--fold-family", nargs="+", metavar="FAMILY.json",
+                    help="once: add to the seed the assumed links these family sheets drew and the bench sheet did not")
+    ap.add_argument("--bench")
     ap.add_argument("--library", default=str(HERE.parent / "library"))
     ap.add_argument("--out", default=str(HERE.parent / "bench" / "seed.bench.json"))
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
     library = Library(args.library)
+    if args.fold_family:
+        out = Path(args.out)
+        seed = json.loads(out.read_text("utf-8"))
+        added = fold_family_links(seed, args.fold_family, library)
+        print(f"{len(added)} connections added from {len(args.fold_family)} family sheet(s)")
+        for c in added:
+            print(f"  + {c['id']}  {c['a']} — {c['b']}")
+        if not args.dry_run:
+            out.write_text(json.dumps(seed, indent=1, ensure_ascii=False) + "\n", "utf-8")
+        return 0
+    if not args.bench:
+        ap.error("--bench is required unless --fold-family")
     doc, parts = build(json.loads(Path(args.bench).read_text("utf-8")), library)
     unresolved = [i["ref"] for i in doc["instances"] if not (library.get(i["part"]) or any(p["id"] == i["part"] for p in parts))]
     print(f"{len(doc['instances'])} instances, {sum(len(i['terminals']) for i in doc['instances'])} terminals, "

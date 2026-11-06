@@ -11803,6 +11803,134 @@
     "pin": "U106:C1",
     "terminal": "fabric"
    }
+  },
+  {
+   "id": "Lab_Instruments:L1",
+   "kind": "assumed",
+   "medium": "wired",
+   "domain": "network",
+   "why": "answered on the network and has a socket — assumed on the switch",
+   "a": {
+    "ref": "U20",
+    "port": "LAN"
+   },
+   "b": {
+    "ref": "U106",
+    "pin": "U106:C1",
+    "terminal": "fabric"
+   }
+  },
+  {
+   "id": "Lab_Instruments:L2",
+   "kind": "assumed",
+   "medium": "wired",
+   "domain": "network",
+   "why": "answered on the network and has a socket — assumed on the switch",
+   "a": {
+    "ref": "U21",
+    "port": "LAN"
+   },
+   "b": {
+    "ref": "U106",
+    "pin": "U106:C1",
+    "terminal": "fabric"
+   }
+  },
+  {
+   "id": "Lab_Instruments:L3",
+   "kind": "assumed",
+   "medium": "wired",
+   "domain": "network",
+   "why": "answered on the network and has a socket — assumed on the switch",
+   "a": {
+    "ref": "U22",
+    "port": "LAN"
+   },
+   "b": {
+    "ref": "U106",
+    "pin": "U106:C1",
+    "terminal": "fabric"
+   }
+  },
+  {
+   "id": "Lab_Instruments:L4",
+   "kind": "assumed",
+   "medium": "wired",
+   "domain": "network",
+   "why": "answered on the network and has a socket — assumed on the switch",
+   "a": {
+    "ref": "U27",
+    "port": "LAN"
+   },
+   "b": {
+    "ref": "U106",
+    "pin": "U106:C1",
+    "terminal": "fabric"
+   }
+  },
+  {
+   "id": "Lab_Instruments:L5",
+   "kind": "assumed",
+   "medium": "wired",
+   "domain": "network",
+   "why": "answered on the network and has a socket — assumed on the switch",
+   "a": {
+    "ref": "U28",
+    "port": "LAN"
+   },
+   "b": {
+    "ref": "U106",
+    "pin": "U106:C1",
+    "terminal": "fabric"
+   }
+  },
+  {
+   "id": "Lab_Instruments:L6",
+   "kind": "assumed",
+   "medium": "wired",
+   "domain": "network",
+   "why": "answered on the network and has a socket — assumed on the switch",
+   "a": {
+    "ref": "U32",
+    "port": "LAN"
+   },
+   "b": {
+    "ref": "U106",
+    "pin": "U106:C1",
+    "terminal": "fabric"
+   }
+  },
+  {
+   "id": "Lab_Instruments:L7",
+   "kind": "assumed",
+   "medium": "wired",
+   "domain": "network",
+   "why": "answered on the network and has a socket — assumed on the switch",
+   "a": {
+    "ref": "U33",
+    "port": "LAN"
+   },
+   "b": {
+    "ref": "U106",
+    "pin": "U106:C1",
+    "terminal": "fabric"
+   }
+  },
+  {
+   "id": "Lab_Instruments:L8",
+   "kind": "assumed",
+   "medium": "wired",
+   "domain": "network",
+   "why": "answered on the network and has a socket — assumed on the switch",
+   "a": {
+    "ref": "U34",
+    "port": "LAN"
+   },
+   "b": {
+    "ref": "U106",
+    "pin": "U106:C1",
+    "terminal": "fabric"
+   }
   }
  ]
 }

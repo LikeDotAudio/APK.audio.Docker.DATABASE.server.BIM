@@ -41,7 +41,9 @@ bench knows one (`google/cast-speaker`, `apple/apple-tv`), else under `unidentif
 type (`unidentified/nmos-node`, `…/dns-sd-host`, `…/avb-endpoint`), `sources: ["bench"]`, `stage: stub`, its
 ports only what every instance of it showed. The seed (`SRC/bench/seed.bench.json`) was written once from the
 retired `OS/Simulation/Bench.json`; after the first patch the document lives in the state volume.
-`PUT|DELETE /api/bim/bench/connections/<id>` saves or removes a patch (gateway credential).
+`PUT|DELETE /api/bim/bench/connections/<id>` saves or removes a patch (gateway credential). A connection end is a terminal { ref, pin, terminal }, or — for a socket the device never showed,
+such as an instrument's declared LAN port on the switch — its part's port { ref, port }
+(`import_bench.py --fold-family`, from the Simulation's family sheets).
 
 ## Each device's default GUI
 

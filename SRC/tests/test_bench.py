@@ -141,5 +141,13 @@ class BenchSeed(unittest.TestCase):
         self.assertEqual(refs[r2]["live"]["key"], "nmos:87628b11-f4dc-5791-a31c-4614e991f396")
 
 
+class FamilyLanding(unittest.TestCase):
+    def test_a_counted_port_group_is_named_the_way_a_sheet_names_it(self):
+        part = {"ports": [{"group": "CH", "side": "input", "count": 2},
+                          {"group": "IN", "side": "input", "count": 2, "labels": ["L", "R"]},
+                          {"group": "LAN", "side": "connection"}]}
+        self.assertEqual([n for _, n, _ in IB.port_names(part)], ["CH 1", "CH 2", "IN L", "IN R", "LAN"])
+
+
 if __name__ == "__main__":
     unittest.main()
