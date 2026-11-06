@@ -4402,7 +4402,8 @@
       "dy": -17.4
      }
     }
-   ]
+   ],
+   "no_live": "names four GPIB addresses, which are not four 34401As: gpib7,11 is the 4263A (U25, by *IDN?), and nothing the capture store holds answered at gpib7,2, 7,4 or 7,5 — the bench's 34401As are on serial adapters"
   },
   {
    "ref": "U24",
@@ -5250,7 +5251,7 @@
   {
    "ref": "U35",
    "name": "Unknown",
-   "part": "unidentified/visa-instrument",
+   "part": "keysight/4263a",
    "group": "Lab Instruments",
    "kind": "device",
    "sheet": {
@@ -5294,7 +5295,9 @@
       "dy": -17.4
      }
     }
-   ]
+   ],
+   "same_box_as": "U25",
+   "no_live": "the same HP 4263A as U25 (serial 3145J01840), drawn twice: the box at gpib7,11 answered *IDN? 'HEWLETT-PACKARD,4263A,3145J01840,02.00' (capture store, visa/LCR/4263A/Dev711, 2026-11-05T05:18Z); its live state is U25's"
   },
   {
    "ref": "U36",

@@ -95,9 +95,13 @@ class Bench:
         by_ref = {i.get("ref"): i for i in seed.get("instances") or []}
         for inst in doc.get("instances") or []:
             src = by_ref.get(inst.get("ref")) or {}
-            for key in ("identity", "no_live"):
+            for key in ("identity", "no_live", "same_box_as"):
                 if src.get(key) and not inst.get(key):
                     inst[key] = src[key]
+            # a placeholder part the seed has since decided (U35 is a 4263A by its *IDN?)
+            if str(inst.get("part") or "").startswith("unidentified/") and src.get("part") \
+                    and not str(src["part"]).startswith("unidentified/"):
+                inst["part"] = src["part"]
 
     def _save(self):
         self.state.parent.mkdir(parents=True, exist_ok=True)
@@ -204,6 +208,8 @@ class Bench:
             hit = live.get(("serial", str(ident.get("serial") or "").upper())) if ident.get("serial") else None
             hit = hit or (live.get(("mac", _mac(ident.get("mac")))) if ident.get("mac") else None)
             hit = hit or (live.get(("uuid", str(ident["uuid"]).lower())) if ident.get("uuid") else None)
+            if inst.get("same_box_as"):   # one box drawn twice: its live state is the other node's
+                continue
             if inst.get("kind") == "assumed":
                 inst["no_live"] = "assumed: drawn from the network the bench implies, not discovered, so it has no live state"
                 continue
@@ -220,7 +226,7 @@ class Bench:
                 gpibs = [k for k in dict.fromkeys(keys) if k[0] == "gpib"]
                 if len(gpibs) > 1:   # one node naming several addresses is several boxes merged on the sheet
                     keys = [k for k in keys if k[0] != "gpib"]
-                    inst["no_live"] = (f"names {len(gpibs)} GPIB addresses ({', '.join(k[2] for k in gpibs)}): "
+                    inst["no_live"] = inst.get("no_live") or (f"names {len(gpibs)} GPIB addresses ({', '.join(k[2] for k in gpibs)}): "
                                        "the sheet merged several boxes into one node, so no single box is it")
                 if keys:   # what names it, shown, so a reader can check the join (ROAD-3560) — never an address
                     inst["derived_identity"] = [":".join(str(x) for x in k) for k in dict.fromkeys(keys)]

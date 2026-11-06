@@ -204,6 +204,17 @@ class BenchSeed(unittest.TestCase):
         self.assertEqual(again.doc["source"], "state")
         self.assertEqual(again.doc["instances"][1]["identity"], {"usb": "EQAKb2A8J14"})
 
+    def test_a_decided_part_replaces_a_placeholder_and_a_box_drawn_twice_has_one_live_node(self):
+        bench = Bench(self.lib, self.state, self.seed)
+        bench.doc["instances"][2]["part"] = "unidentified/visa-instrument"
+        bench._save()
+        doc = json.loads(self.seed.read_text())
+        doc["instances"][2]["same_box_as"] = doc["instances"][1]["ref"]
+        self.seed.write_text(json.dumps(doc))
+        again = Bench(self.lib, self.state, self.seed)
+        self.assertEqual(again.doc["instances"][2]["part"], doc["instances"][2]["part"])
+        self.assertNotIn("live", again.view()["instances"][2])
+
 class FamilyLanding(unittest.TestCase):
     def test_a_counted_port_group_is_named_the_way_a_sheet_names_it(self):
         part = {"ports": [{"group": "CH", "side": "input", "count": 2},
