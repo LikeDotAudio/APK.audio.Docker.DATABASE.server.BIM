@@ -62,6 +62,12 @@ test('where the app is, and the iframe address a filter makes', () => {
     assert.strictEqual(L.baseOf('https://apk.audio/APK%3AOS/system/bim/library/picker.js'),
                        'https://apk.audio/APK%3AOS/system/bim/library/library.html', 'the published copy opens the snapshot app');
     assert.strictEqual(L.baseOf(''), L.PUBLIC);
+    // a published copy loaded on the bench tries this host's live app first (ROAD-3572)
+    const at = (href) => new URL(href);
+    assert.strictEqual(L.liveBaseFor(at('http://bench:8080/APK%3ASoftapps/EDITORS/EDITORS.BOM/index.html')), 'http://bench:8160/library/');
+    assert.strictEqual(L.liveBaseFor(at('https://apk.local/APK%3AOS/index.html')), 'https://apk.local/library/', 'the gateway: same origin, never mixed content');
+    assert.strictEqual(L.liveBaseFor(at('https://apk.audio/APK%3AOS/index.html')), '', 'the public site keeps its snapshot');
+    assert.strictEqual(L.liveBaseFor(at('file:///tmp/x.html')), '');
     const u = new URL(L.frameUrl('http://bench:8160/library/', { multiple: true, filter: { q: '34401', category: 'Test & Measurement', connector: ['BNC', 'GPIB'] } }));
     assert.strictEqual(u.searchParams.get('mode'), 'pick');
     assert.strictEqual(u.searchParams.get('multiple'), '1');

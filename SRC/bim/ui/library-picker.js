@@ -124,6 +124,18 @@
         return e;
     }
 
+    /* Where THIS page's own host keeps the live app (ROAD-3572): on an https page (the
+       gateway, apk.local) this origin's /library/, on an http page this host on 8160 —
+       the rule OS.bimLibraryAppUrl follows. '' where there is none to try: no http page,
+       or the public site, whose copy reads the snapshot beside it. Lets one script tag —
+       the published copy, reachable by a relative path from every softapp — call up the
+       live library on the bench and the snapshot on apk.audio. */
+    function liveBaseFor(loc) {
+        if (!loc || !/^https?:$/.test(loc.protocol || '') || !loc.hostname) return '';
+        if (loc.origin === new URL(PUBLIC).origin) return '';
+        return loc.protocol === 'https:' ? `${loc.origin}/library/` : `http://${loc.hostname}:8160/library/`;
+    }
+
     /* Does the live app answer? Two and a half seconds, then the published copy. */
     async function live(base) {
         if (isCopy(base)) return false;
@@ -161,7 +173,13 @@ iframe{flex:1;border:0;background:#111}
         if (!doc) return Promise.reject(new Error('APKLibrary.pick needs a page'));
         return (async () => {
             let base = API.base;
-            const up = await live(base);
+            let up = await live(base);
+            /* loaded as a published copy and not pointed anywhere: the live app on this host
+               when it answers, else the copy */
+            if (!up && isCopy(base) && !root.APK_LIBRARY_BASE) {
+                const near = liveBaseFor(root.location);
+                if (near && await live(near)) { base = near; up = true; }
+            }
             if (!up && !isCopy(base)) base = API.fallback;
             const origin = isCopy(base) ? null : new URL(base).origin;
             return new Promise((resolve, reject) => {
@@ -230,7 +248,7 @@ iframe{flex:1;border:0;background:#111}
         fallback: PUBLIC,
         pick, dragSource, readDrop, carries,
         // pure, for hosts and tests
-        baseOf, frameUrl, toItem, absolute, dragPayload, parseDrop, live
+        baseOf, liveBaseFor, frameUrl, toItem, absolute, dragPayload, parseDrop, live
     };
     root.APKLibrary = API;
     if (typeof module !== 'undefined' && module.exports) module.exports = API;
