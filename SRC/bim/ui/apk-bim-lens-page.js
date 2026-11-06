@@ -72,6 +72,7 @@
         let last = null;
         const viewers = {};
         params.forEach((v, k) => { if (k.indexOf('viewer_') === 0 && v) viewers[k.slice(7)] = v; });
+        let vocabDoc = null;
         const pinsFrom = (params.get('pins') || '').split(',').filter(Boolean).slice(0, 4);
 
         const ctx = {
@@ -91,6 +92,14 @@
             pinned: pinsFrom,
             state: () => browser.state(),
             filters: () => browser.state().filters || {},
+            /* the closed connector vocabulary, read once (🔌 Connectors › Vocabulary) */
+            vocab: () => (vocabDoc = vocabDoc || browser.data.connectors()),
+            connFace: params.get('connectors') === 'vocabulary' ? 'vocabulary' : 'matrix',
+            filterTo: (facet, values) => {
+                const f = JSON.parse(JSON.stringify(browser.state().filters || {}));
+                f[facet] = Array.from(new Set(values));
+                browser.lens({ filters: f, page: 1 });
+            },
             filterBy: (facet, value) => {
                 const f = JSON.parse(JSON.stringify(browser.state().filters || {}));
                 const set = new Set(f[facet] || []);
@@ -213,6 +222,7 @@
             for (const [f, vals] of Object.entries(st.filters || {})) if (vals && vals.length) p.set(`f_${f}`, vals.join(','));
             if (st.page > 1) p.set('page', String(st.page));
             if (ctx.pinned.length) p.set('pins', ctx.pinned.join(','));
+            if (lens === 'connectors' && ctx.connFace === 'vocabulary') p.set('connectors', 'vocabulary');
             const qs = p.toString();
             root.history.replaceState(null, '', `${root.location.pathname}${qs ? `?${qs}` : ''}`);
         }

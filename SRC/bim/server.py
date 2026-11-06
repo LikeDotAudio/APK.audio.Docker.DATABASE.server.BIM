@@ -18,6 +18,7 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/parts/<maker>/<model>.svg      the front panel, mm
   GET    /api/bim/parts/<maker>/<model>.oca      the OcaBin the OS BIM window reads
   GET    /api/bim/schema                         categories, sides, domains
+  GET    /api/bim/connectors                     the closed connector vocabulary (contracts/ifc/connectors.json, vendored)
   GET    /api/bim/tree[?stage=declared,seeded]   the library as category › maker with counts (Library Equipment)
   GET    /api/bim/search?q=&category=&maker=&stage=&page=&per=
                                                  THE LIBRARY BROWSER'S QUERY: one page {total, page, pages, parts}
@@ -183,6 +184,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, libraryapp.search_body(lib, {k: v[0] for k, v in qs.items()}))
             except ValueError:
                 return self._error(400, "page and per are whole numbers")
+        if path == "/connectors":
+            # the closed connector vocabulary (ROAD-3587) — one body for 8150 and 8160
+            doc = libraryapp.connectors_body()
+            return self._send(200, doc, cache="max-age=300") if doc else \
+                self._error(404, "the connector vocabulary is not vendored into this BIM (tools/ifc/vendor_ifc_data.py)")
         if path == "/tree":
             stages = tuple(v for raw in qs.get("stage", [",".join(P.LIBRARY_STAGES)]) for v in raw.split(",") if v)
             return self._send(200, lib.tree(stages))

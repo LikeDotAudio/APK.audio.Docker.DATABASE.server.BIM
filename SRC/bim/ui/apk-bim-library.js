@@ -253,6 +253,12 @@
                 return rows.map((row) => row.map(cell).join(',')).join('\n') + '\n';
             },
             get kind() { return viaApi ? (sock && sock.open ? 'socket' : 'api') : 'snapshot'; },
+            /* the closed connector vocabulary (contracts/ifc/connectors.json): BIM's /connectors,
+               or the snapshot's copy (ROAD-3587) */
+            async connectors() {
+                if (viaApi) { try { return await getJson(join(api, 'connectors')); } catch (err) { if (!snap) throw err; } }
+                return snapFile('connectors.json');
+            },
             async tree() {
                 if (viaApi) {
                     try { tree = sock && sock.open ? await sock.tree() : await getJson(join(api, 'tree')); return tree; } catch (err) {

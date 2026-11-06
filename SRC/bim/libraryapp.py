@@ -16,6 +16,9 @@ but also completely stand alone". So the container serves, on APK_BIM_LIBRARY_PO
                                         one page and every facet's counts, searched here
     GET  /api/bim/search.csv?…          the whole filtered result as CSV (the drawer's download)
     GET  /api/bim/tree                  category › maker with counts
+    GET  /api/bim/connectors            THE CLOSED CONNECTOR VOCABULARY (contracts/ifc/connectors.json,
+                                        vendored as bim/data/ifc/connectors.json; APK_BIM_CONNECTORS moves
+                                        it) — the library's 🔌 Connectors lens, Vocabulary face (ROAD-3587)
     GET  /api/bim/search?…&view=<lens>&ids=a,b   the same search shaped for a lens — table,
                                         cards, connectors, rack, compare, quality — with its
                                         aggregates over the whole result (lenses.py, ROAD-3573)
@@ -120,6 +123,17 @@ def csv_body(lib, q):
     if q.get("maker"):
         f.setdefault("maker", set()).add(q["maker"])
     return lib.library_csv(str(q.get("q") or ""), f, stages, str(q.get("sort") or "model"))
+
+
+CONNECTORS = Path(os.environ.get("APK_BIM_CONNECTORS") or (Path(__file__).resolve().parent / "data" / "ifc" / "connectors.json"))
+
+
+def connectors_body():
+    """The closed connector vocabulary as BIM carries it (the IFC session's contract), or why not."""
+    try:
+        return json.loads(CONNECTORS.read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
 
 
 def tree_body(lib):
@@ -326,6 +340,10 @@ class LibraryHandler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "parts": len(lib.parts), "app": "library", "socket": "/library/ws"})
         if path == "/api/bim/tree":
             return self._send(200, tree_body(lib))
+        if path == "/api/bim/connectors":
+            doc = connectors_body()
+            return self._send(200, doc, cache="max-age=300") if doc else \
+                self._error(404, "the connector vocabulary is not vendored into this BIM (tools/ifc/vendor_ifc_data.py)")
         if path == "/api/bim/search.csv":
             text, total = csv_body(lib, qs)
             self.send_response(200)

@@ -33,7 +33,7 @@
         { id: 'blocks', icon: '🧱', name: 'Blocks', view: 'blocks', per: 60, hint: 'The page as BIM blocks on a CAD sheet' },
         { id: 'table', icon: '📋', name: 'Table', view: 'table', per: 100, hint: 'Sortable rows; download the whole result as CSV' },
         { id: 'cards', icon: '🗂', name: 'Cards', view: 'cards', per: 48, hint: 'Media, key specs, seeded badge' },
-        { id: 'connectors', icon: '🔌', name: 'Connectors', view: 'connectors', per: 60, hint: 'Parts × connector types — click a cell to filter' },
+        { id: 'connectors', icon: '🔌', name: 'Connectors', view: 'connectors', per: 60, hint: 'Parts × connector types (a cell filters), and the closed connector vocabulary' },
         { id: 'rack', icon: '🗄', name: 'Rack', view: 'rack', per: 60, sort: 'ru', hint: 'Racked parts as an elevation, by RU' },
         { id: 'compare', icon: '↔', name: 'Compare', view: 'compare', per: 4, hint: 'Pin 2–4 parts (📌 in any lens); ports aligned' },
         { id: 'quality', icon: '🧪', name: 'Data quality', view: 'quality', per: 60, hint: 'Declared / seeded / missing per field; a heat strip per maker' },
@@ -95,8 +95,89 @@
         }).join('') || empty('Nothing on this page.')}</div>`;
     }
 
-    /* ------------------------------------------------------- 🔌 Connectors */
+    /* ------------------------------------------------------- 🔌 Connectors
+       Two faces. MATRIX: the page's parts × the result's connector names. VOCABULARY: the
+       closed connector vocabulary (contracts/ifc/connectors.json — the IFC session's: id, family,
+       IFC ElectricalConnectionType, gender, pins, default pinout, aliases), by family, each
+       entry with how many parts of this result name it (their connector words resolved through
+       its aliases, connectors.json's own `normalise` rules); a row filters to those words. */
+    function normaliseConnector(text) {
+        let t = String(text || '').normalize('NFKC').toLowerCase();
+        t = t.replace(/[\u201c\u201d\u2033]/g, '"').replace(/[\u2013\u2014\u2212]/g, '-');
+        t = t.replace(/(\d)\s*mm\b/g, '$1 mm').replace(/(\d)\s*inch(es)?\b/g, '$1"');
+        return t.replace(/\s+/g, ' ').trim().replace(/[-,;:.\s]+$/, '');
+    }
+    function vocabIndex(doc) {
+        const by = new Map();
+        for (const e of doc.connectors || []) for (const a of [e.id, e.subtype, ...(e.aliases || [])]) if (a) by.set(normaliseConnector(a), e.id);
+        const resolve = (text) => {
+            const t = normaliseConnector(text);
+            return by.get(t) || by.get(t.replace(/\s*\([^)]*\)\s*$/, '')) || null;
+        };
+        return { resolve };
+    }
+    function vocabulary(el, r, ctx, doc) {
+        const idx = vocabIndex(doc);
+        const words = new Map();      // connector id → the result's facet words that name it, with their part counts
+        for (const row of ((r.facets || {}).connector || [])) {
+            const id = idx.resolve(row.value);
+            if (!id) continue;
+            const w = words.get(id) || { parts: 0, values: [] };
+            w.parts += row.count;
+            w.values.push(row.value);
+            words.set(id, w);
+        }
+        const fams = new Map();
+        for (const e of doc.connectors || []) {
+            if (!fams.has(e.family || 'Other')) fams.set(e.family || 'Other', []);
+            fams.get(e.family || 'Other').push(e);
+        }
+        const q = (ctx.vocabQ || '').toLowerCase();
+        const hit = (e) => !q || `${e.id} ${e.subtype || ''} ${e.family || ''} ${(e.aliases || []).join(' ')}`.toLowerCase().includes(q);
+        const named = Array.from(words.values()).reduce((a, w) => a + w.parts, 0);
+        el.querySelector('.abl-vocab').innerHTML = `<div class="abl-lens-tools"><span>${(doc.connectors || []).length} connectors in ${fams.size} families
+              (contracts/ifc/connectors.json, ${esc(doc.schema || '')}) · ${words.size} named by this result's parts — a row filters to the words that name it</span>
+              <input type="search" class="abl-vocab-q" placeholder="find a connector…" value="${esc(ctx.vocabQ || '')}"></div>
+            <div class="abl-table-wrap"><table class="abl-table abl-vocab-table"><thead><tr><th>Connector</th><th>Subtype</th><th>IFC type</th><th>Gender</th><th>Pins</th><th>Default pinout</th><th>Aliases</th><th>Parts here</th></tr></thead><tbody>
+            ${Array.from(fams).map(([fam, list]) => {
+                const rows = list.filter(hit);
+                if (!rows.length) return '';
+                return `<tr class="abl-mc-group-row"><th colspan="8">${esc(fam)} <small>${rows.length}</small></th></tr>${rows.map((e) => {
+                    const w = words.get(e.id);
+                    return `<tr class="${w ? 'is-named' : ''}${e.placeholder ? ' is-placeholder' : ''}" data-vocab="${esc(e.id)}" title="${esc((e.aliases || []).join(' · '))}">
+                        <td class="abl-mono">${esc(e.id)}</td><td>${esc(e.subtype || '')}</td><td>${esc(e.ElectricalConnectionType || '')}</td><td>${esc(e.ConnectionGender || '')}</td>
+                        <td>${esc(e.pins == null ? '' : e.pins)}</td><td>${esc((e.pinout || []).join(', '))}</td><td>${(e.aliases || []).length}</td><td>${w ? w.parts : ''}</td></tr>`;
+                }).join('')}`;
+            }).join('')}</tbody></table></div>`;
+        const input = el.querySelector('.abl-vocab-q');
+        input.oninput = () => { ctx.vocabQ = input.value; vocabulary(el, r, ctx, doc); const i = el.querySelector('.abl-vocab-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
+        el.querySelectorAll('[data-vocab]').forEach((row) => {
+            row.onclick = () => { const w = words.get(row.dataset.vocab); if (w) ctx.filterTo('connector', w.values); };
+        });
+        return named;
+    }
     function connectors(el, r, ctx) {
+        if (ctx.connFace === 'vocabulary') {
+            el.innerHTML = `<div class="abl-mode-group abl-conn-face"><button type="button" class="abl-mode" data-face="matrix">▦ Matrix</button><button type="button" class="abl-mode is-on" data-face="vocabulary">📖 Vocabulary</button></div><div class="abl-vocab">${empty('reading the connector vocabulary…')}</div>`;
+            el.querySelectorAll('[data-face]').forEach((b) => { b.onclick = () => { ctx.connFace = b.dataset.face; connectors(el, r, ctx); }; });
+            Promise.resolve(ctx.vocab ? ctx.vocab() : null).then((doc) => {
+                if (!el.isConnected || ctx.connFace !== 'vocabulary') return;
+                if (!doc || !doc.connectors) { el.querySelector('.abl-vocab').innerHTML = empty('The connector vocabulary is not here (contracts/ifc/connectors.json).'); return; }
+                vocabulary(el, r, ctx, doc);
+            }).catch((err) => { el.querySelector('.abl-vocab').innerHTML = empty(`The connector vocabulary did not answer (${err.message}).`); });
+            return;
+        }
+        connectorsMatrix(el, r, ctx);
+        const tools = el.querySelector('.abl-lens-tools');
+        if (tools && tools.prepend) {
+            const g = el.ownerDocument.createElement('div');
+            g.className = 'abl-mode-group abl-conn-face';
+            g.innerHTML = '<button type="button" class="abl-mode is-on" data-face="matrix">▦ Matrix</button><button type="button" class="abl-mode" data-face="vocabulary">📖 Vocabulary</button>';
+            tools.prepend(g);
+            g.querySelectorAll('[data-face]').forEach((b) => { b.onclick = () => { ctx.connFace = b.dataset.face; connectors(el, r, ctx); }; });
+        }
+    }
+    function connectorsMatrix(el, r, ctx) {
         const m = r.matrix || { columns: [] };
         const cols = m.columns.slice(0, 24);
         const picked = (ctx.filters().connector || []);
@@ -380,5 +461,5 @@
         return null;
     }
 
-    root.APKBimLenses = { LENSES, byId, render, blocksSvg, esc, nameOf };
+    root.APKBimLenses = { LENSES, byId, render, blocksSvg, esc, nameOf, normaliseConnector, vocabIndex };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

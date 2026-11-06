@@ -101,3 +101,11 @@ test('every lens draws the result it is given', async () => {
     assert.match(await draw('3d', { view: 'blocks' }), /finding the 3D viewer/, 'a viewer lens frames VISUALIZER (its host@1 run is checked in Chrome)');
     assert.match(Z.blocksSvg({ parts: rich, page: 1 }), /data-part="keysight\/34401a"/);
 });
+
+test('🔌 Vocabulary: a part\'s connector words resolve to the closed vocabulary\'s ids (contracts/ifc/connectors.json, ROAD-3587)', () => {
+    const doc = require('../../../../../../contracts/ifc/connectors.json');
+    const i = Z.vocabIndex(doc);
+    assert.deepStrictEqual(['XLR male', '3-pin XLR male (x2)', 'BNC female', 'RJ45', 'IEC C14 inlet', 'banana', 'no such plug'].map(i.resolve),
+                           ['XLR3-M', 'XLR3-M', 'COAX-BNC-F', 'RJ45', 'IEC-C14', 'BANANA', null]);
+    assert.strictEqual(Z.normaliseConnector('  XLR \u2013 3  mm. '), 'xlr - 3 mm');
+});

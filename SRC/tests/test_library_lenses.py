@@ -90,5 +90,20 @@ class Lenses(unittest.TestCase):
         self.assertIn("p", mixer["has"])
 
 
+class ConnectorVocabulary(unittest.TestCase):
+    """GET /api/bim/connectors: the closed connector vocabulary, or a 404 that says why (ROAD-3587)."""
+
+    def test_served_when_vendored_and_says_why_when_not(self):
+        was = A.CONNECTORS
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                A.CONNECTORS = Path(tmp) / "connectors.json"
+                self.assertIsNone(A.connectors_body())
+                A.CONNECTORS.write_text(json.dumps({"schema": "apk.ifc.connectors/1", "connectors": [{"id": "XLR3-M"}]}))
+                self.assertEqual(A.connectors_body()["connectors"][0]["id"], "XLR3-M")
+        finally:
+            A.CONNECTORS = was
+
+
 if __name__ == "__main__":
     unittest.main()
