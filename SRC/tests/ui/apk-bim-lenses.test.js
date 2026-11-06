@@ -84,6 +84,7 @@ const ctx = (extra) => Object.assign({ api: '', pinned: [], viewers: {}, cad: 'o
 const rich = items.map((p) => Object.assign({}, p, { sides: { in: 2, out: 0, control: 1, power: 0 }, connectors: { banana: 2 }, ports_total: 3, rack_units: p.ru }));
 
 test('every lens draws the result it is given', async () => {
+    globalThis.location = new URL('http://127.0.0.1:8160/library/');
     globalThis.fetch = fetchSnap([]);
     const src = offline();
     await src.tree();
@@ -97,6 +98,6 @@ test('every lens draws the result it is given', async () => {
                  /output · audio · XLR[\s\S]*<b>8<\/b>/);
     assert.match(await draw('compare', { view: 'compare', ids: [] }), /Pin 2–4 parts/);
     assert.match(await draw('blocks', { view: 'blocks' }), /<svg class="abl-blocks-svg"[\s\S]*abl-svg-block is-seeded/);
-    assert.match(await draw('3d', { view: 'blocks' }), /a slot[\s\S]*type: 'parts'/);
+    assert.match(await draw('3d', { view: 'blocks' }), /finding the 3D viewer/, 'a viewer lens frames VISUALIZER (its host@1 run is checked in Chrome)');
     assert.match(Z.blocksSvg({ parts: rich, page: 1 }), /data-part="keysight\/34401a"/);
 });

@@ -205,10 +205,8 @@ i.is-missing { background: #3a3a3a; }
 .abl-svg-ticks line { stroke: #8892a6; stroke-width: 1; }
 .abl-svg-group { fill: #8a8a8a; font-size: 13px; font-family: var(--abl-font); }
 .abl-cad, .abl-viewer { width: 100%; height: 100%; min-height: 520px; border: 0; display: block; }
-.abl-slot { max-width: 640px; margin: 40px auto; text-align: center; color: var(--abl-dim); }
-.abl-slot-icon { font-size: 48px; }
-.abl-slot h3 { color: var(--abl-text); }
-.abl-slot pre { text-align: left; background: var(--abl-panel); border: 1px solid var(--abl-line); padding: 10px; border-radius: 4px; white-space: pre-wrap; color: var(--abl-text); }
+.abl-viz-stage { height: calc(100% - 34px); min-height: 520px; border: 1px solid var(--abl-line); border-radius: 4px; overflow: hidden; }
+.abl-viz-sel { color: var(--abl-accent); }
 .abl-toast { position: fixed; bottom: 14px; left: 50%; transform: translate(-50%, 20px); background: var(--abl-raise); color: var(--abl-text); border: 1px solid var(--abl-line); border-radius: 6px; padding: 7px 14px; opacity: 0; pointer-events: none; transition: all .2s; z-index: 1300; }
 .abl-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 

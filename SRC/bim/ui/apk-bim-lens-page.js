@@ -26,7 +26,7 @@
     const doc = root.document;
     const TOKENS = { bg: '--abl-bg', panel: '--abl-panel', raise: '--abl-raise', line: '--abl-line', text: '--abl-text',
                      dim: '--abl-dim', accent: '--abl-accent', accentInk: '--abl-accent-ink' };
-    const KEEP = /^(api|socket|snapshot|mode|theme|tokens|k|cad|multiple|viewer_.+)$/;
+    const KEEP = /^(api|socket|snapshot|mode|theme|tokens|k|cad|multiple|viewers|viewer_.+)$/;
 
     /* --------------------------------------------------------------- theme */
     function theme(name, tokens) {
@@ -75,7 +75,19 @@
         const pinsFrom = (params.get('pins') || '').split(',').filter(Boolean).slice(0, 4);
 
         const ctx = {
-            api: opts.api, viewers, cad: params.has('cad') ? params.get('cad') : undefined,
+            api: opts.api, viewers, viewerDir: params.get('viewers') || '', cad: params.has('cad') ? params.get('cad') : undefined,
+            /* a viewer gets the search's parts, not one page: the rest fetched as the same query, up to `cap` */
+            allParts: async (r, cap) => {
+                let parts = r.parts.slice();
+                const st = browser.state();
+                for (let p = (r.page || 1) + 1; parts.length < Math.min(cap, r.total) && p <= r.pages; p += 1) {
+                    const more = await browser.data.search({ q: st.q, category: st.category, maker: st.maker, filters: st.filters,
+                                                            sort: st.sort, view: 'blocks', per: r.per, page: p });
+                    if (!more || !more.parts.length) break;
+                    parts = parts.concat(more.parts);
+                }
+                return parts.slice(0, cap);
+            },
             pinned: pinsFrom,
             state: () => browser.state(),
             filters: () => browser.state().filters || {},
@@ -125,6 +137,7 @@
                 const part = r && r.parts && r.parts[0];
                 if (!part) return;
                 opts.show(part);
+                for (const v of Object.values(ctx.viz || {})) if (v && v.select) v.select([id]);
                 partPane.classList.add('is-over');
                 partPane.hidden = false;
             } catch (err) { note(`could not open ${id} (${err.message})`); }
@@ -143,7 +156,7 @@
                 const st = browser.state();
                 const back = lensSort && st.sort === lensSort ? { sort: 'model' } : {};
                 lensSort = '';
-                return browser.lens(Object.assign({ view: 'blocks', per: 50 }, back, extra));
+                return browser.lens(Object.assign({ view: 'blocks', per: l.per || 50 }, back, extra));
             }
             const patch = Object.assign({ view: l.view, per: l.per }, extra);
             if (lens === 'compare') patch.ids = ctx.pinned.slice(0, 4);

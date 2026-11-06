@@ -21,9 +21,8 @@
      🧪 Data quality declared / seeded / missing per field, a heat strip per maker
      (🃏 Collection, ROAD-3574, is held for the IFC model — owning a part is an occurrence
       in ROAD-3581's model — and is not a lens here yet.)
-     🌐 2D · 🧊 3D · 🪐 4D · 🔬 Analyzer   SLOTS: viewer apps built elsewhere. Given
-                     ?viewer_<id>=<url>, the slot embeds it and posts the filtered parts as
-                     plain records: {protocol: 'apk.bim.library@1', type: 'parts', parts}.
+     🌐 2D · 🧊 3D · 🪐 4D · 🔬 Analyzer   the VISUALIZER.Like.audio viewer pages, framed and
+                     sent the search's parts as records over viz.like.audio/host@1.
 
    A classic script: sets globalThis.APKBimLenses. */
 (function (root) {
@@ -38,10 +37,10 @@
         { id: 'rack', icon: '🗄', name: 'Rack', view: 'rack', per: 60, sort: 'ru', hint: 'Racked parts as an elevation, by RU' },
         { id: 'compare', icon: '↔', name: 'Compare', view: 'compare', per: 4, hint: 'Pin 2–4 parts (📌 in any lens); ports aligned' },
         { id: 'quality', icon: '🧪', name: 'Data quality', view: 'quality', per: 60, hint: 'Declared / seeded / missing per field; a heat strip per maker' },
-        { id: '2d', icon: '🌐', name: '2D', slot: true, hint: 'Slot: the 2D viewer app (built elsewhere) — gets the filtered parts as plain records' },
-        { id: '3d', icon: '🧊', name: '3D', slot: true, hint: 'Slot: the 3D viewer app (built elsewhere)' },
-        { id: '4d', icon: '🪐', name: '4D', slot: true, hint: 'Slot: the 4D viewer app (built elsewhere)' },
-        { id: 'analyzer', icon: '🔬', name: 'Analyzer', slot: true, hint: 'Slot: the Analyzer viewer app (built elsewhere)' }
+        { id: '2d', icon: '🌐', name: '2D', slot: true, per: 500, hint: 'The search in the 2D viewer (VISUALIZER.Like.audio)' },
+        { id: '3d', icon: '🧊', name: '3D', slot: true, per: 500, hint: 'The search in the 3D viewer (VISUALIZER.Like.audio)' },
+        { id: '4d', icon: '🪐', name: '4D', slot: true, per: 500, hint: 'The search in the 4D viewer (VISUALIZER.Like.audio)' },
+        { id: 'analyzer', icon: '🔬', name: 'Analyzer', slot: true, per: 500, hint: 'Every field\'s distribution, outliers and correlations (VISUALIZER.Like.audio)' }
     ];
     const byId = Object.fromEntries(LENSES.map((l) => [l.id, l]));
 
@@ -296,20 +295,74 @@
         });
     }
 
-    /* --------------------------------------------------- 🌐 🧊 🪐 🔬 the slots */
-    function slot(el, r, ctx, lens) {
-        const url = ctx.viewers[lens.id];
-        if (!url) {
-            el.innerHTML = `<div class="abl-slot"><div class="abl-slot-icon">${lens.icon}</div><h3>${esc(lens.name)} — a slot</h3>
-                <p>The ${esc(lens.name)} viewer is its own app, built elsewhere (a CAD-like app with a host contract). This lens embeds it and sends it the filtered parts as plain records:</p>
-                <pre>{ protocol: 'apk.bim.library@1', type: 'parts', lens: '${esc(lens.id)}', parts: [ …the page's ${r.parts.length} parts… ] }</pre>
-                <p>Point it at one with <code>?viewer_${esc(lens.id)}=&lt;url&gt;</code>.</p></div>`;
-            return;
+    /* ----------------------------------------- 🌐 🧊 🪐 🔬 the viewers (VISUALIZER.Like.audio)
+       Four viewer pages from one bundle, framed and driven over viz.like.audio/host@1 (its
+       README): the viewer says `ready` to '*'; this page sends `data` {title, records, schema}
+       — the parts of the current search — and again whenever the search changes; the viewer
+       answers `fields`, then `pick` {id} (→ that part's card), `select` {ids} and `view` {view}
+       (remembered, sent back as schema.view). A part opened here is sent as `select` {ids}.
+
+       WHERE THE VIEWERS ARE, as for the library itself: ?viewer_<id>=<url> for one page, or
+       ?viewers=<dir>, else the Softapps tree beside this page — this origin when it serves
+       one (the gateway, :8080, the static site), and on the app's own :8160 the same host's
+       :8080 — and when that does not answer, the published copy on apk.audio. */
+    const VIZ = 'viz.like.audio/host@1';
+    const VIZ_PATH = '/APK:Softapps/VISUALIZER/VISUALIZER.Like.audio/dist/';
+    const VIZ_PUBLIC = 'https://apk.audio/APK%3ASoftapps/VISUALIZER/VISUALIZER.Like.audio/dist/';
+    const VIZ_RECORDS = 2000;
+    let vizBase = null;
+    function viewerBase(ctx) {
+        if (ctx.viewerDir) return Promise.resolve(ctx.viewerDir.replace(/\/?$/, '/'));
+        if (!vizBase) {
+            const own = location.protocol === 'http:' && /\/library\/?$/.test(location.pathname)
+                ? `http://${location.hostname}:8080${VIZ_PATH}` : new URL(VIZ_PATH, location.href).href;
+            vizBase = typeof fetch !== 'function' ? Promise.resolve(own)
+                : fetch(`${own}analyzer.html`, { method: 'HEAD', mode: new URL(own).origin === location.origin ? 'same-origin' : 'no-cors', cache: 'no-store' })
+                    .then((res) => (res.type === 'opaque' || res.ok ? own : VIZ_PUBLIC)).catch(() => VIZ_PUBLIC);
         }
-        el.innerHTML = '<iframe class="abl-viewer" title="viewer"></iframe>';
-        const frame = el.querySelector('iframe');
-        frame.onload = () => frame.contentWindow.postMessage({ protocol: 'apk.bim.library@1', type: 'parts', lens: lens.id, parts: r.parts }, '*');
-        frame.src = url;
+        return vizBase;
+    }
+    function slot(el, r, ctx, lens) {
+        const v = ctx.viz || (ctx.viz = {});
+        let live = v[lens.id];
+        const send = (msg) => live && live.frame.contentWindow && live.frame.contentWindow.postMessage(Object.assign({ protocol: VIZ }, msg), live.origin);
+        const sendData = async () => {
+            if (!live || !live.ready) return;
+            const records = ctx.allParts ? await ctx.allParts(r, VIZ_RECORDS) : r.parts;
+            const st = ctx.state();
+            const what = st.q ? `“${st.q}”` : st.category || 'all parts';
+            live.tools.textContent = `${records.length} of ${r.total} parts of this search, sent to the ${lens.name} viewer (${live.where})`;
+            send({ type: 'data', title: `BIM library — ${what}`, records,
+                   schema: Object.assign({ id: 'id', label: 'name' }, live.view ? { view: live.view } : {}) });
+        };
+        if (live && live.frame.isConnected && el.contains(live.frame)) { live.r = r; sendData(); return; }
+        el.innerHTML = `<div class="abl-lens-tools"><span class="abl-viz-tools">finding the ${esc(lens.name)} viewer…</span><span class="abl-viz-sel"></span></div>
+            <div class="abl-viz-stage"></div>`;
+        live = v[lens.id] = { ready: false, view: live && live.view, tools: el.querySelector('.abl-viz-tools'), sel: el.querySelector('.abl-viz-sel'), r };
+        viewerBase(ctx).then((base) => {
+            if (!el.isConnected || typeof document === 'undefined') return;
+            const url = (ctx.viewers && ctx.viewers[lens.id]) || `${base}${lens.id}.html`;
+            const frame = document.createElement('iframe');
+            frame.className = 'abl-viewer';
+            frame.title = `${lens.name} viewer`;
+            live.frame = frame;
+            live.origin = new URL(url, location.href).origin;
+            live.where = url.indexOf(VIZ_PUBLIC) === 0 ? 'the published copy on apk.audio' : new URL(url, location.href).host;
+            const onMessage = (e) => {
+                if (!frame.isConnected) { window.removeEventListener('message', onMessage); return; }
+                const m = e.data;
+                if (e.source !== frame.contentWindow || !m || m.protocol !== VIZ) return;
+                if (m.type === 'ready') { live.ready = true; sendData(); }
+                else if (m.type === 'pick' && m.id != null) ctx.openPart(String(m.id));
+                else if (m.type === 'select') live.sel.textContent = `${(m.ids || []).length} selected in the viewer${m.reason ? ` (${m.reason})` : ''}`;
+                else if (m.type === 'view' && m.view) live.view = m.view;
+            };
+            window.addEventListener('message', onMessage);
+            live.select = (ids) => send({ type: 'select', ids });
+            frame.src = url;
+            el.querySelector('.abl-viz-stage').appendChild(frame);
+            live.tools.textContent = `the ${lens.name} viewer (${live.where}) is loading…`;
+        });
     }
 
     const RENDER = { table, cards, connectors, rack, compare, quality, blocks };
