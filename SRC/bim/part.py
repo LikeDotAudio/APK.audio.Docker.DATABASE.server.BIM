@@ -249,6 +249,21 @@ def dumps(part):
     return json.dumps(part, indent=1, ensure_ascii=False) + "\n"
 
 
+BLOCK_PORT_KEYS = ("group", "terminal", "side", "domain", "count", "labels")
+LIBRARY_STAGES = ("declared", "seeded")
+
+
+def block(part):
+    """What the CAD needs to draw a part as its BIM block (partToDefinition) and a library
+    tree to name it — and nothing more: a whole category of these stays a few MB (ROAD-3568)."""
+    out = {k: part.get(k) for k in ("id", "maker", "manufacturer", "model", "name", "category", "class", "stage", "symbol")
+           if part.get(k) not in (None, "")}
+    ports = [{k: p[k] for k in BLOCK_PORT_KEYS if p.get(k) not in (None, "", [])} for p in part.get("ports") or []]
+    if ports:
+        out["ports"] = ports
+    return out
+
+
 def summary(part):
     """What a catalogue card needs — and nothing more, so a page of 60 stays small."""
     phys = part.get("physical") or {}

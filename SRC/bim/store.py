@@ -187,6 +187,28 @@ class Library:
             row["label"] = names.get(row["value"], row["value"])
         return out
 
+    def tree(self, stages):
+        """The library as a tree: category › maker, with counts and how many are seeded —
+        Library Equipment's left rail (ROAD-3568)."""
+        with self.lock:
+            parts = [p for p in self.parts.values() if p.get("stage") in stages]
+        cats = {}
+        for p in parts:
+            c = cats.setdefault(p.get("category") or "Other", {"count": 0, "seeded": 0, "makers": {}})
+            m = c["makers"].setdefault(p.get("maker") or "", {"count": 0, "seeded": 0})
+            for row in (c, m):
+                row["count"] += 1
+                row["seeded"] += p.get("stage") == "seeded"
+        names = {k: (v.get("name") or k) for k, v in self.makers.items()}
+        out = []
+        for cat in sorted(cats, key=lambda c: (-cats[c]["count"], c)):
+            c = cats[cat]
+            makers = [{"maker": m, "label": names.get(m, m), "count": r["count"], "seeded": r["seeded"]}
+                      for m, r in c["makers"].items()]
+            makers.sort(key=lambda r: (r["label"] or "").lower())
+            out.append({"category": cat, "count": c["count"], "seeded": c["seeded"], "makers": makers})
+        return {"stages": list(stages), "total": len(parts), "seeded": sum(c["seeded"] for c in out), "categories": out}
+
     def stats(self):
         with self.lock:
             parts = list(self.parts.values())

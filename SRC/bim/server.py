@@ -18,6 +18,8 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/parts/<maker>/<model>.svg      the front panel, mm
   GET    /api/bim/parts/<maker>/<model>.oca      the OcaBin the OS BIM window reads
   GET    /api/bim/schema                         categories, sides, domains
+  GET    /api/bim/tree[?stage=declared,seeded]   the library as category › maker with counts (Library Equipment)
+  GET    /api/bim/parts?view=ports&<filters>     each part as the CAD draws it: id, names, stage, ports (limit ≤ 5000)
   GET    /api/bim/instances[?state=online,graveyard,remembered]
                                                  the bench's devices, each tied to its part, kept after they die
   GET    /api/bim/instance?key=<key>             one of them (each instance carries `panel`: its default GUI on the bus)
@@ -167,12 +169,21 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/facets":
             raw = qs.get("facet_limit", [""])[0]
             return self._send(200, lib.facets(filters(qs), int(raw) if raw.isdigit() else None))
+        if path == "/tree":
+            stages = tuple(v for raw in qs.get("stage", [",".join(P.LIBRARY_STAGES)]) for v in raw.split(",") if v)
+            return self._send(200, lib.tree(stages))
         if path == "/parts":
+            # view=ports: each part as the CAD draws it (P.block) — a category at a time (ROAD-3568)
+            blocks = qs.get("view", [""])[0] == "ports"
             try:
                 offset = max(0, int(qs.get("offset", ["0"])[0]))
-                limit = max(1, min(int(qs.get("limit", ["60"])[0]), 1000))
+                limit = max(1, min(int(qs.get("limit", ["60"])[0]), 5000 if blocks else 1000))
             except ValueError:
                 return self._error(400, "offset and limit are whole numbers")
+            if blocks:
+                page = lib.search(filters(qs), offset, limit, qs.get("sort", ["name"])[0], True)
+                page["items"] = [P.block(p) for p in page["items"]]
+                return self._send(200, page)
             full = qs.get("full", ["0"])[0] in ("1", "true")
             page = lib.search(filters(qs), offset, limit, qs.get("sort", ["featured"])[0], full)
             if full and qs.get("panel", ["0"])[0] not in ("1", "true"):
