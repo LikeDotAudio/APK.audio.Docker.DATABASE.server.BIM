@@ -80,6 +80,8 @@ def s(text):
             out.append(ch)
         elif ord(ch) <= 0xFFFF:
             out.append("\\X2\\%04X\\X0\\" % ord(ch))
+        else:   # past the BMP (an emoji symbol): \X4\, never dropped
+            out.append("\\X4\\%08X\\X0\\" % ord(ch))
     return "'" + "".join(out) + "'"
 
 
@@ -391,22 +393,41 @@ def _level(v):
 
 def build(part):
     pid = part["id"]
-    blk, power, phys = ifc_block.derive(part)
-    part = {**part, "power": power, "physical": phys, "ifc": blk}
-    t = type_for(part)
     W = Writer(pid)
     project = W.add("IFCPROJECT('%s',%s,'APK.audio BIM library',%s,$,$,$,(%s),%s)" % (
         guid(pid, "project"), W.oh, s("One part per file, as an IFC type"), W.ctx, W.units))
     library = W.add("IFCPROJECTLIBRARY('%s',%s,%s,%s,$,$,$,$,$)" % (
         guid(pid, "library"), W.oh, s(part.get("name") or pid), s("APK.audio BIM part %s" % pid)))
     W.add("IFCRELDECLARES('%s',%s,$,$,%s,(%s))" % (guid(pid, "library", "declared"), W.oh, project, library))
+    type_ref, t, apk_part = write_type(W, part, library)
+    if type_ref is None:  # not a physical element: no type, the library still says which part it is
+        W.defines(W.pset("APK_Part", apk_part, "apk"), [library], "apk")
+    return W.text(part)
 
+
+def write_type(W, part, library):
+    """Write one part's type object (its sets, body map and nested ports) into W, declared in `library`.
+
+    Returns (type ref or None, type_for(part), the APK_Part pairs). None writes nothing: the part is not a
+    physical element. Every GlobalId is the part's own (part/<id>, part/<id>/port/<row>/<n>, <id>/<role>/pset),
+    so a model holding many types (bim/bench_ifc.py) carries each exactly as its part file does."""
+    pid = part["id"]
+    blk, power, phys = ifc_block.derive(part)
+    part = {**part, "power": power, "physical": phys, "ifc": blk}
+    t = type_for(part)
     apk_part = [("PartId", pid), ("Stage", part.get("stage")), ("Category", part.get("category")),
                 ("Class", part.get("class")), ("Symbol", part.get("symbol")), ("Mount", phys.get("mount"))]
-    if t["entity"] is None:  # not a physical element: no type, the library still says which part it is
-        W.defines(W.pset("APK_Part", apk_part, "apk"), [library], "apk")
-        return W.text(part)
+    if t["entity"] is None:
+        return None, t, apk_part
+    scope, W.pid = W.pid, pid   # the type's sets are keyed by its part, whatever file holds it
+    try:
+        return _write_type(W, part, library, t, blk, phys, apk_part), t, apk_part
+    finally:
+        W.pid = scope
 
+
+def _write_type(W, part, library, t, blk, phys, apk_part):
+    pid = part["id"]
     entity, pre = t["entity"], t["predefined"]
     psets = []
 
@@ -458,4 +479,4 @@ def build(part):
     type_ref = W.add("%s(%s)" % (entity.upper(), ",".join(attrs.get(a, "$") for a in order)))
     W.add("IFCRELDECLARES('%s',%s,$,$,%s,(%s))" % (guid(pid, "declared"), W.oh, library, type_ref))
     write_ports(W, part, type_ref)
-    return W.text(part)
+    return type_ref

@@ -32,9 +32,16 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/bench[?parts=1]                the bench (apk.bim.bench/1): every instance tied to its part, its
                                                  terminals (bay + capture-point topic) and every connection, each
                                                  instance merged with its live state; parts=1 adds the parts it names
+  GET    /api/bim/bench.ifc                      the stored bench as one IFC4X3_ADD2 model (bim/bench_ifc.py), equal
+                                                 to its APK_BIM_STATE/bench.ifc twin once a patch has been written
+  GET    /api/bim/site.ifc                       the same model plus every identified registry device (instances.py)
   PUT    /api/bim/bench/connections/<id>         save a patch {a: {ref, pin}, b: {ref, pin}, domain?, why?}
   DELETE /api/bim/bench/connections/<id>         remove a patch (an assumed connection is the seed's, not a patch)
   PUT    /api/bim/parts/<maker>/<model>          save (validated; id must match the path)
+  PUT    /api/bim/parts/<maker>/<model>.ifc      IFC IN (bim/ifc_read.py): the body is an IFC file; its type (the one
+                                                 that is this part, or its only one) becomes the part, merged onto the
+                                                 stored one, sources += ifc-import, saved with its twin. ?dry_run=1
+                                                 answers {part, report} without saving
   DELETE /api/bim/parts/<maker>/<model>          remove
 
   filters: q, maker, category, class, stage, connector, ru, id, source (each repeatable or
@@ -173,6 +180,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, self.instances.listing(states))
         if path == "/bench":
             return self._send(200, self.bench.view(qs.get("parts", ["0"])[0] in ("1", "true")))
+        if path in ("/bench.ifc", "/site.ifc"):
+            registry = None
+            if path == "/site.ifc" and self.instances:
+                with self.instances.lock:
+                    registry = json.loads(json.dumps(list(self.instances.records.values())))
+            return self._send(200, self.bench.ifc(registry), "application/x-step; charset=utf-8")
         if path == "/instance":
             rec = self.instances.get(qs.get("key", [""])[0]) if self.instances else None
             return self._send(200, rec) if rec else self._error(404, "no such instance")
@@ -272,6 +285,8 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 return self._error(422, str(exc))
         m = PART_RE.match(path)
+        if m and m.group(3) == ".ifc":
+            return self._put_ifc(m.group(1), m.group(2))
         if not m or m.group(3):
             return self._error(404, "PUT /api/bim/parts/<maker>/<model>")
         length = int(self.headers.get("Content-Length") or 0)
@@ -298,6 +313,49 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as exc:
             return self._error(422, str(exc))
         return self._send(200, saved)
+
+    def _put_ifc(self, maker, model_slug):
+        """PUT /parts/<maker>/<model>.ifc: an IFC type in, the part (and its twin) out (bim-core-7)."""
+        from . import ifc_read   # loaded on the first import, not at start
+        _, qs = self._route()
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0 or length > MAX_BODY:
+            return self._error(413 if length else 400, "an IFC file is a body of at most 4 MB")
+        raw = self.rfile.read(length)
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            text = raw.decode("latin-1")   # ISO 10303-21 is 7-bit; an 8-bit writer's bytes are kept as said
+        pid = f"{maker}/{model_slug}"
+        try:
+            found = ifc_read.parts_from_ifc(text, maker=maker)
+        except ifc_read.StepError as exc:
+            return self._error(400, str(exc))
+        hit = [(p, r) for p, r in found if p.get("id") == pid] or (found if len(found) == 1 else [])
+        if not hit:
+            return self._error(422, f"no type in the file is {pid} (it has: "
+                                    f"{', '.join(str(p.get('id')) for p, _ in found) or 'none'})")
+        body, report = hit[0]
+        # the old power / weight keys derived from the file's block first, so a stale stored one cannot win
+        body = P.normalise({**body, "maker": maker, "id": pid})
+        old = self.library.get(pid)
+        if old:   # the file's facts win; what an IFC never carries (panel, protocols, media ...) stays
+            body = P.merge(body, {k: v for k, v in old.items() if k not in ("ref", "stage", "updated_at")})
+        if P.slug(body.get("model") or "") != model_slug:
+            return self._error(409, f"the file's model {body.get('model')!r} is not the path's {model_slug}")
+        sources = list(body.get("sources") or [])
+        if "ifc-import" not in sources:
+            body["sources"] = sources + ["ifc-import"]
+        if qs.get("dry_run", ["0"])[0] in ("1", "true", "yes"):
+            part = P.normalise(body)
+            return self._send(200, {"part": part, "problems": P.problems(part), "report": report})
+        try:
+            saved = self.library.save(body)   # the part and its .ifc twin, both or neither (bim/twin.py)
+        except TwinError as exc:
+            return self._error(500, str(exc), exc.code)
+        except ValueError as exc:
+            return self._error(422, str(exc))
+        return self._send(200, {"part": saved, "report": report})
 
     def do_DELETE(self):
         path, qs = self._route()
