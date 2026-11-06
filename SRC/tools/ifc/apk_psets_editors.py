@@ -236,3 +236,22 @@ SECONDARY = {
     ("APK_SpeakerBuild", "DriverPowerHandling"): "IfcPowerMeasure",
     ("APK_SpeakerBuild", "DriverImpedance"): "IfcElectricResistanceMeasure",
 }
+
+# ROAD-3598 (every table offers IFC beside CSV; every DXF beside an .ifc): what the Data Logger's snapshot
+# table (TIME.DataLogger js/model.js snapshotIfc: each row an IfcPerformanceHistory) and the SPICE deck
+# (EDITOR.simulator.SPICE ifc_io.py: each card an IfcElectricAppliance USERDEFINED) write.
+APK_EDITORS.update({
+    "APK_CaptureValue": ("IfcPerformanceHistory", [
+        ("Device", S, ID, "The device the capture recorder read: its bus deviceId (serial- or MAC-based, never an IP)."),
+        ("Leaf", S, ID, "The value's leaf under the device (MEAS/VOLT, CONF/RANGE ...)."),
+        ("Reads", S, "IfcText", "The value as the device answered it, verbatim (a number, a word, OVLD)."),
+        ("Unit", S, L, "The unit the device states for the value (V, Hz, dBu ...); absent when it states none."),
+        ("Kind", S, L, "reading | setting: a measured value, or a setting of the unit."),
+        ("CapturedAt", S, "IfcDateTime", "When the snapshot (the timeline tick) was taken, ISO 8601."),
+    ]),
+    "APK_SpiceCard": ("IfcElement", [
+        ("Card", S, "IfcText", "The component's SPICE card as the deck writes it (R1 in out 10k)."),
+        ("Letter", S, ID, "The SPICE element letter (R, C, L, D, V, I, S, T ...); ObjectType is its kind word."),
+        ("Value", S, L, "The card's value field (10k, DC 5, PULSE(0 5 1u ...))."),
+    ]),
+})
