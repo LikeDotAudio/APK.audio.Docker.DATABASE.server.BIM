@@ -44,7 +44,11 @@
 
     const join = (base, path) => `${String(base || '').replace(/\/$/, '')}/${path}`;
     const words = (q) => String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
-    const hay = (p) => `${p.id} ${p.manufacturer || ''} ${p.model || ''} ${p.name || ''} ${p.class || ''} ${p.category || ''}`.toLowerCase();
+    /* the snapshot's haystack: the block's names, plus `hay` — the words the live index also
+       searches (aliases, part number, description, each port's connector, signal and group),
+       written by build_os_manifests.py to <category>.hay.json and read for a search, so an
+       offline search finds what a live one does (ROAD-3578) */
+    const hay = (p) => `${p.id} ${p.manufacturer || ''} ${p.model || ''} ${p.name || ''} ${p.class || ''} ${p.category || ''} ${p.hay || ''}`.toLowerCase();
 
     /* THE SOCKET (ROAD-3570): queries go up as the user types, pages come back, and
        BIM pushes `changed` when a part is added, edited, re-staged or removed. A query
@@ -97,7 +101,7 @@
     }
 
     /* the facets a block view can answer — the static fallback's columns */
-    const SNAPSHOT_FACETS = ['category', 'maker', 'stage', 'class', 'domain', 'side', 'port_count'];
+    const SNAPSHOT_FACETS = ['category', 'maker', 'stage', 'class', 'connector', 'domain', 'side', 'port_count', 'rack_units', 'power', 'panel', 'protocols'];
     const portSide = (x) => (x.domain === 'power' || x.side === 'supply' ? 'power' : x.domain === 'control' ? 'control'
         : x.side === 'input' ? 'in' : 'out');
     const portTotal = (p) => (p.ports || []).reduce((n, x) => n + Math.max(1, Number(x.count) || 1), 0);
@@ -106,17 +110,106 @@
         const n = portTotal(p);
         const bucket = n === 0 ? '0–0 ports' : n <= 4 ? '1–4 ports' : n <= 16 ? '5–16 ports' : n <= 64 ? '17–64 ports' : '65+ ports';
         const set = (a, none) => { const u = Array.from(new Set(a.filter(Boolean))); return u.length ? u : [none]; };
+        const w = Number(p.w) || 0;
         return { category: [p.category || 'Other'], maker: [p.maker || ''], stage: [p.stage || 'stub'],
-                 class: [p.class || '(none)'], domain: set(ports.map((x) => x.domain), '(none)'),
-                 side: set(ports.map(portSide), '(no ports)'), port_count: [bucket] };
+                 class: [p.class || '(none)'], connector: set(ports.map((x) => x.connector), '(none)'),
+                 domain: set(ports.map((x) => x.domain), '(none)'),
+                 side: set(ports.map(portSide), '(no ports)'), port_count: [bucket],
+                 rack_units: [p.ru ? `${p.ru} RU` : 'not rack'],
+                 power: [!w ? 'unknown' : w < 10 ? '0–9 W' : w < 100 ? '10–99 W' : w < 500 ? '100–499 W' : '500+ W'],
+                 panel: [hasField(p, 'panel') ? 'has panel' : 'no panel'],
+                 protocols: [hasField(p, 'protocols') ? 'has protocols' : 'no protocols'] };
     }
     const byText = (f) => (a, b) => f(a).localeCompare(f(b));
+    const SNAPSHOT_RU = (p) => Number(p.ru) || 0;
     const SNAPSHOT_SORTS = {
         model: byText((p) => `${p.model || ''}\u0000${p.manufacturer || ''}`.toLowerCase()),
         maker: byText((p) => `${p.manufacturer || ''}\u0000${p.model || ''}`.toLowerCase()),
         ports: (a, b) => portTotal(b) - portTotal(a),
-        recent: byText((p) => `${p.model || ''}`.toLowerCase())
+        recent: byText((p) => `${p.model || ''}`.toLowerCase()),
+        catalog: byText((p) => `${p.category || 'Other'}\u0000${(p.class || '~').toLowerCase()}\u0000${(p.model || '').toLowerCase()}`),
+        ru: (a, b) => SNAPSHOT_RU(b) - SNAPSHOT_RU(a)
     };
+
+    /* ------------------------------------------- the lenses, offline (ROAD-3573)
+       BIM answers a lens's aggregates itself (lenses.py: ?view=…). Only the snapshot — the
+       public site, no BIM — is shaped here, with the same rules over the snapshot's fields:
+       each record is part.block plus `ru`, `w` (watts), `image`, each port's `connector`, and
+       `has`, one letter per field it fills (lenses.QUALITY's codes). */
+    const QUALITY = [['ports', 'Ports', 'p'], ['connectors', 'Connector on every port', 'c'], ['signal', 'Signal named', 's'],
+        ['rack_units', 'Rack units', 'r'], ['size', 'Width × height', 'z'], ['depth', 'Depth', 'd'], ['weight', 'Weight', 'g'],
+        ['power', 'Power (W)', 'w'], ['image', 'Image', 'i'], ['panel', 'Front panel', 'n'], ['protocols', 'Protocols', 'o'],
+        ['description', 'Description', 't'], ['class', 'Class', 'k']];
+    const CODE = Object.fromEntries(QUALITY.map(([k, , c]) => [k, c]));
+    function hasField(p, key) { return String(p.has || '').includes(CODE[key]); }
+    function richOf(p, withPorts) {
+        const sides = { in: 0, out: 0, control: 0, power: 0 };
+        const conn = {};
+        for (const x of p.ports || []) {
+            const n = Math.max(1, Number(x.count) || 1);
+            sides[portSide(x)] += n;
+            if (x.connector) conn[x.connector] = (conn[x.connector] || 0) + n;
+        }
+        const out = Object.assign({}, p, { ports_total: portTotal(p), sides, connectors: conn, rack_units: p.ru || undefined,
+                                            watts: p.w || undefined, panel: hasField(p, 'panel'), protocols: hasField(p, 'protocols') ? ['yes'] : [] });
+        for (const k of ['hay', 'has', 'ru', 'w']) delete out[k];
+        if (!withPorts) delete out.ports;
+        return out;
+    }
+    const bare = (p) => { const o = Object.assign({}, p); for (const k of ['hay', 'has', 'ru', 'w', 'image']) delete o[k]; return o; };
+    function snapshotAggregates(view, all) {
+        if (view === 'connectors') {
+            const parts = new Map(); const ports = new Map(); let without = 0;
+            for (const p of all) {
+                const seen = new Set();
+                for (const x of p.ports || []) if (x.connector) { ports.set(x.connector, (ports.get(x.connector) || 0) + Math.max(1, Number(x.count) || 1)); seen.add(x.connector); }
+                if (!seen.size) without += 1;
+                for (const c of seen) parts.set(c, (parts.get(c) || 0) + 1);
+            }
+            const top = Array.from(parts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 40);
+            return { matrix: { columns: top.map(([c, n]) => ({ connector: c, parts: n, ports: ports.get(c) })), types: parts.size, without } };
+        }
+        if (view === 'rack') {
+            const by = new Map();
+            for (const p of all) if (p.ru) by.set(p.ru, (by.get(p.ru) || 0) + 1);
+            const racked = Array.from(by.values()).reduce((a, b) => a + b, 0);
+            return { rack: { racked, unracked: all.length - racked, ru_total: Array.from(by).reduce((a, [k, n]) => a + k * n, 0),
+                             by_ru: Array.from(by).sort((a, b) => b[0] - a[0]).map(([ru, count]) => ({ ru, count })) } };
+        }
+        if (view === 'quality') {
+            const fields = QUALITY.map(([field, label]) => {
+                let d = 0, s = 0;
+                for (const p of all) if (hasField(p, field)) { if (p.stage === 'seeded') s += 1; else d += 1; }
+                return { field, label, declared: d, seeded: s, missing: all.length - d - s };
+            });
+            const makers = new Map();
+            for (const p of all) {
+                const m = makers.get(p.maker) || { maker: p.maker, label: p.manufacturer || p.maker, total: 0, seeded: 0, fill: {} };
+                m.total += 1; m.seeded += p.stage === 'seeded' ? 1 : 0;
+                for (const [field] of QUALITY) if (hasField(p, field)) m.fill[field] = (m.fill[field] || 0) + 1;
+                makers.set(p.maker, m);
+            }
+            const strip = Array.from(makers.values()).sort((a, b) => b.total - a.total || String(a.maker).localeCompare(String(b.maker))).slice(0, 60);
+            for (const m of strip) for (const [field] of QUALITY) m.fill[field] = Math.round(((m.fill[field] || 0) / m.total) * 1000) / 1000;
+            return { quality: { fields, total: all.length, makers_total: makers.size, makers: strip } };
+        }
+        return {};
+    }
+    async function snapshotLens(q, all, facets, page, per, lookup) {
+        const view = q.view || 'blocks';
+        if (view === 'compare') {
+            const picked = [];
+            for (const id of (q.ids || []).slice(0, 4)) { const p = await lookup(id); if (p) picked.push(p); }
+            return { query: q, view, total: picked.length, page: 1, per: Math.max(1, picked.length), pages: 1, facets: {},
+                     parts: picked.map((p) => richOf(p, true)), source: 'snapshot' };
+        }
+        const agg = snapshotAggregates(view, all);
+        const hits = all.slice().sort(SNAPSHOT_SORTS[q.sort] || SNAPSHOT_SORTS.model);
+        const total = hits.length;
+        const slice = hits.slice((page - 1) * per, page * per);
+        return Object.assign({ query: q, view, total, page, per, pages: Math.max(1, Math.ceil(total / per)), facets, all: hits,
+                               parts: view === 'blocks' ? slice.map(bare) : slice.map((p) => richOf(p, false)), source: 'snapshot' }, agg);
+    }
 
     function source(opts) {
         const api = opts.api === undefined ? '/api/bim' : opts.api;
@@ -133,6 +226,14 @@
         const snapFile = async (name) => {
             if (!files.has(name)) files.set(name, getJson(join(snap, name)));
             return files.get(name);
+        };
+        const snapPart = async (t, id) => {
+            for (const c of t.categories) {
+                const doc = await snapFile(c.file);
+                const hit = (doc.items || []).find((p) => p.id === id);
+                if (hit) return hit;
+            }
+            return null;
         };
         return {
             /* the whole filtered result as CSV: BIM writes it (search.csv); the snapshot is written here */
@@ -168,13 +269,16 @@
                 if (viaApi) {
                     if (sock && sock.open) {
                         const r = await sock.search({ q: q.q || '', category: q.category || '', maker: q.maker || '', page, per,
-                                                       sort: q.sort || 'model', filters: q.filters || {} });
+                                                       sort: q.sort || 'model', filters: q.filters || {},
+                                                       view: q.view || 'blocks', ids: q.ids || [] });
                         return r && Object.assign(r, { source: 'socket' });
                     }
                     const qs = new URLSearchParams({ q: q.q || '', page: String(page), per: String(per) });
                     if (q.category) qs.set('category', q.category);
                     if (q.maker) qs.set('maker', q.maker);
                     if (q.sort) qs.set('sort', q.sort);
+                    if (q.view && q.view !== 'blocks') qs.set('view', q.view);
+                    if (q.ids && q.ids.length) qs.set('ids', q.ids.join(','));
                     for (const [f, vals] of Object.entries(q.filters || {})) if (vals.length) qs.set(`f_${f}`, vals.join(','));
                     try { return Object.assign(await getJson(`${join(api, 'search')}?${qs}`), { source: 'api' }); } catch (err) {
                         if (!snap) throw err;
@@ -190,6 +294,11 @@
                 let pool = [];
                 for (const c of cats) {
                     const doc = await snapFile(c.file);
+                    /* a search reads the category's words too (<category>.hay.json), once */
+                    if (want.length && c.hay && !doc.hayed) {
+                        try { const h = await snapFile(c.hay); for (const p of doc.items || []) if (h[p.id]) p.hay = h[p.id]; } catch (err) { /* an older snapshot: names only */ }
+                        doc.hayed = true;
+                    }
                     pool = pool.concat((doc.items || []).filter((p) => (!q.maker || p.maker === q.maker)
                         && want.every((w) => hay(p).includes(w))));
                 }
@@ -204,10 +313,7 @@
                     facets[f] = Array.from(c, ([value, count]) => ({ value, label: value, count, selected: (filters[f] || []).includes(value) }))
                         .sort((a, b) => b.count - a.count || String(a.value).localeCompare(String(b.value)));
                 }
-                all.sort(SNAPSHOT_SORTS[q.sort] || SNAPSHOT_SORTS.model);
-                const total = all.length;
-                return { query: q, total, page, per, pages: Math.max(1, Math.ceil(total / per)), facets, all,
-                         parts: all.slice((page - 1) * per, page * per), source: 'snapshot' };
+                return snapshotLens(q, all, facets, page, per, (id) => snapPart(t, id));
             }
         };
     }
@@ -489,9 +595,14 @@
         el.append(searchRow, pager, total, tree);
         if (o.list) el.append(list);
 
-        let query = { q: '', category: '', maker: '', title: '', filters: {}, sort: 'model' };
+        /* the lens (ROAD-3573) is part of the query: its view and the ids pinned for Compare —
+           so every lens shows the same filtered result */
+        let query = { q: '', category: '', maker: '', title: '', filters: {}, sort: o.sort || 'model',
+                      view: o.view || 'blocks', ids: o.ids || [] };
         let page = 1;
         let last = null;
+        /* the lens page (apk-bim-lens-page.js) listens here: each page drawn, each query asked */
+        const listeners = { results: [], state: [] };
 
         const draw = (r) => {
             last = r;
@@ -503,7 +614,7 @@
                 list.innerHTML = '';
                 for (const part of r.parts) {
                     const row = make('div', `abl-row${part.stage === 'seeded' ? ' is-seeded' : ''}`);
-                    const ports = (part.ports || []).reduce((n, p) => n + Math.max(1, Number(p.count) || 1), 0);
+                    const ports = part.ports_total != null ? part.ports_total : (part.ports || []).reduce((n, p) => n + Math.max(1, Number(p.count) || 1), 0);
                     row.append(make('div', 'abl-row-name', label(part)),
                                make('div', 'abl-row-sub', `${part.manufacturer || part.maker} · ${part.model || ''} · ${ports} port${ports === 1 ? '' : 's'}`));
                     row.title = part.id;
@@ -512,21 +623,39 @@
                 }
             }
             if (o.onResults) o.onResults(Object.assign({ title: query.title }, r));
+            for (const fn of listeners.results) fn(Object.assign({ title: query.title }, r));
         };
         const run = async () => {
             where.textContent = '…';
             try {
                 const r = await src.search({ q: query.q, category: query.category, maker: query.maker, page, per: o.per,
-                                            filters: query.filters, sort: query.sort });
+                                            filters: query.filters, sort: query.sort, view: query.view, ids: query.ids });
                 if (r) draw(r);                     // null: superseded by a newer query
+                if (r) for (const fn of listeners.state) fn(state());
             } catch (err) {
                 where.textContent = `the library did not answer (${err.message})`;
             }
         };
         rerun = () => { if (last) run(); };
+        const state = () => ({ q: query.q, category: query.category, maker: query.maker, title: query.title, filters: query.filters,
+                               sort: query.sort, view: query.view, ids: query.ids, page, per: o.per });
         const choose = (q) => {
-            query = Object.assign({ q: '', category: '', maker: '', title: '', filters: query.filters || {}, sort: query.sort || 'model' }, q);
-            page = 1;
+            query = Object.assign({ q: '', category: '', maker: '', title: '', filters: query.filters || {}, sort: query.sort || 'model',
+                                    view: query.view, ids: query.ids }, q);
+            delete query.page;
+            delete query.per;
+            page = Math.max(1, Number(q && q.page) || 1);
+            if (q && q.per) o.per = Number(q.per) || o.per;
+            search.value = query.q || '';
+            badge();
+            return run();
+        };
+        /* a lens changed: the same query, shown another way (page kept unless given) */
+        const lens = (patch) => {
+            const p = Object.assign({}, patch || {});
+            if (p.per) { o.per = Number(p.per) || o.per; delete p.per; }
+            if (p.page) { page = Math.max(1, Number(p.page) || 1); delete p.page; } else if (p.view || p.sort) page = 1;
+            query = Object.assign({}, query, p);
             return run();
         };
         const drawer = filterDrawer(doc, {
@@ -589,7 +718,9 @@
             throw err;
         });
 
-        return { ready, choose, drawer, search: (q) => { search.value = q; typed(); }, get source() { return src.kind; }, get last() { return last; } };
+        return { ready, choose, lens, state, drawer, data: src, on: (type, fn) => { listeners[type].push(fn); }, search: (q) => { search.value = q; typed(); },
+                 goto: (n) => { if (last) { page = Math.max(1, Math.min(n, last.pages)); return run(); } return null; },
+                 get source() { return src.kind; }, get last() { return last; } };
     }
 
     root.APKBimLibrary = { mount, source, schematic, blockSize, label, LAYOUT };

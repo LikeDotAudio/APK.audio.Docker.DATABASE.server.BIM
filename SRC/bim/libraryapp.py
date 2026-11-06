@@ -16,6 +16,9 @@ but also completely stand alone". So the container serves, on APK_BIM_LIBRARY_PO
                                         one page and every facet's counts, searched here
     GET  /api/bim/search.csv?…          the whole filtered result as CSV (the drawer's download)
     GET  /api/bim/tree                  category › maker with counts
+    GET  /api/bim/search?…&view=<lens>&ids=a,b   the same search shaped for a lens — table,
+                                        cards, connectors, rack, compare, quality — with its
+                                        aggregates over the whole result (lenses.py, ROAD-3573)
     GET  /api/bim/parts/<maker>/<model>[.svg|.json]   a part's views
     GET  /api/bim/health
     GET  /library/picker.js             THE PICKER LOADER (ROAD-3575): APKLibrary.pick() → [{bim, ref}],
@@ -54,12 +57,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from . import lenses
 from . import part as P
 from . import render
 
 UI_DIR = Path(__file__).resolve().parent / "ui"
 APP_FILES = {"apk-bim-library.js": "text/javascript; charset=utf-8",
              "apk-bim-library.css": "text/css; charset=utf-8",
+             "apk-bim-lenses.js": "text/javascript; charset=utf-8",          # the lenses (ROAD-3573)
+             "apk-bim-lens-page.js": "text/javascript; charset=utf-8",       # lens bar, URL state, theme
              "library.html": "text/html; charset=utf-8",
              "picker.js": "text/javascript; charset=utf-8"}
 APP_SOURCE = {"picker.js": "library-picker.js"}     # served name → file in ui/
@@ -83,11 +89,17 @@ def filters_of(q):
 
 
 def search_body(lib, q):
-    """One page, with every facet's counts — the one search GET /api/bim/search and the socket share."""
+    """One page, with every facet's counts, shaped for a lens (lenses.py: view=, ids=)
+    — the one search GET /api/bim/search (8150 and 8160) and the socket share."""
     stages = tuple(v for v in str(q.get("stage") or ",".join(P.LIBRARY_STAGES)).split(",") if v)
-    body = lib.library_search(str(q.get("q") or ""), q.get("category") or None, q.get("maker") or None,
-                              stages, int(q.get("page") or 1), int(q.get("per") or 60),
-                              str(q.get("sort") or "model"), filters_of(q))
+    f = filters_of(q)
+    for key in ("category", "maker"):
+        if q.get(key):
+            f.setdefault(key, set()).add(q[key])
+    ids = q.get("ids")
+    ids = [x for x in (ids if isinstance(ids, list) else str(ids or "").split(",")) if x]
+    body = lenses.search(lib, str(q.get("q") or ""), f, stages, int(q.get("page") or 1), int(q.get("per") or 60),
+                         str(q.get("sort") or "model"), str(q.get("view") or "blocks"), ids)
     return with_refs(lib, body)
 
 

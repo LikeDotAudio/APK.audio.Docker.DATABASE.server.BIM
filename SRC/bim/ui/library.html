@@ -24,6 +24,11 @@
      the library snapshot (OS/system/bim/library/), where it finds no API and reads the
      snapshot files beside it instead. One codebase for all of it.
 
+     LENSES (browse mode, ROAD-3573): ?lens=part|blocks|table|cards|connectors|rack|compare|
+     quality|2d|3d|4d|analyzer  ?page=  ?pins=a,b — the URL is the state (apk-bim-lens-page.js).
+     THEME: dark by default; a host passes
+     ?theme=dark|light&tokens=<JSON> or posts {type: 'theme', theme, tokens}.
+
      ?api=<base>  ?socket=<ws url>  ?snapshot=<dir>  ?mode=browse|pick|sheet  ?k=<units per mm>
      ?multiple=1 (pick: keep picking)  ?q= ?category= ?maker= ?sort= ?f_<facet>=a,b (where it opens) -->
 <html lang="en">
@@ -43,6 +48,8 @@
   <div class="abl-part"><p class="abl-empty">Choose a category or a maker on the left, or search; then a part.</p></div>
 </div>
 <script src="apk-bim-library.js"></script>
+<script src="apk-bim-lenses.js"></script>
+<script src="apk-bim-lens-page.js"></script>
 <script src="picker.js"></script>
 <script>
   (function () {
@@ -136,6 +143,8 @@
       e.dataTransfer.setData(APKLibrary.MIME, APKLibrary.dragPayload(item));
       e.dataTransfer.setData('text/plain', part.id);
     });
+    /* THE LENSES (ROAD-3573): browse mode — sheet and pick stay one list (apk-bim-lens-page.js) */
+    if (mode === 'browse' && window.APKBimLensPage) APKBimLensPage.attach(browser, { api: api, snapshot: snapshot, show: show });
     browser.ready.then(function () {
       document.querySelector('.abl-via').textContent = browser.source === 'snapshot' ? 'offline snapshot' : 'live';
       tell({ type: 'ready', source: browser.source });

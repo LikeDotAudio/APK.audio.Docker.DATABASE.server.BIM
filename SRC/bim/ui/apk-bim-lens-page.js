@@ -1,0 +1,224 @@
+// Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+// MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+/* THE LIBRARY PAGE'S LENS BAR, URL AND THEME (ROAD-3573) — library.html's half
+   that is not the browser.
+
+   THE LENS BAR. One row over the page: 📄 Part · 🧱 Blocks · 📋 Table · 🗂 Cards ·
+   🔌 Connectors · 🗄 Rack · ↔ Compare · 🧪 Data quality, then the slots
+   🌐 2D · 🧊 3D · 🪐 4D · 🔬 Analyzer (apk-bim-lenses.js). A lens re-asks the SAME query
+   (browser.lens: view, per) and draws the answer in the right pane; a part clicked in a
+   lens opens in the part pane over it.
+
+   THE URL IS THE STATE. Every query asked is written back with history.replaceState:
+   ?lens= ?q= ?category= ?maker= ?sort= ?f_<facet>=a,b ?page= ?pins=a,b — so
+   a lens can be bookmarked, reloaded and sent, and library.html opens where it says.
+
+   THE THEME (the owner, 2026-11-06: embedded on apk.audio it rendered WHITE inside the
+   dark OS). The app is DARK by default, whatever the viewer's system prefers. A host
+   makes it follow its own theme two ways: ?theme=dark|light&tokens=<JSON> on the URL
+   (no flash), and live with postMessage {protocol: 'apk.bim.library@1', type: 'theme',
+   theme, tokens} — tokens {bg, panel, raise, line, text, dim, accent, accentInk}.
+
+   A classic script: sets globalThis.APKBimLensPage. */
+(function (root) {
+    'use strict';
+
+    const doc = root.document;
+    const TOKENS = { bg: '--abl-bg', panel: '--abl-panel', raise: '--abl-raise', line: '--abl-line', text: '--abl-text',
+                     dim: '--abl-dim', accent: '--abl-accent', accentInk: '--abl-accent-ink' };
+    const KEEP = /^(api|socket|snapshot|mode|theme|tokens|k|cad|multiple|viewer_.+)$/;
+
+    /* --------------------------------------------------------------- theme */
+    function theme(name, tokens) {
+        if (!doc) return;
+        const el = doc.documentElement;
+        el.dataset.theme = name === 'light' ? 'light' : 'dark';
+        let t = tokens;
+        if (typeof t === 'string') { try { t = JSON.parse(t); } catch (err) { t = null; } }
+        for (const [k, css] of Object.entries(TOKENS)) {
+            const v = t && t[k];
+            if (v && /^[#a-z0-9(),.%\s-]{1,64}$/i.test(String(v))) el.style.setProperty(css, String(v)); else el.style.removeProperty(css);
+        }
+    }
+    if (doc && root.location) {
+        const p = new URLSearchParams(root.location.search);
+        theme(p.get('theme') || 'dark', p.get('tokens'));
+        root.addEventListener('message', (e) => {
+            const m = e.data;
+            if (m && m.protocol === 'apk.bim.library@1' && m.type === 'theme' && e.source === root.parent) theme(m.theme, m.tokens);
+        });
+    }
+
+    /* --------------------------------------------------------------- attach */
+    function attach(browser, opts) {
+        const L = root.APKBimLenses;
+        const params = new URLSearchParams(root.location.search);
+        const page = doc.querySelector('.abl-page');
+        const partPane = doc.querySelector('.abl-part');
+        const lensPane = doc.createElement('div');
+        lensPane.className = 'abl-lens';
+        lensPane.hidden = true;
+        page.appendChild(lensPane);
+        const bar = doc.createElement('nav');
+        bar.className = 'abl-lensbar';
+        bar.setAttribute('aria-label', 'Lenses');
+        bar.innerHTML = L.LENSES.map((l) => `<button type="button" class="abl-lens-btn${l.slot ? ' is-slot' : ''}" data-lens="${l.id}" title="${L.esc(l.hint)}">${l.icon} <span>${L.esc(l.name)}</span></button>`).join('')
+            + '<span class="abl-lens-pins" hidden></span>';
+        page.parentNode.insertBefore(bar, page);
+        doc.body.classList.add('has-lenses');
+
+        let lens = L.byId[params.get('lens')] ? params.get('lens') : 'part';
+        let lensSort = L.byId[lens].sort && params.get('sort') === L.byId[lens].sort ? L.byId[lens].sort : '';
+        let last = null;
+        const viewers = {};
+        params.forEach((v, k) => { if (k.indexOf('viewer_') === 0 && v) viewers[k.slice(7)] = v; });
+        const pinsFrom = (params.get('pins') || '').split(',').filter(Boolean).slice(0, 4);
+
+        const ctx = {
+            api: opts.api, viewers, cad: params.has('cad') ? params.get('cad') : undefined,
+            pinned: pinsFrom,
+            state: () => browser.state(),
+            filters: () => browser.state().filters || {},
+            filterBy: (facet, value) => {
+                const f = JSON.parse(JSON.stringify(browser.state().filters || {}));
+                const set = new Set(f[facet] || []);
+                if (set.has(value)) set.delete(value); else set.add(value);
+                if (set.size) f[facet] = Array.from(set); else delete f[facet];
+                browser.lens({ filters: f, page: 1 });
+            },
+            csv: async () => {
+                const st = browser.state();
+                const text = await browser.data.csv({ q: st.q, category: st.category, maker: st.maker, filters: st.filters, sort: st.sort });
+                const a = doc.createElement('a');
+                a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+                a.download = 'bim-library.csv';
+                doc.body.append(a);
+                a.click();
+                a.remove();
+            },
+            openPart: (id) => openPart(id),
+            unpinAll: () => { ctx.pinned = []; pinsChanged(); },
+        };
+
+        const toast = doc.createElement('div');
+        toast.className = 'abl-toast';
+        doc.body.appendChild(toast);
+        let toastTimer = 0;
+        function note(text) {
+            toast.textContent = text;
+            toast.classList.add('is-on');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.remove('is-on'), 3500);
+        }
+
+        function pinsChanged() {
+            const pins = bar.querySelector('.abl-lens-pins');
+            pins.hidden = !ctx.pinned.length;
+            pins.textContent = `📌 ${ctx.pinned.length} pinned`;
+            if (lens === 'compare') lensQuery(); else draw();
+            writeUrl(browser.state());
+        }
+
+        async function openPart(id) {
+            try {
+                const r = await browser.data.search({ view: 'compare', ids: [id] });
+                const part = r && r.parts && r.parts[0];
+                if (!part) return;
+                opts.show(part);
+                partPane.classList.add('is-over');
+                partPane.hidden = false;
+            } catch (err) { note(`could not open ${id} (${err.message})`); }
+        }
+        const closer = doc.createElement('button');
+        closer.type = 'button';
+        closer.className = 'abl-btn abl-part-close';
+        closer.textContent = '✕';
+        closer.title = 'Back to the lens';
+        closer.onclick = () => { partPane.classList.remove('is-over'); if (lens !== 'part') partPane.hidden = true; };
+
+        /* a lens's view of the shared query */
+        function lensQuery(extra) {
+            const l = L.byId[lens];
+            if (l.slot || lens === 'part') {
+                const st = browser.state();
+                const back = lensSort && st.sort === lensSort ? { sort: 'model' } : {};
+                lensSort = '';
+                return browser.lens(Object.assign({ view: 'blocks', per: 50 }, back, extra));
+            }
+            const patch = Object.assign({ view: l.view, per: l.per }, extra);
+            if (lens === 'compare') patch.ids = ctx.pinned.slice(0, 4);
+            /* a lens's own order (Rack by RU) is applied over the plain
+               default only, and handed back when the lens is left */
+            const st = browser.state();
+            if (lensSort && st.sort === lensSort && l.sort !== lensSort) patch.sort = 'model';
+            lensSort = '';
+            if (l.sort && (!st.sort || st.sort === 'model' || st.sort === patch.sort)) { patch.sort = l.sort; lensSort = l.sort; }
+            return browser.lens(patch);
+        }
+        function setLens(id, ask) {
+            lens = L.byId[id] ? id : 'part';
+            bar.querySelectorAll('.abl-lens-btn').forEach((b) => b.classList.toggle('is-on', b.dataset.lens === lens));
+            const isPart = lens === 'part';
+            lensPane.hidden = isPart;
+            partPane.hidden = !isPart;
+            partPane.classList.remove('is-over');
+            if (!isPart && !partPane.contains(closer)) partPane.prepend(closer);
+            if (isPart && closer.parentNode) closer.remove();
+            doc.body.dataset.lens = lens;
+            if (ask !== false) lensQuery();
+        }
+        bar.addEventListener('click', (e) => {
+            const b = e.target.closest('.abl-lens-btn');
+            if (b) setLens(b.dataset.lens);
+        });
+        lensPane.addEventListener('click', (e) => {
+            const pin = e.target.closest('[data-pin]');
+            if (pin) {
+                e.stopPropagation();
+                const id = pin.dataset.pin;
+                ctx.pinned = ctx.pinned.includes(id) ? ctx.pinned.filter((x) => x !== id) : ctx.pinned.concat(id).slice(-4);
+                pinsChanged();
+                return;
+            }
+            if (e.target.closest('button, a, input, [data-connector], [data-maker]')) return;
+            const row = e.target.closest('[data-part]');
+            if (row) openPart(row.dataset.part);
+        });
+
+        async function draw() {
+            if (!last || lens === 'part') return;
+            L.render(lensPane, lens, last, ctx);
+        }
+
+        function writeUrl(st) {
+            if (!root.history || !root.history.replaceState) return;
+            const p = new URLSearchParams();
+            params.forEach((v, k) => { if (KEEP.test(k)) p.set(k, v); });
+            if (lens !== 'part') p.set('lens', lens);
+            for (const k of ['q', 'category', 'maker']) if (st[k]) p.set(k, st[k]);
+            if (st.sort && st.sort !== 'model') p.set('sort', st.sort);
+            for (const [f, vals] of Object.entries(st.filters || {})) if (vals && vals.length) p.set(`f_${f}`, vals.join(','));
+            if (st.page > 1) p.set('page', String(st.page));
+            if (ctx.pinned.length) p.set('pins', ctx.pinned.join(','));
+            const qs = p.toString();
+            root.history.replaceState(null, '', `${root.location.pathname}${qs ? `?${qs}` : ''}`);
+        }
+
+        browser.on('results', (r) => {
+            last = r;
+            draw();
+        });
+        browser.on('state', writeUrl);
+
+        setLens(lens, false);
+        if (ctx.pinned.length) pinsChanged();
+        browser.ready.then(() => {
+            const patch = {};
+            if (Number(params.get('page')) > 1) patch.page = Number(params.get('page'));
+            lensQuery(patch);
+        }).catch(() => {});
+        return { setLens, ctx, get lens() { return lens; } };
+    }
+
+    root.APKBimLensPage = { attach, theme };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
