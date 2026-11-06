@@ -117,9 +117,10 @@ models better.
 - The **`Pset_` prefix is reserved for buildingSMART's own sets**. ISO 16739 says custom sets must not use it.
   Ours is already `Pset_APK_*`, which should also become `APK_*` (for example `APK_AVDevice`). This is
   finding 7.
-- `IfcProxy` is deprecated in IFC4. Use `IfcBuildingElementProxy`. `IfcFlowTerminal` is abstract, so the
-  set should apply to the concrete entities `ifc.py` already emits (`IfcAudioVisualAppliance`,
-  `IfcCommunicationsAppliance`, …).
+- `IfcProxy` is for objects with no meaning at all. A physical device with no better class is an
+  `IfcBuildingElementProxy`. `IfcFlowTerminal` can be instantiated in IFC4, but IFC4 expects the typed
+  subtypes. The set should therefore apply to the concrete entities `ifc.py` already emits
+  (`IfcAudioVisualAppliance`, `IfcCommunicationsAppliance`, …), which a viewer can classify.
 - The STEP sample uses value types that don't exist. `IFCVALUEMASS`, `IFCVALUEINTEGER`, `IFCVALUEMPOWER`
   and `IFCVALUETEXT` should be `IFCMASSMEASURE`, `IFCINTEGER`, `IFCPOWERMEASURE` and `IFCTEXT`. The GlobalIds
   `'a1b2…'` and `'rel_device_props'` aren't valid either. A GlobalId is 22 characters of IFC base64, as
@@ -155,7 +156,8 @@ These came up while checking the notes against the schema:
 
 - Port-to-port connectivity is **`IfcRelConnectsPorts`**. There is no `IfcRelConnectsPortToPort`.
   `IfcRelFlowControlElements` links a sensor or controller to the element it controls. It does not wire ports.
-- In IFC4, `IfcFlowTerminal` / `IfcFlowController` / `IfcFlowSegment` are abstract supertypes. Files
+- In IFC4, `IfcFlowTerminal` / `IfcFlowController` / `IfcFlowSegment` are generic supertypes. They are not
+  abstract (checked in the schema; an earlier draft of this page said they were), but IFC4 files are meant to
   use the concrete subtypes (`IfcLightFixture`, `IfcOutlet`, `IfcSwitchingDevice`, `IfcProtectiveDevice`,
   `IfcCableCarrierSegment`, `IfcCableSegment`, `IfcTransformer`, `IfcElectricGenerator`), as `ifc.py` already does.
 - `Pset_ElectricalCircuit` and `Pset_CableCarrierSegmentOccurrence` **do not exist in IFC4** (verified).
@@ -171,8 +173,51 @@ These came up while checking the notes against the schema:
 - BCF (BIM Collaboration Format) is for issues and clashes between tools. It doesn't apply to a device
   library yet. It would matter once CAD rooms are exchanged with outside MEP or structural models.
 
+## Worked example: every input and output of an AV device as IFC4 ports
+
+The pasted DSP example has the right idea: one `IfcDistributionPort` per terminal, `FlowDirection` for
+in/out, and `IfcRelConnectsPorts` for the cable. That is already the model `ifc.py` writes. Its STEP has
+errors, though. Each one below was checked against IfcOpenShell's IFC4 schema:
+
+| In the example | IFC4 says |
+|---|---|
+| `SINKANDSOURCE` | the enum value is **`SOURCEANDSINK`** (`IfcFlowDirectionEnum`: SOURCE, SINK, SOURCEANDSINK, NOTDEFINED) |
+| SystemType `.AUDIO.`, `.POWER.` | not values. Use **`AUDIOVISUAL`** (or `ELECTROACOUSTIC` for PA/voice alarm), **`ELECTRICAL`**, `DATA`, `CONTROL`, `COMMUNICATION`, `SIGNAL`, and **`EARTHING`** for a ground terminal |
+| PredefinedType left `$` | `IfcDistributionPortTypeEnum` is CABLE / CABLECARRIER / DUCT / PIPE. A wired AV terminal is **`CABLE`** |
+| ports joined to the device by `IFCRELCONNECTSPORTTOELEMENT` | IFC4 **nests** a device's ports with `IfcRelNests`, which is what `ifc.py` does. `IfcRelConnectsPortToElement` is the IFC2x3 way |
+| GlobalIds `'port_audio_in_01'`, `'8f4e2b10-…'` | must be 22-character IFC base64 (`ifc.guid()`, deterministic per part + role) |
+| a hand-placed `#300` placement on every port | optional. Leave it `$` unless the port is drawn |
+
+The same DSP run through `ifc.build()` today validates with **0 errors** (IfcOpenShell `validate`, IFC4).
+So does `keithley/2400`, with 16 ports:
+
+```text
+#15=IFCAUDIOVISUALAPPLIANCE('1_HmrJZbrLqOP3ECUNxzDV',#5,'Example DSP 8x4',$,'DSP',#12,$,'DSP 8x4',.USERDEFINED.);
+#27=IFCDISTRIBUTIONPORT('2xP774EHPTQv1p62p$k85Q',#5,'MIC/LINE IN','balanced mic/line','audio',$,$,.SINK.,.CABLE.,.AUDIOVISUAL.);
+#34=IFCDISTRIBUTIONPORT('3arZmNet1JhBWoh4qhFQ0o',#5,'AMP OUT',$,'audio',$,$,.SOURCE.,.CABLE.,.AUDIOVISUAL.);
+#41=IFCDISTRIBUTIONPORT('3kXRwRlZTI4vwWMODGyGmY',#5,'DANTE PRI',$,'network',$,$,.SOURCEANDSINK.,.CABLE.,.DATA.);
+#48=IFCDISTRIBUTIONPORT('2LZL6$LDXPcAnrKKb_mYpk',#5,'RS-232',$,'control',$,$,.SOURCEANDSINK.,.CABLE.,.CONTROL.);
+#55=IFCDISTRIBUTIONPORT('3nlmpZTnTTaxQUcG8xo9KI',#5,'AC IN',$,'power',$,$,.SINK.,.CABLE.,.ELECTRICAL.);
+#62=IFCRELNESTS('3c2MaMN8DJWgOETbUQayvL',#5,'Terminals',$,#15,(#27,#34,#41,#48,#55));
+```
+
+The example does expose two real gaps in our export:
+
+8. **`count` collapses terminals.** "MIC/LINE IN ×8" becomes *one* port with `Count = 8` in
+   `Pset_APK_Terminal`, so a cable can't land on input 3. Across the library, 4,139 ports carry
+   `count > 1` and hide **113,950 terminals** (audio 43,838, signal 42,871, video 22,901, network 2,224).
+   The export should expand them into `IN 1 … IN 8`, each with its own port and GlobalId (role
+   `port/<i>/<n>`), using the part's `labels` where it has them. That is what lets `IfcRelConnectsPorts`
+   (finding 6) trace a signal from source to speaker.
+9. **Direction and system come from data that is sometimes wrong.** In `keithley/2400` every terminal,
+   including the sense inputs and `CHASSIS GND`, is `side: output`. Chassis ground also exports as an
+   ELECTRICAL source. Ground terminals should map to `EARTHING` (and `SOURCEANDSINK`). A check in
+   `problems()` should flag parts whose terminals are all one side. The per-port `ConnectionType` /
+   `ConnectionGender` (finding 4) should also be filled, so a tool can flag a male-to-male or an
+   output-into-output patch before site.
+
 ## Suggested next step
 
 File one roadmap item: *"IFC export speaks the ISO names for electrical data"*. Scope it to findings 1–5
-in `ifc.py` plus the connector list in `contracts`, with a test that runs the export through IfcOpenShell
-validation. Make finding 6 (rig/bench IFC export) its own item.
+and 7–9 in `ifc.py` plus the connector list in `contracts`, with a test that runs the export through
+IfcOpenShell validation. Make finding 6 (rig/bench IFC export with `IfcRelConnectsPorts`) its own item.
