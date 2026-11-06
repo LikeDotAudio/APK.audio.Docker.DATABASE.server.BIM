@@ -85,6 +85,29 @@ def manifests(parts):
     return out
 
 
+THINGS = {}   # rel path -> parsed thing.json, filled by main()
+
+
+def things(parts):
+    """Each family's thing.json `roles`, from the parts that hold its panel (fold_panels put
+    them there). The parts of one family must agree; the rest of thing.json stays authored."""
+    by_family, out, conflicts = {}, {}, []
+    for p in parts:
+        fam = (p.get("panel") or {}).get("template")
+        if fam and p.get("roles") is not None and not p["id"].startswith("protocol/"):
+            by_family.setdefault(fam, {})[p["id"]] = tuple(p["roles"])
+    for rel, doc in THINGS.items():
+        fam = rel.split("/")[1].split(".", 1)[1]
+        seen = by_family.get(fam) or {}
+        if len(set(seen.values())) > 1:
+            conflicts.append(f"{rel}: the {fam} parts disagree on its roles ({', '.join(sorted(seen))})")
+            continue
+        if seen:
+            new = dict(doc, roles=list(next(iter(seen.values()))))
+            out[rel] = text(new)
+    return out, conflicts
+
+
 def wanted(library):
     """{relative path: text} for every file the parts hold, and [conflicts]."""
     parts = []
@@ -120,6 +143,9 @@ def wanted(library):
             body = {"model": model, "family": family, **{v: t for v, t in scpi.items() if v in P.SCPI_VERBS}}
             out[rel] = text(body, flag != "no_trailing_newline")
     out.update(manifests(parts))
+    roles_out, role_conflicts = things(parts)
+    out.update(roles_out)
+    conflicts += role_conflicts
     for rel, by_part in frames_of.items():
         if len(set(by_part.values())) > 1:
             conflicts.append(f"{rel}: the parts disagree on its frames ({', '.join(sorted(by_part))})")
@@ -140,6 +166,9 @@ def main(argv=None):
         if os.path.isfile(path):
             with open(path, encoding="utf-8") as fh:
                 MANIFESTS[os.path.relpath(path, base).replace(os.sep, "/")] = json.load(fh)
+    for path in sorted(glob.glob(os.path.join(a.instruments, "INSTRUMENT.*", "thing.json"))):
+        with open(path, encoding="utf-8") as fh:
+            THINGS[os.path.relpath(path, base).replace(os.sep, "/")] = json.load(fh)
     out, conflicts = wanted(a.library)
     stale, written = [], 0
     for rel, body in sorted(out.items()):
