@@ -82,6 +82,8 @@ SRC/importers/     import_all.py — folds every source into the library (allowl
                    enrich_from_pages.py — fills a stub from its maker's own page (never a reseller, never an edited part)
                    sync_symbols_seeds.py <Seeds> — every Symbols seed a part; fills only gaps, marked stage 'seeded' (AI-enriched, unverified)
                    reclassify_other.py — files 'Other' parts from their own words, ports or maker
+                   fold_panels.py — moves each model's panel frames, .gui, .komand and roles INTO its part
+                   generate_panels.py [--check] — writes the family repos' .gui/.komand/templates FROM the parts
 SRC/library/       THE DATA — its own git repository (one part per file)
 SRC/tests/         python3 -m unittest discover -s SRC/tests
 ```

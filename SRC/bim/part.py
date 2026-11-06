@@ -174,7 +174,11 @@ def normalise(part):
     part["power"] = power
     if not part.get("name"):
         part["name"] = f"{part.get('manufacturer', '')} {part.get('model', '')}".strip()
+    # a panel's frames and a KOMAND set are carried VERBATIM: an empty field in them is the
+    # template's own (a blank label, an empty list) and pruning it would change the panel
+    verbatim = {k: part.pop(k) for k in ("panel", "protocols") if part.get(k)}
     part = prune(part)
+    part.update(verbatim)
     part["stage"] = stage_of(part)  # derived, never trusted from the input
     ordered = {k: part[k] for k in TOP_KEYS if k in part}
     ordered.update({k: v for k, v in part.items() if k not in ordered})
