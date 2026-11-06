@@ -100,6 +100,48 @@ exactly by Pset and property name. `ifc.py` would copy it out verbatim with the 
 old `power.*` keys would be migrated into it by one importer pass. `ext.ifc` (finding 5) would move to
 `ifc.entity` / `ifc.predefined_type` there too.
 
+## The proposed `Pset_AVDeviceExtended`: what to keep and what to change
+
+A custom AV property set is the right instinct: IFC has no standard words for rack units, inrush current,
+idle vs peak heat, or PTP. As drafted, though, it would fail validation and duplicate what the part already
+models better.
+
+**Breaks the standard:**
+- The **`Pset_` prefix is reserved for buildingSMART's own sets**. ISO 16739 says custom sets must not use it.
+  Ours is already `Pset_APK_*`, which should also become `APK_*` (for example `APK_AVDevice`). This is
+  finding 7.
+- `IfcProxy` is deprecated in IFC4. Use `IfcBuildingElementProxy`. `IfcFlowTerminal` is abstract, so the
+  set should apply to the concrete entities `ifc.py` already emits (`IfcAudioVisualAppliance`,
+  `IfcCommunicationsAppliance`, …).
+- The STEP sample uses value types that don't exist. `IFCVALUEMASS`, `IFCVALUEINTEGER`, `IFCVALUEMPOWER`
+  and `IFCVALUETEXT` should be `IFCMASSMEASURE`, `IFCINTEGER`, `IFCPOWERMEASURE` and `IFCTEXT`. The GlobalIds
+  `'a1b2…'` and `'rel_device_props'` aren't valid either. A GlobalId is 22 characters of IFC base64, as
+  `ifc.guid()` makes.
+
+**Duplicates a standard name, so use that name instead:** `UnitWeight` → `GrossWeight` (Qto).
+`MaxCurrentDraw` → `RatedCurrent`. `NominalVoltageRange` (free text) → `RatedVoltage` +
+`NominalFrequencyRange` (typed). `PowerInletType` → the power port's `ConnectionType`.
+
+**Worse than what the part already has:** `AudioInputTypes`, `AudioOutputTypes`, `ControlPorts` and
+`VideoSignalStandard` as text blobs ("8x Balanced via 3.5mm Phoenix"). The part already models every
+terminal as its own `IfcDistributionPort` with connector, side and count. That is countable, wireable and
+traceable, and it's where Euroblock/Phoenix belongs (connector `Phoenix 3.5mm 3-pin` from the closed list
+in finding 4). A tally of connectors is a query over ports, not a property.
+
+**Keep as `APK_AVDevice` (typed), because IFC has no word for these:**
+
+| Property | Type | Part field (new unless noted) |
+|---|---|---|
+| `RackUnits` | IfcInteger | `physical.rack_units` (exists) |
+| `DepthWithCabling` | IfcPositiveLengthMeasure (mm) | `physical.depth_service_mm` |
+| `ThermalDissipationPeak` / `ThermalDissipationIdle` | IfcPowerMeasure (W; BTU/hr is derived, never stored) | `power.heat_peak_w`, `power.heat_idle_w` |
+| `InrushCurrent` | IfcElectricCurrentMeasure | `power.inrush_a` |
+| `RedundantPower` | IfcBoolean | derived: ≥ 2 power `supply` ports |
+| `TransportProtocols` | IfcLabel list | derived from `protocols.speaks` + port `domain: network` |
+| `ClockingSupport` | IfcLabel | derived from `clock` ports + PTP in `protocols` |
+
+`NetworkBandwidthRequirement` should go on the network port (`Pset_DistributionPortTypeCable`), not on the device.
+
 ## Corrections to the pasted IFC notes
 
 These came up while checking the notes against the schema:
