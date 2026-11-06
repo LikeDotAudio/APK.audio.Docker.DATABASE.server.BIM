@@ -293,10 +293,15 @@ class Instances:
                     key = f"mac:{mac}/{m.group(2).lower()}"
                 rec = self.records.get(key) or {"key": key, "first_seen": now, "make": make, "model": model,
                                                 "part": part["id"]}
-                rec.update({"family": pan.get("type"), "protocol": "visa", "resource": res, "serial": serial or None,
+                wire = re.search(r"/Protocols/([^/]+)/", str(pan.get("write_topic") or res or "") + "/")
+                rec.update({"family": pan.get("type"), "protocol": wire.group(1) if wire else "visa",
+                            "resource": res, "serial": serial or None,
                             "name": rec.get("name") or f"{make} {model}".strip()})
                 self.records[key] = rec
             rec = self.records[key]
+            wire = re.search(r"/Protocols/([^/]+)/", str(pan.get("write_topic") or "") + "/")
+            if wire and rec.get("sighted_by") == "panel":
+                rec["protocol"] = wire.group(1)   # a Cast box is not VISA (the first pass said so)
             seen.add(key)
             rec["last_seen"] = max(now, rec.get("last_seen") or 0)
             rec["died_at"] = None

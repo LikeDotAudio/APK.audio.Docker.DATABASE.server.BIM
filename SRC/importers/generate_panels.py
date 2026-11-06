@@ -38,13 +38,60 @@ def text(obj, newline=True):
     return json.dumps(obj, indent=2, ensure_ascii=False) + ("\n" if newline else "")
 
 
+def fold(model):
+    return "".join(ch for ch in str(model or "").lower() if ch.isalnum())
+
+
+MANIFESTS = {}   # rel path -> parsed manifest, filled by main() from the tree
+
+
+def manifests(parts):
+    """Each manifest family entry's `bim` key — the part a presented panel names in its device
+    section (owner ruling 2026-11-05): {"part": "protocol/<f>"} for a plugin family, and
+    {"models": {folded model: part id}} for the models whose parts hold or speak it. Only that
+    key is BIM's; the rest of the manifest stays authored."""
+    by_template, by_protocol = {}, {}
+    for p in parts:
+        panel = p.get("panel") or {}
+        if panel.get("template") and not p["id"].startswith("protocol/"):
+            models = by_template.setdefault(panel["template"], {})
+            for m in [p.get("model")] + list(p.get("model_aka") or []) + list((panel.get("variants") or {}).keys()):
+                models.setdefault(fold(m), p["id"])
+        for sp in (p.get("protocols") or {}).get("speaks") or []:
+            models = by_protocol.setdefault(sp["part"], {})
+            for m in [p.get("model")] + list(p.get("model_aka") or []):
+                models.setdefault(fold(m), p["id"])
+    protocol_parts = {p["id"]: p for p in parts if p["id"].startswith("protocol/")}
+    out = {}
+    for rel, doc in MANIFESTS.items():
+        new = json.loads(json.dumps(doc))
+        for family, entry in new.items():
+            if family.startswith("_") or not isinstance(entry, dict):
+                continue
+            bim = {}
+            pid = "protocol/" + "".join(ch if ch.isalnum() else "-" for ch in family.lower()).strip("-")
+            if rel.startswith("PLUGINS/") and pid in protocol_parts:
+                bim["part"] = pid
+                models = by_protocol.get(pid) or {}
+            else:
+                models = by_template.get(family) or {}
+            if models:
+                bim["models"] = dict(sorted(models.items()))
+            if bim:
+                entry["bim"] = bim
+            else:
+                entry.pop("bim", None)
+        out[rel] = text(new)
+    return out
+
+
 def wanted(library):
     """{relative path: text} for every file the parts hold, and [conflicts]."""
     parts = []
     for path in sorted(glob.glob(os.path.join(library, "*", "*.bim.json"))):
         with open(path, encoding="utf-8") as fh:
             p = json.load(fh)
-        if p.get("panel") or (p.get("protocols") or {}).get("scpi"):
+        if p.get("panel") or (p.get("protocols") or {}).get("scpi") or (p.get("protocols") or {}).get("speaks"):
             parts.append(p)
     out, frames_of, conflicts = {}, defaultdict(dict), []
     for p in parts:
@@ -72,6 +119,7 @@ def wanted(library):
             family = os.path.basename(os.path.dirname(os.path.dirname(rel))).split(".", 1)[-1]
             body = {"model": model, "family": family, **{v: t for v, t in scpi.items() if v in P.SCPI_VERBS}}
             out[rel] = text(body, flag != "no_trailing_newline")
+    out.update(manifests(parts))
     for rel, by_part in frames_of.items():
         if len(set(by_part.values())) > 1:
             conflicts.append(f"{rel}: the parts disagree on its frames ({', '.join(sorted(by_part))})")
@@ -85,8 +133,14 @@ def main(argv=None):
     ap.add_argument("--library", default=LIBRARY)
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
+    base = os.path.dirname(os.path.abspath(a.instruments))   # origins read "INSTRUMENTS/…" and "PLUGINS/…"
+    plugins = os.path.join(base, "PLUGINS")
+    for path in [os.path.join(a.instruments, "manifest.json")] + sorted(
+            glob.glob(os.path.join(plugins, "PLUGIN.*", "SRC", "**", "gui", "manifest.json"), recursive=True)):
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as fh:
+                MANIFESTS[os.path.relpath(path, base).replace(os.sep, "/")] = json.load(fh)
     out, conflicts = wanted(a.library)
-    base = os.path.dirname(os.path.abspath(a.instruments))   # origins read "INSTRUMENTS/INSTRUMENT.<F>/…"
     stale, written = [], 0
     for rel, body in sorted(out.items()):
         path = os.path.join(base, rel)
@@ -103,7 +157,16 @@ def main(argv=None):
     present = {os.path.relpath(f, base).replace(os.sep, "/") for pat in
                ("INSTRUMENT.*/*/*.gui", "INSTRUMENT.*/*/*.komand", "INSTRUMENT.*/gui/*.json")
                for f in glob.glob(os.path.join(a.instruments, pat))}
+    # each plugin family's template, gui/<family>/<family>.json
+    for manifest in glob.glob(os.path.join(plugins, "PLUGIN.*", "SRC", "**", "gui", "manifest.json"), recursive=True):
+        with open(manifest, encoding="utf-8") as fh:
+            for family in json.load(fh):
+                f = os.path.join(os.path.dirname(manifest), family, f"{family}.json")
+                if not family.startswith("_") and os.path.isfile(f):
+                    present.add(os.path.relpath(f, base).replace(os.sep, "/"))
     def is_panel_file(r):
+        if r.startswith("PLUGINS/"):
+            return True
         family = r.split("/")[1].split(".", 1)[1]
         return r.endswith((".gui", ".komand")) or r.endswith((f"/gui/{family}.json", f"/gui/{family}_N.json"))
     no_box = set()   # a model its family says has no box (thing.json no_box) has no part: its files stay authored

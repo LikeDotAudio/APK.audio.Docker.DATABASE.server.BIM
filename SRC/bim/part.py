@@ -28,7 +28,8 @@ the path IS the id and no index can disagree with the disk.
       "ext": {"patch_panel": {...}, "microphone": {...}, "ifc": {...}},
       "aka": [...], "sources": [...], "note": "...",
       "panel": {"template", "frames": {file: frames}, "descriptor", "origin", "hash"},
-      "protocols": {"scpi": {"set", "do", "rig", "nab", "hash"}, "verbs": [...], "bus": {"reads", "writes"}},
+      "protocols": {"scpi": {"set", "do", "rig", "nab", "hash"}, "verbs": [...], "bus": {"reads", "writes"},
+                    "speaks": [{"kind": "protocol", "part": "protocol/<type>"}]},   # a protocol part holds the shared panel
       "roles": ["inputs" | "metering" | "monitoring" | "source"]
     }
 
@@ -213,6 +214,9 @@ def problems(part):
             out.append("protocols.scpi.hash is not the hash of its verb tables")
         elif any(not isinstance(v, str) or not v for v in protocols.get("verbs") or []):
             out.append("protocols.verbs are verb names")
+        elif any(not isinstance(x, dict) or x.get("kind") != "protocol" or not re.fullmatch(r"protocol/[a-z0-9-]+", str(x.get("part") or ""))
+                 for x in protocols.get("speaks") or []):
+            out.append('protocols.speaks names protocol parts: {"kind": "protocol", "part": "protocol/<type>"}')
     for role in part.get("roles") or []:
         if role not in ROLES:
             out.append(f"roles must be among {', '.join(ROLES)}")

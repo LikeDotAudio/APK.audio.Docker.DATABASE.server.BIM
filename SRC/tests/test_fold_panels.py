@@ -76,5 +76,30 @@ class FoldAndGenerate(unittest.TestCase):
         self.assertNotIn("INSTRUMENTS/INSTRUMENT.Generator/gui/Generator.json", out)
 
 
+    def test_one_part_per_protocol_and_the_manifest_names_parts(self):
+        plugins = Path(self.tmp.name) / "PLUGINS"
+        gui = plugins / "PLUGIN.SAP" / "SRC" / "gui"
+        write(gui / "manifest.json", {"sap": {"tree": "7_Device_Consoles"}})
+        write(gui / "sap" / "sap.json", {"Console": {"blocks": {"I": {"fields": {
+            "name": {"device_state": "name"}, "mute": {"device_control": "Mute"}}}}}})
+        seed = Path(self.tmp.name) / "seed.json"
+        seed.write_text(json.dumps({"instances": [{"part": "keysight/33220a", "terminals": [
+            {"point": "sap/APK.audio_System_Protocols_sap_Device_x_Desk/239.1.1.1_5004"}]}]}))
+        F.fold_protocols(str(plugins), str(self.lib), seed=str(seed))
+        proto = json.loads((self.lib / "protocol" / "sap.bim.json").read_text())
+        self.assertEqual(P.problems(proto), [])
+        self.assertEqual(proto["protocols"], {"verbs": ["Mute"], "bus": {"reads": ["name"], "writes": ["Control/Mute"]}})
+        speaker = json.loads((self.lib / "keysight" / "33220a.bim.json").read_text())
+        self.assertEqual(speaker["protocols"]["speaks"], [{"kind": "protocol", "part": "protocol/sap"}])
+        again = F.fold_protocols(str(plugins), str(self.lib), seed=str(seed))[0]
+        self.assertEqual((again.get("folded", 0), again.get("created", 0)), (0, 0))   # idempotent
+        G.MANIFESTS.clear()
+        G.main(["--instruments", str(self.inst), "--library", str(self.lib)])
+        bim = json.loads((gui / "manifest.json").read_text())["sap"]["bim"]
+        self.assertEqual(bim, {"part": "protocol/sap", "models": {"33220a": "keysight/33220a", "33220b": "keysight/33220a"}})
+        self.assertEqual(json.loads((gui / "sap" / "sap.json").read_text())["Console"]["blocks"]["I"]["fields"]["mute"],
+                         {"device_control": "Mute"})
+
+
 if __name__ == "__main__":
     unittest.main()
