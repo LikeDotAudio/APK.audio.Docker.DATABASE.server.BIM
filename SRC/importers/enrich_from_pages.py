@@ -1,0 +1,420 @@
+#!/usr/bin/env python3
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+"""Enrich stub parts from their OWN MAKER'S page — never a guess, never a reseller.
+
+    python3 SRC/importers/enrich_from_pages.py --dry-run          # fetch, report, write nothing
+    python3 SRC/importers/enrich_from_pages.py --limit 200        # the first 200 in priority order
+    python3 SRC/importers/enrich_from_pages.py --used <url|file>  # bench/BOM ids first (repeatable)
+
+A stub is a part with a make, a model and a description and nothing else
+(`stage: stub`, see bim/part.py). This reads each stub's linked pages
+(`media.product_page`, then `media.manuals[].url`) and keeps ONLY those served
+from the maker's own host: the host must carry one of the maker's own words
+(its slug, its name, its aka, or a host of its `_maker.json` portal links). A
+reseller (B&H, Full Compass, a KVM shop) is never read: its spec table is not
+the maker's word.
+
+From a maker page it takes only what the page STATES, labelled:
+
+    physical   width/height/depth (labelled W/H/D, or a "W x H x D" line that
+               names its own order), weight, rack units ("1RU", "2 U")
+    power      watts from a "power consumption" / "power draw" line
+    ports      "<n> x <connector>" in a line labelled inputs/outputs/connectors/I/O
+
+An unlabelled "100 x 200 x 300" is skipped: the order is a guess. Each part it
+changes gets `sources += ["maker-page"]` and a `note` naming the page and the
+day, so a reader can check every number against its source.
+
+NEVER OVERWRITTEN: a part a person saved (sources has "edited" or
+"device-editor") or that is already declared is not touched; and on a stub only
+ABSENT fields are filled (part.merge — the stub wins every field it has).
+
+ORDER: the parts something uses come first — the ids found at each `--used`
+(the bench's /api/bim/instances, or a file of ids / any JSON holding part ids),
+then the rest by the size of their maker (most parts first).
+
+Pages are cached under --cache (default: a folder in the system temp dir), so a
+second run is offline for every page the first one read. Standard library only.
+"""
+import argparse
+import concurrent.futures
+import datetime
+import glob
+import html
+import json
+import os
+import re
+import sys
+import tempfile
+import urllib.request
+from collections import Counter
+from hashlib import sha1
+from urllib.parse import urlparse
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+from bim.part import dumps, merge, normalise, num  # noqa: E402
+
+LIBRARY = os.environ.get("APK_BIM_LIBRARY") or os.path.join(HERE, "..", "library")
+PROTECTED = ("edited", "device-editor")
+SOURCE = "maker-page"
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36 APK.audio-BIM-enricher"
+
+# Words a host carries that say nothing about who owns it.
+HOST_NOISE = {"www", "com", "net", "org", "co", "uk", "de", "fr", "jp", "us", "eu", "io", "audio", "pro",
+              "shop", "store", "support", "docs", "media", "cdn", "global", "en", "inc", "the"}
+# Words a maker name carries that say nothing about which maker it is.
+NAME_NOISE = {"audio", "video", "pro", "systems", "system", "technologies", "technology", "inc", "ltd", "llc",
+              "gmbh", "corp", "corporation", "company", "group", "international", "electronics", "labs", "the",
+              "and", "usa", "sound", "media", "design", "products", "solutions"}
+
+MM = {"mm": 1.0, "cm": 10.0, "in": 25.4, "inch": 25.4, "inches": 25.4, '"': 25.4, "″": 25.4, "”": 25.4}
+KG = {"kg": 1.0, "kgs": 1.0, "g": 0.001, "lb": 0.45359237, "lbs": 0.45359237, "pounds": 0.45359237, "oz": 0.0283495}
+
+# The connectors a port line may name, as the store writes them (bim/part.py domains).
+CONNECTORS = (
+    (r"xlr", "XLR", "audio"), (r"trs|1/4\"|6\.35", "TRS", "audio"), (r"rca|phono", "RCA", "audio"),
+    (r"speakon|nl4|nl8", "speakON", "audio"), (r"euroblock|phoenix|terminal block", "Euroblock", "audio"),
+    (r"bnc", "BNC", "video"), (r"hdmi", "HDMI", "video"), (r"displayport|\bdp\b", "DisplayPort", "video"),
+    (r"dvi", "DVI", "video"), (r"sdi", "BNC", "video"), (r"vga|hd-?15", "VGA", "video"),
+    (r"rj-?45|ethernet|etherCON", "RJ45", "network"), (r"sfp\+?", "SFP", "network"),
+    (r"usb-?c", "USB-C", "usb"), (r"usb", "USB", "usb"), (r"midi|din-?5", "DIN-5", "midi"),
+    (r"d-?sub|db-?9|db-?25|de-?9", "D-sub", "control"), (r"optical|toslink", "Toslink", "audio"),
+)
+SIDE_OF = (("input", re.compile(r"\binputs?\b|\bins?\b", re.I)), ("output", re.compile(r"\boutputs?\b|\bouts?\b", re.I)))
+PORT_KEY = re.compile(r"input|output|connector|connection|interface|\bi/?o\b|ports?\b", re.I)
+PORT_ITEM = re.compile(r"(\d{1,3})\s*[x×]\s*([^,;/\n]{2,60})", re.I)
+
+
+# ------------------------------------------------------------------ the library
+
+def load_library(root):
+    parts, makers = {}, {}
+    for path in glob.glob(os.path.join(root, "*", "*.bim.json")):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                p = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        parts[p.get("id") or ""] = (path, p)
+    for path in glob.glob(os.path.join(root, "*", "_maker.json")):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                m = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        makers[m.get("id") or os.path.basename(os.path.dirname(path))] = m
+    return parts, makers
+
+
+def words(text, noise):
+    return {w for w in re.split(r"[^a-z0-9]+", str(text or "").lower()) if len(w) >= 3 and w not in noise}
+
+
+def maker_marks(part, maker):
+    """What a host must carry to be this maker's own: its slug squeezed, its name's words, its portal hosts."""
+    marks, hosts = set(), set()
+    for text in [part.get("maker"), part.get("manufacturer"), (maker or {}).get("name")] + list((maker or {}).get("aka") or []):
+        squeezed = re.sub(r"[^a-z0-9]", "", str(text or "").lower())
+        if len(squeezed) >= 3:
+            marks.add(squeezed)
+        marks |= {w for w in words(text, NAME_NOISE) if len(w) >= 4}
+    for url in ((maker or {}).get("portal") or {}).values():
+        h = urlparse(str(url)).hostname
+        if h:
+            hosts.add(h.lower())
+    return marks, hosts
+
+
+def own_host(url, marks, hosts):
+    host = (urlparse(str(url or "")).hostname or "").lower()
+    if not host:
+        return False
+    if host in hosts or any(host.endswith("." + h) for h in hosts):
+        return True
+    labels = [l for l in host.split(".") if l not in HOST_NOISE]
+    squeezed = "".join(labels)
+    return any(m in squeezed or (len(lab) >= 4 and lab in m) for m in marks for lab in labels)
+
+
+def candidate_pages(part, maker):
+    media = part.get("media") or {}
+    urls = [media.get("product_page")] + [m.get("url") for m in media.get("manuals") or []]
+    marks, hosts = maker_marks(part, maker)
+    seen, out = set(), []
+    for u in urls:
+        if u and u not in seen and str(u).startswith(("http://", "https://")) and own_host(u, marks, hosts) \
+                and not re.search(r"\.(pdf|zip|jpg|png)(\?|$)", u, re.I):
+            seen.add(u)
+            out.append(u)
+    return out
+
+
+def is_candidate(part):
+    return part.get("stage") == "stub" and not any(s in PROTECTED for s in part.get("sources") or [])
+
+
+# ------------------------------------------------------------------ fetching
+
+def fetch(url, cache, timeout=20):
+    key = os.path.join(cache, sha1(url.encode()).hexdigest() + ".html")
+    if os.path.isfile(key):
+        with open(key, encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            if "html" not in (r.headers.get("Content-Type") or "html"):
+                text = ""
+            else:
+                text = r.read(3_000_000).decode(r.headers.get_content_charset() or "utf-8", "replace")
+    except Exception as exc:  # noqa: BLE001 — a page that will not answer is just not read
+        text = ""
+        print(f"  ! {url}: {exc.__class__.__name__}", file=sys.stderr)
+    with open(key, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    return text
+
+
+# ------------------------------------------------------------------ reading a page
+
+def page_lines(raw):
+    """The page as `key: value` lines: table rows and dt/dd pairs joined, every other block on its own line."""
+    raw = re.sub(r"(?is)<(script|style|noscript|svg|nav|footer|header)\b.*?</\1>", " ", raw)
+    raw = re.sub(r"(?i)</t[hd]>\s*<t[hd][^>]*>", ": ", raw)
+    raw = re.sub(r"(?i)</dt>\s*<dd[^>]*>", ": ", raw)
+    raw = re.sub(r"(?i)<br\s*/?>|</(p|li|tr|dd|dt|div|h[1-6]|section|table)>", "\n", raw)
+    text = html.unescape(re.sub(r"<[^>]+>", " ", raw))
+    out = []
+    for line in text.splitlines():
+        line = re.sub(r"\s+", " ", line).strip()
+        if 3 <= len(line) <= 300:
+            out.append(line)
+    return out
+
+
+def split_kv(line):
+    m = re.match(r"^([^:]{2,60}):\s*(.+)$", line)
+    return (m.group(1).strip(), m.group(2).strip()) if m else (None, line)
+
+
+def length_mm(value, unit):
+    unit = (unit or "").lower().strip(". ")
+    n = num(value)
+    return round(n * MM[unit], 1) if n and unit in MM else None
+
+
+NUM = r"(\d+(?:[.,]\d+)?)"
+# One dimension of a triple: a decimal, or a whole number with a fraction ("18 1/4"),
+# never the tail of a fraction ("1/4 x 20" is not 4 x 20).
+DIM = r"(?<![\d/.,])(\d+(?:[.,]\d+)?(?:(?:\s+|-)\d+/\d+)?)"
+QUOTE = r"mm|cm|in|inches|\"|″|”"
+TRIPLE = re.compile(DIM + rf"\s*({QUOTE})?\s*[x×]\s*" + DIM + rf"\s*({QUOTE})?\s*[x×]\s*" + DIM + rf"\s*({QUOTE})", re.I)
+
+
+def dim_number(text):
+    m = re.fullmatch(r"(\d+)(?:\s+|-)(\d+)/(\d+)", text.strip())
+    if m and int(m.group(3)):
+        return int(m.group(1)) + int(m.group(2)) / int(m.group(3))
+    return num(text.replace(",", "."))
+ORDER = re.compile(r"\(?\s*([WHDL])\s*[x×]\s*([WHDL])\s*[x×]\s*([WHDL])\s*\)?", re.I)
+AXIS = {"w": "width_mm", "h": "height_mm", "d": "depth_mm", "l": "depth_mm"}
+
+
+FRACTION = re.compile(r"(\d+)(?:\s+|-)(\d+)/(\d+)\s*(\"|″|”|in\b|inch)", re.I)
+
+
+def one_length(value):
+    """The first length a value states: millimetres or centimetres if it gives them
+    (makers often print both), else inches — "10 1/2"" is 10.5 in, never 2 in."""
+    m = re.search(NUM + r"\s*(mm|cm)\b", value, re.I)
+    if m:
+        return length_mm(m.group(1).replace(",", "."), m.group(2))
+    f = FRACTION.search(value)
+    if f and int(f.group(3)):
+        return round((int(f.group(1)) + int(f.group(2)) / int(f.group(3))) * 25.4, 1)
+    m = re.search(r"(?<![\d/])" + NUM + r"\s*(inches|inch|in\b|\"|″|”)", value, re.I)
+    return length_mm(m.group(1).replace(",", "."), m.group(2)) if m else None
+
+
+def read_physical(lines):
+    phys = {}
+    for line in lines:
+        key, value = split_kv(line)
+        k = (key or "").lower()
+        # A labelled triple: "Dimensions (W x H x D): 483 x 44 x 300 mm".
+        t = TRIPLE.search(value)
+        order = ORDER.search(key or "") or ORDER.search(value)
+        if t and order and ("dimension" in k or "size" in k or "dimension" in value.lower()):
+            unit = t.group(6)
+            axes = [AXIS[order.group(i).lower()] for i in (1, 2, 3)]
+            if len(set(axes)) == 3:
+                for axis, idx in zip(axes, (1, 3, 5)):
+                    n = dim_number(t.group(idx))
+                    v = length_mm(n, t.group(idx + 1) or unit) if n else None
+                    if v:
+                        phys.setdefault(axis, v)
+            continue
+        # One labelled axis: "Height: 44 mm".
+        for word, axis in (("width", "width_mm"), ("height", "height_mm"), ("depth", "depth_mm")):
+            if key and re.fullmatch(rf"(overall |unit |product )?{word}( \(.*\))?", k):
+                v = one_length(value)
+                if v:
+                    phys.setdefault(axis, v)
+        if key and re.search(r"\bweight\b", k) and not re.search(r"ship|packag|gross|box", k):
+            m = re.search(NUM + r"\s*(kg|kgs|g|lb|lbs|pounds|oz)\b", value, re.I)
+            if m:
+                w = num(m.group(1).replace(",", "."))
+                if w:
+                    phys.setdefault("weight_kg", round(w * KG[m.group(2).lower()], 3))
+        if key and re.search(r"rack|form factor|size|height|mount", k):
+            m = re.search(r"\b([1-9])\s?(RU|U)\b", value)
+            if m:
+                phys.setdefault("rack_units", int(m.group(1)))
+    if phys.get("rack_units"):
+        phys.setdefault("mount", "rack")
+    return phys
+
+
+def read_power(lines):
+    for line in lines:
+        key, value = split_kv(line)
+        if key and re.search(r"power (consumption|draw|usage)|consumption|max(imum)? power", key, re.I):
+            m = re.search(NUM + r"\s*W\b", value)
+            if m and num(m.group(1)):
+                return {"watts": num(m.group(1).replace(",", "."))}
+    return {}
+
+
+def read_ports(lines):
+    ports = []
+    for line in lines:
+        key, value = split_kv(line)
+        if not key or not PORT_KEY.search(key):
+            continue
+        side = next((s for s, rx in SIDE_OF if rx.search(key)), "connection")
+        for count, what in PORT_ITEM.findall(value):
+            for rx, connector, domain in CONNECTORS:
+                if re.search(rx, what, re.I):
+                    n = int(count)
+                    if 1 <= n <= 256:
+                        ports.append({"group": key[:40], "terminal": what.strip()[:60], "side": side,
+                                      "domain": domain, "connector": connector, "count": n,
+                                      "signal": f"{key}: {what.strip()}"[:120]})
+                    break
+    return ports
+
+
+def squeeze(text):
+    return re.sub(r"[^a-z0-9]", "", str(text or "").lower())
+
+
+def names_the_model(raw, url, model):
+    """Is this page about THIS model? Its URL path, <title> or <h1> must carry the model —
+    a family page (a KS28 page linked from a KS28 rigging bump) states another part's numbers."""
+    want = squeeze(model)
+    if len(want) < 3:
+        return False
+    heads = " ".join(re.findall(r"(?is)<(?:title|h1)\b[^>]*>(.*?)</(?:title|h1)>", raw)[:4])
+    return any(want in squeeze(t) for t in (urlparse(url).path, re.sub(r"<[^>]+>", " ", html.unescape(heads))))
+
+
+def read_page(raw):
+    lines = page_lines(raw)
+    return {"physical": read_physical(lines), "power": read_power(lines), "ports": read_ports(lines)}
+
+
+# ------------------------------------------------------------------ ordering
+
+def used_ids(sources, known):
+    """Every known part id that appears in any --used source (a URL or a file)."""
+    found = []
+    for src in sources or []:
+        try:
+            if src.startswith(("http://", "https://")):
+                import ssl
+                ctx = ssl.create_default_context()
+                ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE  # the bench's own gateway
+                with urllib.request.urlopen(src, timeout=20, context=ctx) as r:
+                    text = r.read().decode("utf-8", "replace")
+            else:
+                with open(src, encoding="utf-8", errors="replace") as fh:
+                    text = fh.read()
+        except Exception as exc:  # noqa: BLE001
+            print(f"  ! --used {src}: {exc}", file=sys.stderr)
+            continue
+        for m in re.finditer(r"[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*", text):
+            if m.group() in known and m.group() not in found:
+                found.append(m.group())
+    return found
+
+
+def order(parts, makers, used):
+    size = Counter(p["maker"] for _path, p in parts.values() if p.get("maker"))
+    first = [i for i in used if i in parts and is_candidate(parts[i][1])]
+    rest = sorted((i for i, (_path, p) in parts.items() if is_candidate(p) and i not in first),
+                  key=lambda i: (-size[parts[i][1].get("maker")], i))
+    return [i for i in first + rest if candidate_pages(parts[i][1], makers.get(parts[i][1].get("maker")))]
+
+
+# ------------------------------------------------------------------ main
+
+def enrich(part, found, url, day):
+    extra = {k: v for k, v in found.items() if v}
+    if not extra:
+        return None
+    extra["sources"] = [SOURCE]
+    out = merge(part, extra)  # the stub wins every field it already has
+    out["note"] = (f"{out['note']} · " if out.get("note") else "") + \
+        f"{', '.join(k for k in found if found[k])} from the maker's page {url} (read {day} by enrich_from_pages.py) — declared, not measured"
+    return normalise(out)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--library", default=LIBRARY)
+    ap.add_argument("--used", action="append", help="a URL or file whose part ids go first (repeatable)")
+    ap.add_argument("--limit", type=int, default=0, help="at most this many parts (0 = all)")
+    ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--cache", default=os.path.join(tempfile.gettempdir(), "apk-bim-enrich-cache"))
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+    os.makedirs(a.cache, exist_ok=True)
+    parts, makers = load_library(a.library)
+    stubs = sum(is_candidate(p) for _path, p in parts.values())
+    queue = order(parts, makers, used_ids(a.used, parts))
+    if a.limit:
+        queue = queue[:a.limit]
+    print(f"{stubs} stubs; {len(queue)} with a page on their maker's own host")
+    day = datetime.date.today().isoformat()
+    tally = Counter()
+
+    def work(pid):
+        path, part = parts[pid]
+        for url in candidate_pages(part, makers.get(part.get("maker"))):
+            raw = fetch(url, a.cache)
+            if not raw or not names_the_model(raw, url, part.get("model")):
+                continue
+            new = enrich(part, read_page(raw), url, day)
+            if new:
+                return pid, path, new
+        return pid, path, None
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
+        for pid, path, new in pool.map(work, queue):
+            tally["read"] += 1
+            if not new:
+                tally["nothing stated"] += 1
+                continue
+            tally[new["stage"]] += 1
+            print(f"  {new['stage']:8} {pid}: " + ", ".join(k for k in ("physical", "power", "ports") if new.get(k)))
+            if not a.dry_run:
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(dumps(new))
+    print(f"{'would write' if a.dry_run else 'wrote'}: " + ", ".join(f"{k} {v}" for k, v in sorted(tally.items())))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

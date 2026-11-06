@@ -77,6 +77,7 @@ SRC/bim/           the server — standard library only
     ui/picker.js   the 📚 Library button every softapp imports
     server.py      HTTP routes
 SRC/importers/     import_all.py — folds every source into the library (allowlist + audit)
+                   enrich_from_pages.py — fills a stub from its maker's own page (never a reseller, never an edited part)
 SRC/library/       THE DATA — its own git repository (one part per file)
 SRC/tests/         python3 -m unittest discover -s SRC/tests
 ```
