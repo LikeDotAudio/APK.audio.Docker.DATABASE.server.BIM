@@ -30,6 +30,7 @@ APK = {
         ("DepthWithCabling", "P_SINGLEVALUE", "IfcPositiveLengthMeasure", "Mounting depth incl. rear connectors and cable bend radius, mm. Draw it as a 'Clearance' representation too."),
         ("HeatDissipationIdle", "P_SINGLEVALUE", "IfcPowerMeasure", "Heat output idle/standby, W. Peak is the standard HeatDissipation."),
         ("InrushCurrent", "P_SINGLEVALUE", "IfcElectricCurrentMeasure", "Peak switch-on surge current, A, for breaker coordination."),
+        ("ApparentPower", "P_SINGLEVALUE", "IfcPowerMeasure", "The maker's apparent-power rating in VA (volt ampere), as Pset_TransformerTypeCommon.PrimaryApparentPower does: a VA rating, never read as W."),
     ]),
     "APK_Terminal": ("IfcDistributionPort", [
         ("Pinout", "P_LISTVALUE", "IfcLabel", "Pin labels in connector order, e.g. +, -, Gnd (Euroblock) or Tx, Rx, Gnd (RS-232). Default from contracts/ifc/connectors.json."),

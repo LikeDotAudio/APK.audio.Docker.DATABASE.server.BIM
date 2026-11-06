@@ -63,9 +63,50 @@ class Views(unittest.TestCase):
         text = ifc.build(p)
         self.assertEqual(text, ifc.build(p))
         self.assertTrue(text.startswith("ISO-10303-21;"))
-        self.assertEqual(text.count("IFCDISTRIBUTIONPORT("), 2)
+        self.assertEqual(text.count("IFCDISTRIBUTIONPORT("), 9)  # one per terminal: 8 Mic/Line In + LAN A
         self.assertIn("IFCEXTRUDEDAREASOLID", text)
-        self.assertIn("IFCAUDIOVISUALAPPLIANCE", text)
+        self.assertIn("IFCREPRESENTATIONMAP(", text)
+        self.assertEqual(text.count("IFCAUDIOVISUALAPPLIANCETYPE("), 1)  # the part is a TYPE (ROAD-3580)
+        self.assertNotIn("IFCAUDIOVISUALAPPLIANCE(", text)  # never a lone occurrence
+        self.assertIn("IFCPROJECTLIBRARY(", text)
+        self.assertIn("'Mic/Line In 8'", text)
+
+    def test_ifc_block_and_old_keys_are_derived_from_each_other(self):
+        """Owner decision 2: power / weight and the ISO-named ifc block stay equal, one derived from the other."""
+        p = P.normalise({**CORE, "power": {"watts": 40, "voltage_v": "100-240", "current_a": 2},
+                         "physical": {**CORE["physical"], "weight_kg": 3.5}})
+        elec = p["ifc"]["psets"]["Pset_ElectricalDeviceCommon"]
+        self.assertEqual(elec, {"RatedVoltage": {"lower": 100, "upper": 240}, "RatedCurrent": {"upper": 2},
+                                "NominalPowerConsumption": 40, "HeatDissipation": 40})
+        self.assertEqual(p["ifc"]["qto"], {"GrossWeight": 3.5})
+        back = P.normalise({k: v for k, v in CORE.items() if k != "power"} | {"ifc": p["ifc"]})
+        self.assertEqual(back["power"], {"voltage_v": "100-240", "current_a": 2, "watts": 40, "btu_hr": 136})
+        self.assertEqual(back["physical"]["weight_kg"], 3.5)
+        self.assertEqual(P.normalise(p), p)  # idempotent
+
+    def test_ext_ifc_folds_into_the_block_and_voltmeter_is_retired(self):
+        p = P.normalise({**CORE, "category": "Test & Measurement",
+                         "ext": {"ifc": {"entity": "IfcFlowInstrument", "predefined_type": "VOLTMETER"}, "x": {"a": 1}}})
+        self.assertEqual({k: p["ifc"][k] for k in ("entity", "predefined_type")},
+                         {"entity": "IfcFlowInstrumentType", "predefined_type": "VOLTMETER_RMS"})
+        self.assertEqual(p["ext"], {"x": {"a": 1}})
+        self.assertEqual(P.problems(p), [])
+        bad = {**p, "ifc": {"entity": "IfcFlowInstrumentType", "predefined_type": "VOLTMETER",
+                            "psets": {"Pset_ElectricalDeviceCommon": {"Voltage": 1}, "Pset_Nope": {}}}}
+        got = "\n".join(P.problems(bad))
+        self.assertIn("retired", got)
+        self.assertIn("Pset_ElectricalDeviceCommon.Voltage is not a property", got)
+        self.assertIn("Pset_Nope is not an IFC4X3 property set", got)
+        self.assertIn("not in IfcAudioVisualApplianceTypeEnum",
+                      "\n".join(P.problems({**p, "ifc": {"entity": "IfcAudioVisualApplianceType", "predefined_type": "DMM"}})))
+
+    def test_levels_carry_their_unit(self):
+        port = {"group": "OUT", "side": "output", "domain": "audio", "nominal_level": 4}
+        self.assertTrue([x for x in P.problems({**CORE, "ports": [port]}) if "nominal_level" in x])
+        port["nominal_level"] = {"value": 4, "unit": "dBu"}
+        self.assertEqual([], P.problems({**CORE, "ports": [port]}))
+        text = ifc.build(P.normalise({**CORE, "ports": [port]}))
+        self.assertIn("IFCPROPERTYSINGLEVALUE('NominalLevel',$,IFCREAL(4.),#", text)
 
     def test_panel_svg_draws_every_port(self):
         svg = render.panel_svg(P.normalise(CORE))

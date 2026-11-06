@@ -1,43 +1,56 @@
 # Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
 # MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
-"""A part as IFC4X3_ADD2 (ISO 16739-1:2024, ISO-10303-21), built on request — never committed.
+"""A part as an IFC4X3_ADD2 TYPE object (ISO 16739-1:2024, ISO 10303-21), built on request (ROAD-3580).
 
-Same shape OS/BIM/library's hand-built .ifc files had (their builder,
-build_bim_parts.py, no longer exists — this replaces it): one element per
-part, Pset_ManufacturerTypeInformation, APK_Part, one IfcDistributionPort
-per port row (APK_Terminal) nested under the element. Custom sets are APK_*
-(Pset_ is reserved for ISO). Checked by tests/test_ifc_oracle.py: 0 schema +
-EXPRESS-rule statements, every Pset_ against the IFC4X3 templates, the IDS
-tools/ifc/apk-av.ids. The part as an IFC type object is ROAD-3580. New: when the part
-knows its width/height/depth, a bounding-box body (an extruded rectangle, mm),
-so any BIM tool shows a box of the right size where the device goes.
+The file is a library of one type:
 
-GlobalIds are uuid5 of the part id + a role, so the same part always produces
-the same file — diffable, and a re-export does not look like a new object.
+    IfcProject ─IfcRelDeclares─▶ IfcProjectLibrary ─IfcRelDeclares─▶ If<X>Type
+    If<X>Type.HasPropertySets   Pset_ManufacturerTypeInformation, Pset_ElectricalDeviceCommon
+                                (bounded RatedVoltage / RatedCurrent / NominalFrequencyRange, single
+                                NominalPowerConsumption / HeatDissipation), the class Pset the part fills,
+                                Qto_<X>BaseQuantities.GrossWeight (or APK_BaseQuantities where IFC has none),
+                                APK_AVDevice (RackUnits ...), APK_Part
+    If<X>Type.RepresentationMaps  the Body box (width x depth x height, mm) when all three are known
+    If<X>Type ─IfcRelNests─▶ IfcDistributionPort × one per TERMINAL (a count-8 row is 8 ports, named from
+                                its labels, else '<group> <n>'), each with Pset_DistributionPortCommon.PortNumber,
+                                Pset_DistributionPortTypeCable (ElectricalConnectionType / ConnectionSubtype /
+                                ConnectionGender / ConductorFunction from the closed connector vocabulary,
+                                Protocols where the port lists them) and APK_Terminal (Group, Domain, Side,
+                                Face, Block, Card, Pinout, PinCount, impedances, levels with their unit)
+
+The type entity and predefined type come from the hub mapping table (contracts/ifc/mapping.json, vendored
+in bim/data/ with the connector vocabulary and the units): the part's own ifc block > the first matching
+class rule > its category. A part that is not a physical element (software, a protocol, a concept) is an
+empty library carrying APK_Part. Units: mm, kg, W, V (rms), A, Hz, ohm as IfcSIUnit; Vpp, Vpk, dBm, dBu,
+dBV as IfcContextDependentUnit, referenced by the properties that carry them (contracts/ifc/units.json).
+
+IFC4X3 has no port TYPE, so an occurrence writer instantiates its own ports (GlobalIds from the
+instance key + the port role), as IfcOpenShell's assign_type does not copy them.
+
+GlobalIds are uuid5 (contracts src/ifc/guid.ts role grammar: the type is part/<id>, a port on it
+part/<id>/port/<row>/<n>), and nothing in the file is a clock, so the same part always produces the
+same bytes. Checked by tests/test_ifc_oracle.py: 0 schema + EXPRESS-rule statements, every Pset_ against
+the IFC4X3 templates and every APK_ set against tools/ifc/apk_psets.py, the IDS tools/ifc/apk-av.ids.
+Standard library only.
 """
+import re
 import uuid
+from functools import lru_cache
+
+from . import ifc_block
+from .data import ifc_vocab as V
 
 _B64 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$"
 _NS = uuid.UUID("6f1d3a52-7c0b-4b8e-9a51-6b8f0a7d3e11")
 
-# category -> (entity, predefined type). Every entity listed takes the same
-# nine attributes (IfcFlowTerminal / IfcDistributionControlElement / proxy).
-ENTITY = {
-    "Audio": ("IFCAUDIOVISUALAPPLIANCE", "USERDEFINED"),
-    "Microphones": ("IFCAUDIOVISUALAPPLIANCE", "MICROPHONE"),
-    "Video": ("IFCAUDIOVISUALAPPLIANCE", "USERDEFINED"),
-    "Network": ("IFCCOMMUNICATIONSAPPLIANCE", "NETWORKAPPLIANCE"),
-    "Computing": ("IFCCOMMUNICATIONSAPPLIANCE", "COMPUTER"),
-    "Control": ("IFCCOMMUNICATIONSAPPLIANCE", "USERDEFINED"),
-    "Infrastructure": ("IFCCOMMUNICATIONSAPPLIANCE", "USERDEFINED"),
-    "Test & Measurement": ("IFCFLOWINSTRUMENT", "USERDEFINED"),
-    "Power": ("IFCELECTRICAPPLIANCE", "USERDEFINED"),
-}
-DEFAULT_ENTITY = ("IFCBUILDINGELEMENTPROXY", "USERDEFINED")
-
-FLOW = {"input": ".SINK.", "output": ".SOURCE.", "connection": ".SOURCEANDSINK.", "supply": ".SINK."}
-SYSTEM = {"power": ".ELECTRICAL.", "network": ".DATA.", "control": ".CONTROL.", "audio": ".AUDIOVISUAL.",
-          "video": ".AUDIOVISUAL.", "rf": ".COMMUNICATION.", "clock": ".SIGNAL."}
+SI_UNITS = (  # UnitType, prefix, name — the project's units (units.json "Project units")
+    ("LENGTHUNIT", "MILLI", "METRE"), ("MASSUNIT", "KILO", "GRAM"), ("POWERUNIT", None, "WATT"),
+    ("ELECTRICVOLTAGEUNIT", None, "VOLT"), ("ELECTRICCURRENTUNIT", None, "AMPERE"),
+    ("FREQUENCYUNIT", None, "HERTZ"), ("ELECTRICRESISTANCEUNIT", None, "OHM"),
+)
+STRINGS = {"IFCLABEL", "IFCIDENTIFIER", "IFCTEXT"}
+INTEGERS = {"IFCINTEGER", "IFCCOUNTMEASURE"}
+LEVEL_UNITS = ("dBu", "dBV", "dBm")
 
 
 def guid(*parts):
@@ -67,8 +80,23 @@ def s(text):
 
 
 def f(x):
+    """A STEP real: always a point, an upper-case exponent."""
     x = float(x)
-    return (repr(x) if not x.is_integer() else "%d." % x)
+    if x.is_integer() and abs(x) < 1e15:
+        return "%d." % x
+    r = repr(x)
+    if "e" in r:
+        mant, exp = r.split("e")
+        return (mant if "." in mant else mant + ".") + "E" + exp
+    return r
+
+
+def label(name, value, measure="IFCLABEL"):
+    return "IFCPROPERTYSINGLEVALUE(%s,$,%s(%s),$)" % (s(name), measure, s(value))
+
+
+def enum(v):
+    return "." + v + "." if v else "$"
 
 
 class _W:
@@ -83,92 +111,347 @@ class _W:
         return "\n".join("#%d=%s;" % (i + 1, t) for i, t in enumerate(self.lines))
 
 
-def label(name, value, measure="IFCLABEL"):
-    return "IFCPROPERTYSINGLEVALUE(%s,$,%s(%s),$)" % (s(name), measure, s(value))
+# ---------------------------------------------------------------- the vocabulary, as data
 
+@lru_cache(maxsize=None)
+def _noise():
+    return re.compile(V.mapping()["noise_classes"], re.I)
+
+
+@lru_cache(maxsize=None)
+def _earth():
+    return re.compile(V.mapping()["port"]["earthing"]["match"], re.I)
+
+
+def applies(entity, predefined, set_name):
+    """Does a set apply to this entity + predefined type (IFC4X3 templates, or APK's own declaration)?"""
+    sch = ifc_block.schema()
+    if set_name.startswith("APK_"):
+        apk = sch["apk"].get(set_name)
+        if not apk:
+            return False
+        allowed = set(apk["applicable"].split(","))
+        info = sch["entities"].get(entity) or {}
+        if entity in allowed or entity == "IfcDistributionPort" and "IfcDistributionPort" in allowed:
+            return True
+        if entity.endswith("Type"):
+            return "IfcElementType" in allowed or ("IfcDistributionElementType" in allowed and info.get("distribution"))
+        return "IfcElement" in allowed or ("IfcDistributionElement" in allowed and info.get("distribution"))
+    table = sch["applicable"].get(entity) or {}
+    return set_name in table.get("*", ()) or set_name in table.get(predefined or "", ())
+
+
+def template(set_name):
+    sch = ifc_block.schema()
+    return (sch["psets"].get(set_name) or sch["apk"].get(set_name) or {}).get("props") or {}
+
+
+def type_for(part):
+    """The IFC type a part is written as (contracts ifc_vocab.ifc_type_for), held to the vendored schema:
+    a part's own entity outside the table falls back to the class / category rule, and a predefined type
+    outside the entity's enumeration becomes USERDEFINED with the part's word in ElementType."""
+    t = V.ifc_type_for(part)
+    sch = ifc_block.schema()
+    if t["entity"] is not None and t["entity"] not in sch["entities"]:
+        t = V.ifc_type_for({k: v for k, v in part.items() if k not in ("ifc", "ext")})
+    if t["entity"] is None:
+        return t
+    items = sch["entities"][t["entity"]].get("predefined") or []
+    if t["predefined"] not in items:
+        t = {**t, "predefined": "USERDEFINED", "element_type": t.get("element_type") or t["predefined"]}
+    cls = str(part.get("class") or "").strip()
+    if not t.get("element_type") and cls and not _noise().search(cls):
+        t = {**t, "element_type": cls}
+    if t["predefined"] == "USERDEFINED" and not t.get("element_type"):
+        t = {**t, "element_type": part.get("category") or "APK part"}
+    return t
+
+
+# ---------------------------------------------------------------- values and properties
+
+def _num(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:
+        return None
+    return v
+
+
+def value(measure, v):
+    """A typed STEP value for a template measure, or None when v cannot be one."""
+    m = (measure or "IfcLabel").upper()
+    if m in STRINGS:
+        return "%s(%s)" % (m, s(v)) if v not in (None, "") else None
+    if m == "IFCBOOLEAN":
+        return "IFCBOOLEAN(%s)" % (".T." if v else ".F.") if isinstance(v, bool) else None
+    n = _num(v)
+    if n is None:
+        return None
+    if m in INTEGERS:
+        return "%s(%d)" % (m, n) if float(n).is_integer() else None
+    if m == "IFCPOSITIVELENGTHMEASURE" and n <= 0:
+        return None
+    return "%s(%s)" % (m, f(n))
+
+
+class Writer:
+    """One file's entities, with the shared header, units and contexts."""
+
+    def __init__(self, pid):
+        self.pid = pid
+        self.w = _W()
+        w = self.w
+        person = w.add("IFCPERSON($,'APK.audio',$,$,$,$,$,$)")
+        org = w.add("IFCORGANIZATION($,'APK.audio','BIM library',$,$)")
+        po = w.add("IFCPERSONANDORGANIZATION(%s,%s,$)" % (person, org))
+        app = w.add("IFCAPPLICATION(%s,'1','APK.audio BIM library','DATABASE.server.BIM')" % org)
+        # ChangeAction $: .ADDED. without LastModifiedDate breaks IfcOwnerHistory.CorrectChangeAction, and
+        # a LastModifiedDate would make two builds differ. CreationDate 0 keeps the file deterministic.
+        self.oh = w.add("IFCOWNERHISTORY(%s,%s,$,$,$,$,$,0)" % (po, app))
+        si = [w.add("IFCSIUNIT(*,.%s.,%s,.%s.)" % (t, enum(p), n)) for t, p, n in SI_UNITS]
+        self.units = w.add("IFCUNITASSIGNMENT((%s))" % ",".join(si))
+        self.context_units = {}
+        dims = {}
+        for name, u in V.units()["units"].items():
+            if u.get("ifc") != "IfcContextDependentUnit":
+                continue
+            key = tuple(u["dimensions"])
+            if key not in dims:
+                dims[key] = w.add("IFCDIMENSIONALEXPONENTS(%s)" % ",".join(str(d) for d in key))
+            self.context_units[name] = w.add("IFCCONTEXTDEPENDENTUNIT(%s,.%s.,%s)" % (dims[key], u["UnitType"], s(name)))
+        origin = w.add("IFCCARTESIANPOINT((0.,0.,0.))")
+        self.axis = w.add("IFCAXIS2PLACEMENT3D(%s,$,$)" % origin)
+        self.ctx = w.add("IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,%s,$)" % self.axis)
+        self.body_ctx = w.add("IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Body','Model',*,*,*,*,%s,$,.MODEL_VIEW.,$)" % self.ctx)
+
+    def add(self, text):
+        return self.w.add(text)
+
+    def unit_of(self, v):
+        """The context-dependent unit a {"value", "unit"} carries ($ for the project's own, None when unknown)."""
+        unit = v.get("unit") if isinstance(v, dict) else None
+        if unit in (None, "", "Vrms"):
+            return "$"
+        return self.context_units.get(unit)
+
+    def prop(self, set_name, name, v):
+        """One property / quantity of a set, typed from the template; None when v does not fit it."""
+        row = template(set_name).get(name)
+        if not row or v in (None, "", [], {}):
+            return None
+        kind, measure = row[0], row[1]
+        unit = self.unit_of(v)
+        if unit is None:
+            return None
+        if kind == "Q_WEIGHT":
+            n = _num(v)
+            return "IFCQUANTITYWEIGHT(%s,$,$,%s,$)" % (s(name), f(n)) if n is not None and n >= 0 else None
+        if kind == "P_SINGLEVALUE":
+            x = value(measure, v.get("value") if isinstance(v, dict) else v)
+            return "IFCPROPERTYSINGLEVALUE(%s,$,%s,%s)" % (s(name), x, unit) if x else None
+        if kind == "P_BOUNDEDVALUE":
+            b = ifc_block.bounded(v)
+            if not b:
+                return None
+            vals = [value(measure, b.get(k)) or "$" for k in ("upper", "lower", "set_point")]
+            if vals == ["$", "$", "$"]:
+                return None
+            return "IFCPROPERTYBOUNDEDVALUE(%s,$,%s,%s,%s,%s)" % (s(name), vals[0], vals[1], unit, vals[2])
+        if kind == "P_ENUMERATEDVALUE":
+            allowed = row[2] if len(row) > 2 else None
+            items = v if isinstance(v, list) else [v]
+            items = [x for x in dict.fromkeys(items) if isinstance(x, str) and (allowed is None or x in allowed)]
+            if not items:
+                return None
+            return "IFCPROPERTYENUMERATEDVALUE(%s,$,(%s),$)" % (s(name), ",".join(value(measure, x) for x in items))
+        if kind == "P_LISTVALUE":
+            items = [value(measure, x) for x in (v if isinstance(v, list) else [v])]
+            items = [x for x in items if x]
+            return "IFCPROPERTYLISTVALUE(%s,$,(%s),$)" % (s(name), ",".join(items)) if items else None
+        return None  # table and reference values: not written from a part
+
+    def pset(self, set_name, props, role):
+        """An IfcPropertySet / IfcElementQuantity of the given (name, value) pairs, or None when empty."""
+        ids = [self.add(p) for p in (self.prop(set_name, k, v) for k, v in props) if p]
+        if not ids:
+            return None
+        is_qto = set_name.startswith("Qto_") or set_name == V.mapping()["weight_fallback"]["set"]
+        if is_qto:
+            return self.add("IFCELEMENTQUANTITY('%s',%s,%s,$,$,(%s))" % (
+                guid(self.pid, role, "qto"), self.oh, s(set_name), ",".join(ids)))
+        return self.add("IFCPROPERTYSET('%s',%s,%s,$,(%s))" % (guid(self.pid, role, "pset"), self.oh, s(set_name), ",".join(ids)))
+
+    def defines(self, pdef, objects, role):
+        if pdef and objects:
+            self.add("IFCRELDEFINESBYPROPERTIES('%s',%s,$,$,(%s),%s)" % (
+                guid(self.pid, role, "rel"), self.oh, ",".join(objects), pdef))
+
+    def text(self, part):
+        fname = self.pid.replace("/", "--") + ".ifc"
+        stamp = (part.get("updated_at") or "1970-01-01T00:00:00")[:19]  # unknown, but deterministic
+        return "\n".join([
+            "ISO-10303-21;", "HEADER;",
+            "FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');",
+            "FILE_NAME(%s,%s,('APK.audio'),('APK.audio'),'DATABASE.server.BIM','APK.audio BIM library','');" % (
+                s(fname), s(stamp)),
+            "FILE_SCHEMA(('IFC4X3_ADD2'));", "ENDSEC;", "DATA;", self.w.body(), "ENDSEC;", "END-ISO-10303-21;", "",
+        ])
+
+
+# ---------------------------------------------------------------- ports
+
+def terminals(row, i):
+    """[(name, n)] for one port row: one per terminal. labels[n-1] names terminal n, else '<group> <n>'."""
+    count = row.get("count", 1)
+    count = count if isinstance(count, int) and not isinstance(count, bool) and count >= 1 else 1
+    group = row.get("group") or row.get("terminal") or "PORT %d" % (i + 1)
+    if count == 1:
+        return [(row.get("terminal") or group, 1)]
+    labels = row.get("labels") or []
+    return [((labels[n - 1] if n - 1 < len(labels) and labels[n - 1] else "%s %d" % (group, n)), n)
+            for n in range(1, count + 1)]
+
+
+def connector_words(row):
+    """Pset_DistributionPortTypeCable + APK_Terminal words for a row's connector text."""
+    text = row.get("connector")
+    hits = V.resolve_connectors(text)
+    cable, term = {}, {}
+    if hits:
+        cable["ElectricalConnectionType"] = [h["ElectricalConnectionType"] for h in hits]
+        cable["ConnectionSubtype"] = " / ".join(dict.fromkeys(h["subtype"] for h in hits))
+        cable["ConnectionGender"] = [h["ConnectionGender"] for h in hits]
+        cf = [h["ConductorFunction"] for h in hits if h.get("ConductorFunction")]
+        if cf:
+            cable["ConductorFunction"] = cf
+        if len(hits) == 1:
+            if hits[0].get("pinout"):
+                term["Pinout"] = hits[0]["pinout"]
+            if hits[0].get("pins"):
+                term["PinCount"] = hits[0]["pins"]
+    elif isinstance(text, str) and text.strip():
+        cable["ConnectionSubtype"] = text.strip()  # a spelling the vocabulary does not know: kept as said
+    return cable, term
+
+
+def write_ports(W, part, type_ref):
+    m = V.mapping()["port"]
+    ports, by_number = [], {}
+    for i, row in enumerate(part.get("ports") or []):
+        side = row.get("side", "input")
+        dom = row.get("domain", "signal")
+        system = m["system"].get(dom, "SIGNAL") if dom in m["system"] else "SIGNAL"
+        cable, term = connector_words(row)
+        if isinstance(row.get("protocols"), list):
+            cable["Protocols"] = [p for p in row["protocols"] if isinstance(p, str) and p.strip()]
+        labels = row.get("labels") or []
+        if isinstance(row.get("pinout"), list) and row["pinout"]:
+            term["Pinout"] = row["pinout"]          # the part's own pinout wins
+        elif row.get("count", 1) == 1 and len(labels) > 1:
+            term["Pinout"] = labels                 # one terminal, its contacts named
+        term_props = [
+            ("Group", row.get("group")), ("Domain", dom), ("Side", side), ("Face", row.get("face")),
+            ("Block", row.get("block")), ("Card", row.get("card")), ("Pinout", term.get("Pinout")),
+            ("PinCount", term.get("PinCount")),
+            ("SourceImpedance", row.get("source_impedance_ohm")), ("InputImpedance", row.get("input_impedance_ohm")),
+            ("NominalLevel", _level(row.get("nominal_level"))), ("MaximumLevel", _level(row.get("maximum_level"))),
+        ]
+        row_ports = []
+        for name, n in terminals(row, i):
+            earth = bool(_earth().search(name or "") or _earth().search(row.get("group") or ""))
+            sys_t = m["earthing"]["system"] if earth else system
+            flow = m["earthing"]["flow"] if earth else m["flow"].get(side, "NOTDEFINED")
+            ref = W.add("IFCDISTRIBUTIONPORT('%s',%s,%s,%s,$,$,$,%s,.%s.,%s)" % (
+                guid("part", W.pid, "port", str(i), str(n)), W.oh, s(name), s(row.get("signal")),
+                enum(flow), m["predefined_type"], enum(sys_t)))
+            row_ports.append(ref)
+            by_number.setdefault(n, []).append(ref)
+        role = "port/%d" % i
+        W.defines(W.pset("Pset_DistributionPortTypeCable", list(cable.items()), role + "/cable"), row_ports, role + "/cable")
+        W.defines(W.pset("APK_Terminal", term_props, role + "/apk"), row_ports, role + "/apk")
+        ports += row_ports
+    for n in sorted(by_number):  # PortNumber n is one set, shared by every port numbered n
+        role = "portnumber/%d" % n
+        W.defines(W.pset("Pset_DistributionPortCommon", [("PortNumber", n)], role), by_number[n], role)
+    if ports:
+        W.add("IFCRELNESTS('%s',%s,'Terminals',$,%s,(%s))" % (guid(W.pid, "nests"), W.oh, type_ref, ",".join(ports)))
+    return ports
+
+
+def _level(v):
+    """A level is {"value", "unit"} with a dB unit; a bare number has no unit and is not written."""
+    if isinstance(v, dict) and v.get("unit") in LEVEL_UNITS and _num(v.get("value")) is not None:
+        return v
+    return None
+
+
+# ---------------------------------------------------------------- the type
 
 def build(part):
     pid = part["id"]
-    w = _W()
-    person = w.add("IFCPERSON($,'APK.audio',$,$,$,$,$,$)")
-    org = w.add("IFCORGANIZATION($,'APK.audio','BIM library',$,$)")
-    po = w.add("IFCPERSONANDORGANIZATION(%s,%s,$)" % (person, org))
-    app = w.add("IFCAPPLICATION(%s,'1','APK.audio BIM library','DATABASE.server.BIM')" % org)
-    # ChangeAction $: .ADDED. without LastModifiedDate breaks IfcOwnerHistory.CorrectChangeAction, and
-    # a LastModifiedDate would make two builds differ. CreationDate 0 keeps the file deterministic.
-    oh = w.add("IFCOWNERHISTORY(%s,%s,$,$,$,$,$,0)" % (po, app))
-    unit = w.add("IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)")
-    units = w.add("IFCUNITASSIGNMENT((%s))" % unit)
-    origin = w.add("IFCCARTESIANPOINT((0.,0.,0.))")
-    axis = w.add("IFCAXIS2PLACEMENT3D(%s,$,$)" % origin)
-    ctx = w.add("IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,%s,$)" % axis)
-    project = w.add("IFCPROJECT('%s',%s,'APK.audio BIM library',%s,$,$,$,(%s),%s)" % (
-        guid(pid, "project"), oh, s("One part per model"), ctx, units))
-    place = w.add("IFCLOCALPLACEMENT($,%s)" % axis)
-    site = w.add("IFCSITE('%s',%s,'Library',$,$,%s,$,$,.ELEMENT.,$,$,$,$,$)" % (guid(pid, "site"), oh, place))
-    w.add("IFCRELAGGREGATES('%s',%s,$,$,%s,(%s))" % (guid(pid, "agg"), oh, project, site))
+    blk, power, phys = ifc_block.derive(part)
+    part = {**part, "power": power, "physical": phys, "ifc": blk}
+    t = type_for(part)
+    W = Writer(pid)
+    project = W.add("IFCPROJECT('%s',%s,'APK.audio BIM library',%s,$,$,$,(%s),%s)" % (
+        guid(pid, "project"), W.oh, s("One part per file, as an IFC type"), W.ctx, W.units))
+    library = W.add("IFCPROJECTLIBRARY('%s',%s,%s,%s,$,$,$,$,$)" % (
+        guid(pid, "library"), W.oh, s(part.get("name") or pid), s("APK.audio BIM part %s" % pid)))
+    W.add("IFCRELDECLARES('%s',%s,$,$,%s,(%s))" % (guid(pid, "library", "declared"), W.oh, project, library))
 
-    phys = part.get("physical") or {}
-    rep = "$"
-    if phys.get("width_mm") and phys.get("height_mm") and phys.get("depth_mm"):
-        wd, ht, dp = phys["width_mm"], phys["height_mm"], phys["depth_mm"]
-        centre = w.add("IFCCARTESIANPOINT((%s,%s))" % (f(wd / 2), f(dp / 2)))
-        a2 = w.add("IFCAXIS2PLACEMENT2D(%s,$)" % centre)
-        prof = w.add("IFCRECTANGLEPROFILEDEF(.AREA.,'Envelope',%s,%s,%s)" % (a2, f(wd), f(dp)))
-        up = w.add("IFCDIRECTION((0.,0.,1.))")
-        solid = w.add("IFCEXTRUDEDAREASOLID(%s,%s,%s,%s)" % (prof, axis, up, f(ht)))
-        shape = w.add("IFCSHAPEREPRESENTATION(%s,'Body','SweptSolid',(%s))" % (ctx, solid))
-        rep = w.add("IFCPRODUCTDEFINITIONSHAPE($,$,(%s))" % shape)
+    apk_part = [("PartId", pid), ("Stage", part.get("stage")), ("Category", part.get("category")),
+                ("Class", part.get("class")), ("Symbol", part.get("symbol")), ("Mount", phys.get("mount"))]
+    if t["entity"] is None:  # not a physical element: no type, the library still says which part it is
+        W.defines(W.pset("APK_Part", apk_part, "apk"), [library], "apk")
+        return W.text(part)
 
-    entity, ptype = ENTITY.get(part.get("category"), DEFAULT_ENTITY)
-    # ObjectType names the USERDEFINED kind (EXPRESS rule CorrectPredefinedType), so it is never $
-    object_type = part.get("class") or part.get("category") or "APK part"
-    el = w.add("%s('%s',%s,%s,%s,%s,%s,%s,%s,.%s.)" % (
-        entity, guid(pid, "element"), oh, s(part.get("name")), s((part.get("description") or "")[:500]),
-        s(object_type), place, rep, s(part.get("model")), ptype))
-    w.add("IFCRELCONTAINEDINSPATIALSTRUCTURE('%s',%s,$,$,(%s),%s)" % (guid(pid, "contained"), oh, el, site))
+    entity, pre = t["entity"], t["predefined"]
+    psets = []
 
-    def pset(name, props, on, role):
-        ids = [w.add(label(*kv)) for kv in props if kv[1] not in (None, "")]
-        if not ids:
-            return
-        ps = w.add("IFCPROPERTYSET('%s',%s,%s,$,(%s))" % (guid(pid, role, "pset"), oh, s(name), ",".join(ids)))
-        w.add("IFCRELDEFINESBYPROPERTIES('%s',%s,$,$,(%s),%s)" % (guid(pid, role, "rel"), oh, on, ps))
+    def type_set(name, props, role):
+        if applies(entity, pre, name):
+            ref = W.pset(name, props, role)
+            if ref:
+                psets.append(ref)
 
-    pset("Pset_ManufacturerTypeInformation", [
+    type_set("Pset_ManufacturerTypeInformation", [
         ("Manufacturer", part.get("manufacturer")), ("ModelReference", part.get("model")),
-        ("ModelLabel", part.get("name")), ("ArticleNumber", part.get("part_number"), "IFCIDENTIFIER"),
-    ], el, "mti")
-    power = part.get("power") or {}
-    pset("APK_Part", [
-        ("ApkId", pid), ("ApkCategory", part.get("category")), ("ApkClass", part.get("class")),
-        ("Stage", part.get("stage")), ("RackUnits", phys.get("rack_units")),
-        ("WidthMm", phys.get("width_mm")), ("HeightMm", phys.get("height_mm")), ("DepthMm", phys.get("depth_mm")),
-        ("WeightKg", phys.get("weight_kg")), ("PowerW", power.get("watts")), ("ThermalBtuHr", power.get("btu_hr")),
-        ("DeclaredFrom", part.get("note")),
-    ], el, "apk")
+        ("ModelLabel", part.get("name")), ("ArticleNumber", part.get("part_number")),
+    ], "mti")
+    own = blk.get("psets") or {}
+    for name in sorted(own):
+        if name == "Pset_ManufacturerTypeInformation" or not isinstance(own[name], dict):
+            continue
+        props = list(own[name].items())
+        if name == "APK_AVDevice":
+            props = [("RackUnits", phys.get("rack_units"))] + [kv for kv in props if kv[0] != "RackUnits"]
+        type_set(name, props, "pset/" + name)
+    if "APK_AVDevice" not in own:
+        type_set("APK_AVDevice", [("RackUnits", phys.get("rack_units"))], "pset/APK_AVDevice")
+    weight = (blk.get("qto") or {}).get("GrossWeight")
+    qto = t.get("qto")
+    if not (qto and applies(entity, pre, qto) and "GrossWeight" in template(qto)):
+        qto = V.mapping()["weight_fallback"]["set"]
+    type_set(qto, [("GrossWeight", weight)], "qto")
+    type_set("APK_Part", apk_part, "apk")
 
-    ports = []
-    for i, port in enumerate(part.get("ports") or []):
-        side = port.get("side", "input")
-        dom = port.get("domain", "signal")
-        name = port.get("group") or port.get("terminal") or "PORT %d" % (i + 1)
-        pr = w.add("IFCDISTRIBUTIONPORT('%s',%s,%s,%s,%s,$,$,%s,.CABLE.,%s)" % (
-            guid(pid, "port", str(i)), oh, s(name), s(port.get("signal")), s(dom),
-            FLOW.get(side, ".NOTDEFINED."), SYSTEM.get(dom, ".SIGNAL.")))
-        pset("APK_Terminal", [
-            ("Connector", port.get("connector")), ("ApkDomain", dom), ("ApkSide", side),
-            ("Count", port.get("count", 1)), ("Face", port.get("face")),
-        ], pr, "port%d" % i)
-        ports.append(pr)
-    if ports:
-        w.add("IFCRELNESTS('%s',%s,'Terminals',$,%s,(%s))" % (guid(pid, "nests"), oh, el, ",".join(ports)))
+    maps = "$"
+    wd, ht, dp = phys.get("width_mm"), phys.get("height_mm"), phys.get("depth_mm")
+    if all(_num(x) and x > 0 for x in (wd, ht, dp)):
+        centre = W.add("IFCCARTESIANPOINT((%s,%s))" % (f(wd / 2), f(dp / 2)))
+        a2 = W.add("IFCAXIS2PLACEMENT2D(%s,$)" % centre)
+        prof = W.add("IFCRECTANGLEPROFILEDEF(.AREA.,'Envelope',%s,%s,%s)" % (a2, f(wd), f(dp)))
+        up = W.add("IFCDIRECTION((0.,0.,1.))")
+        solid = W.add("IFCEXTRUDEDAREASOLID(%s,%s,%s,%s)" % (prof, W.axis, up, f(ht)))
+        shape = W.add("IFCSHAPEREPRESENTATION(%s,'Body','SweptSolid',(%s))" % (W.body_ctx, solid))
+        maps = "(%s)" % W.add("IFCREPRESENTATIONMAP(%s,%s)" % (W.axis, shape))
 
-    fname = pid.replace("/", "--") + ".ifc"
-    stamp = (part.get("updated_at") or "1970-01-01T00:00:00")[:19]  # unknown, but deterministic
-    return "\n".join([
-        "ISO-10303-21;", "HEADER;",
-        "FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');",
-        "FILE_NAME(%s,%s,('APK.audio'),('APK.audio'),'DATABASE.server.BIM','APK.audio BIM library','');" % (s(fname), s(stamp)),
-        "FILE_SCHEMA(('IFC4X3_ADD2'));", "ENDSEC;", "DATA;", w.body(), "ENDSEC;", "END-ISO-10303-21;", "",
-    ])
+    attrs = {
+        "GlobalId": "'%s'" % guid("part", pid), "OwnerHistory": W.oh, "Name": s(part.get("name") or pid),
+        "Description": s(part.get("description")), "HasPropertySets": "(%s)" % ",".join(psets) if psets else "$",
+        "RepresentationMaps": maps, "Tag": s(pid), "ElementType": s(t.get("element_type")), "PredefinedType": enum(pre),
+        "AssemblyPlace": ".NOTDEFINED.",  # mandatory on IfcFurnitureType; a part does not say where it is assembled
+    }
+    order = ifc_block.schema()["entities"][entity]["attributes"]
+    type_ref = W.add("%s(%s)" % (entity.upper(), ",".join(attrs.get(a, "$") for a in order)))
+    W.add("IFCRELDECLARES('%s',%s,$,$,%s,(%s))" % (guid(pid, "declared"), W.oh, library, type_ref))
+    write_ports(W, part, type_ref)
+    return W.text(part)

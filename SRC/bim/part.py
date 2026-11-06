@@ -21,8 +21,13 @@ the path IS the id and no index can disagree with the disk.
       "seeded": {"from": "...", "fields": [...]},   # what an unverified seed corpus filled
       "physical": {"rack_units", "width_mm", "height_mm", "depth_mm", "weight_kg", "mount"},
       "power": {"watts", "btu_hr", "voltage_v", "current_a"},
+      "ifc": {"entity", "predefined_type", "element_type", "psets": {...}, "qto": {"GrossWeight"}},
+                                                    # the ISO-named facts (bim/ifc_block.py), kept equal to
+                                                    # power / physical.weight_kg by normalise()
       "ports": [{"group", "side", "terminal", "domain", "connector", "signal", "count", "labels", "face",
-                 "block", "card"}],   # block: the panel section a port sits in; card: the option card carrying it
+                 "block", "card", "pinout", "protocols", "source_impedance_ohm", "input_impedance_ohm",
+                 "nominal_level", "maximum_level"}],   # block: the panel section a port sits in; card: the
+                                                       # option card carrying it; a level is {"value", "unit": dBu|dBV|dBm}
       "slots": [...],
       "media": {"images": [{"view", "url"}], "manuals": [{"type", "url"}], "product_page"},
       "ext": {"patch_panel": {...}, "microphone": {...}, "ifc": {...}},
@@ -47,8 +52,11 @@ import json
 import re
 import unicodedata
 
+from . import ifc_block
+
 SCHEMA = "apk.bim.part/1"
 
+LEVEL_UNITS = ("dBu", "dBV", "dBm")  # contracts/ifc/units.json: levels, never converted
 SIDES = ("input", "output", "connection", "supply")
 DOMAINS = ("audio", "video", "midi", "signal", "network", "control", "clock", "power", "rf", "usb", "mechanical")
 STAGES = ("declared", "seeded", "stub")
@@ -65,7 +73,7 @@ RACK_WIDTH_MM = 482.6
 
 TOP_KEYS = (
     "schema", "id", "manufacturer", "maker", "model", "part_number", "name",
-    "description", "category", "class", "symbol", "stage", "physical", "power",
+    "description", "category", "class", "symbol", "stage", "physical", "power", "ifc",
     "ports", "slots", "media", "ext", "roles", "protocols", "panel",
     "aka", "model_aka", "sources", "seeded", "note", "updated_at",
 )
@@ -173,6 +181,14 @@ def normalise(part):
     if power.get("watts") and not power.get("btu_hr"):
         power["btu_hr"] = round(power["watts"] * 3.412)
     part["power"] = power
+    # the ISO-named ifc block and the old power / weight keys, each derived from the other (owner
+    # decision 2); ext.ifc folds into the block (ROAD-3580 / bim-core-2)
+    block, part["power"], part["physical"] = ifc_block.derive(part)
+    part.pop("ifc", None)
+    if block:
+        part["ifc"] = block
+    if isinstance(part.get("ext"), dict) and "ifc" in part["ext"]:
+        part["ext"] = {k: v for k, v in part["ext"].items() if k != "ifc"}
     if not part.get("name"):
         part["name"] = f"{part.get('manufacturer', '')} {part.get('model', '')}".strip()
     # a panel's frames and a KOMAND set are carried VERBATIM: an empty field in them is the
@@ -217,6 +233,8 @@ def problems(part):
         elif any(not isinstance(x, dict) or x.get("kind") != "protocol" or not re.fullmatch(r"protocol/[a-z0-9-]+", str(x.get("part") or ""))
                  for x in protocols.get("speaks") or []):
             out.append('protocols.speaks names protocol parts: {"kind": "protocol", "part": "protocol/<type>"}')
+    if part.get("ifc") is not None:
+        out += ifc_block.problems(part["ifc"])
     for role in part.get("roles") or []:
         if role not in ROLES:
             out.append(f"roles must be among {', '.join(ROLES)}")
@@ -227,6 +245,17 @@ def problems(part):
             out.append(f"ports[{i}].domain must be one of {', '.join(DOMAINS)}")
         if not isinstance(port.get("count", 1), int) or port.get("count", 1) < 1:
             out.append(f"ports[{i}].count must be a positive whole number")
+        for key in ("nominal_level", "maximum_level"):
+            lv = port.get(key)
+            if lv is not None and not (isinstance(lv, dict) and lv.get("unit") in LEVEL_UNITS
+                                       and isinstance(lv.get("value"), (int, float))):
+                out.append(f"ports[{i}].{key} is {{\"value\": n, \"unit\": \"dBu\" | \"dBV\" | \"dBm\"}}, never a bare number")
+        for key in ("source_impedance_ohm", "input_impedance_ohm"):
+            if key in port and not (isinstance(port[key], (int, float)) and port[key] > 0):
+                out.append(f"ports[{i}].{key} is a positive number of ohms")
+        for key in ("pinout", "protocols"):
+            if key in port and not (isinstance(port[key], list) and all(isinstance(x, str) and x for x in port[key])):
+                out.append(f"ports[{i}].{key} is a list of names")
     return out
 
 

@@ -108,7 +108,7 @@ def main(argv=None):
         for m, n in Counter(m for r in pb for m in set(r["psets"])).most_common(10):
             print("    %6d  %s" % (n, m))
     if a.ids:
-        print("IDS failures     (parts failing each specification; see test_ifc_oracle.IDS_LATER for the expected ones)")
+        print("IDS failures     (parts failing each specification; see test_ifc_oracle.DATA_GAPS: a part that does not state the fact)")
         for m, n in Counter(m for r in built for m in r["ids_failed"]).most_common():
             print("    %6d  %s" % (n, m))
     if a.json:

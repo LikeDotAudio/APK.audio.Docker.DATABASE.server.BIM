@@ -7,7 +7,8 @@
   statements(f, express_rules)  IfcOpenShell schema validation (+ EXPRESS where-rules), as a list
   pset_problems(f)              every Pset_/Qto_ against the ISO 16739-1:2024 templates (name, the entity it
                                 applies to, each property's name, IfcProperty class, measure and enum value);
-                                every other set must be APK_* (Pset_ is reserved)
+                                every other set must be APK_* (Pset_ is reserved) and declared, property by
+                                property, in apk_psets.py (ROAD-3580)
   ids_results(f, path)          the buildingSMART IDS (apk-av.ids) through ifctester, one row per specification
 
 Used by SRC/tests/test_ifc_oracle.py (the fixture corpus) and census.py (the whole library).
@@ -80,10 +81,45 @@ def _values(prop):
     return []
 
 
+@lru_cache(maxsize=1)
+def _apk():
+    """APK's own declarations (apk_psets.py): set -> {property: (TemplateType, measure)}."""
+    import apk_psets
+    out = {}
+    for table in (apk_psets.APK, apk_psets.QTO):
+        for name, (_, props) in table.items():
+            out[name] = {pn: (tt, measure) for pn, tt, measure, _ in props}
+    return out
+
+
+def _check_apk(pdef, where):
+    decl = _apk().get(pdef.Name)
+    if decl is None:
+        return ["%s: not declared in apk_psets.py" % where]
+    out = []
+    members = pdef.HasProperties if pdef.is_a("IfcPropertySet") else (pdef.Quantities if pdef.is_a("IfcElementQuantity") else [])
+    for prop in members or []:
+        row = decl.get(prop.Name)
+        if row is None:
+            out.append("%s.%s: not a property apk_psets.py declares" % (where, prop.Name))
+            continue
+        want = (PROPERTY_CLASS if pdef.is_a("IfcPropertySet") else QUANTITY_CLASS).get(row[0])
+        if want and prop.is_a() != want:
+            out.append("%s.%s: %s, apk_psets.py says %s" % (where, prop.Name, prop.is_a(), want))
+            continue
+        if pdef.is_a("IfcPropertySet"):
+            for v in _values(prop):
+                if v is not None and v.is_a().upper() != row[1].upper():
+                    out.append("%s.%s: %s, apk_psets.py says %s" % (where, prop.Name, v.is_a(), row[1]))
+    return out
+
+
 def _check_set(pdef, owner):
     """Problems of one property set / quantity set as it is attached to `owner`."""
     name = pdef.Name or ""
     where = "%s on %s" % (name, owner.is_a())
+    if name.startswith("APK_"):
+        return _check_apk(pdef, where)
     if not name.startswith(("Pset_", "Qto_")):
         return []  # the APK_ naming rule is checked once per set in pset_problems
     tmpl = _templates().get_by_name(name)
