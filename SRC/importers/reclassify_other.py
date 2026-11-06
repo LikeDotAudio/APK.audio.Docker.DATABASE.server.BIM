@@ -82,8 +82,12 @@ def main(argv=None):
     moved = [p for p in parts if (p.get("category"), p.get("class")) != before[p["id"]]]
     if not a.dry_run:
         for p in moved:
-            with open(paths[p["id"]], "w", encoding="utf-8") as fh:
+            # write-then-rename: the server reloads when a maker folder's mtime moves (store._newest),
+            # which an in-place write never does
+            tmp = paths[p["id"]] + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
                 fh.write(dumps(normalise(p)))
+            os.replace(tmp, paths[p["id"]])
     left = sum(p.get("category") == "Other" for p in parts)
     print(f"{'would move' if a.dry_run else 'moved'} {len(moved)}: "
           + ", ".join(f"{k} {v}" for k, v in tally.items()) + f"; Other left {left}")

@@ -541,8 +541,12 @@ def main(argv=None):
             tally[new["stage"]] += 1
             print(f"  {new['stage']:8} {pid}: " + ", ".join(k for k in ("physical", "power", "ports") if new.get(k)))
             if not a.dry_run:
-                with open(path, "w", encoding="utf-8") as fh:
+                # write-then-rename: the server reloads when a maker folder's mtime moves (store._newest),
+                # which an in-place write never does
+                tmp = path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as fh:
                     fh.write(dumps(new))
+                os.replace(tmp, path)
     print(f"{'would write' if a.dry_run else 'wrote'}: " + ", ".join(f"{k} {v}" for k, v in sorted(tally.items())))
     return 0
 
