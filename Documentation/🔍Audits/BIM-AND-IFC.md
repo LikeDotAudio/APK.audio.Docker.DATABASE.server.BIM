@@ -57,8 +57,8 @@ You were right that the electrical properties need names. Today they have only p
    HasProtectiveEarth, IP_Code, InsulationStandardClass). The power ports should go out under the port Pset
    for cables, `Pset_DistributionPortTypeCable` (ConnectionType, ConnectionGender, ConductorFunction,
    Voltage, Current, Power, Protocols). The private `Pset_APK_*` sets should keep only what IFC has no word
-   for: stage, ApkId, rack units, face, count. *Check each property name and its applicable entities against
-   the IFC4 ADD2 TC1 Pset pages before coding. The names above are from memory, not checked.*
+   for: stage, ApkId, rack units, face, count. Verified against IfcOpenShell's IFC4 Pset templates on
+   2026-11-06. `Pset_ElectricalDeviceCommon` applies to every `IfcDistributionElement`, so it covers all of our entities.
 4. **The connector vocabulary is open, so ConnectionType can't be filled.** 1,787 power-domain ports
    use spellings like `IEC C14`, `AC inlet`, `AC power inlet`, `NEMA 5-15P`, `powerCON`, and 545 have no
    connector at all. A closed connector list in `contracts` (IEC 60320 Cxx, NEMA x-yyP/R, powerCON,
@@ -83,17 +83,24 @@ Units stay SI per the CAD rule: the value is a bare number, and the unit belongs
 |---|---|---|
 | `power.voltage_v` | `Pset_ElectricalDeviceCommon` · `RatedVoltage` | IfcElectricVoltageMeasure |
 | `power.current_a` | `Pset_ElectricalDeviceCommon` · `RatedCurrent` | IfcElectricCurrentMeasure |
-| `power.watts` | `Pset_ElectricalDeviceCommon` · `NominalPowerConsumption` † | IfcPowerMeasure |
+| `power.watts` | `Pset_DistributionPortTypeCable` · `Power` **on the supply port** ‡ | IfcPowerMeasure |
+| (absent) power factor | `Pset_ElectricalDeviceCommon` · `PowerFactor` | IfcNormalisedRatioMeasure |
 | (absent) mains Hz | `Pset_ElectricalDeviceCommon` · `NominalFrequencyRange` | IfcFrequencyMeasure |
 | (absent) earth / class I | `Pset_ElectricalDeviceCommon` · `HasProtectiveEarth`, `InsulationStandardClass` | IfcBoolean / enum |
 | (absent) IP rating | `Pset_ElectricalDeviceCommon` · `IP_Code` | IfcLabel |
-| `physical.weight_kg` | `Qto_*BaseQuantities` · `GrossWeight` | IfcMassMeasure |
+| `physical.weight_kg` | `Qto_AudioVisualApplianceBaseQuantities` (also `Qto_Communications…`, `Qto_ElectricAppliance…`) · `GrossWeight` | IfcQuantityWeight |
+| instance serial | `Pset_ManufacturerOccurrence` · `SerialNumber` (+ `BarCode`, `AcquisitionDate`) | IfcIdentifier |
 | port `connector` | `Pset_DistributionPortTypeCable` · `ConnectionType` (+ `ConnectionGender`) | enum |
 | port per-terminal V / A / W | `Pset_DistributionPortTypeCable` · `Voltage`, `Current`, `Power` | measures |
 | port signal protocols | `Pset_DistributionPortTypeCable` · `Protocols` | IfcLabel list |
 
-† Not every name in this table has been checked against the published ISO 16739-1 property list, and the
-power one is the least certain. Check every name before it goes into `contracts/src/bim-part.ts`.
+Every name above was verified against IfcOpenShell's IFC4 Pset templates on 2026-11-06.
+‡ IFC4 has **no device-level power-consumption property**. `Pset_ElectricalDeviceCommon` stops at
+`PowerFactor`, and the appliance `…PHistory` sets hold only a `PowerState` time series. Watts belong on the
+`supply` port, which is where the part's model already puts power. Heat dissipation has no IFC4 word at
+all, so it goes in `APK_AVDevice` (below). Serial numbers belong to the **instance**
+(`/api/bim/instances`), not the part, so they go out only in a bench/rig export (finding 6). `Pset_Asset`
+holds accounting and tax types, not serials.
 
 One possible shape: a part gains `ifc: { "Pset_ElectricalDeviceCommon": { "RatedVoltage": 120, … } }` keyed
 exactly by Pset and property name. `ifc.py` would copy it out verbatim with the right measure type, and the
@@ -151,8 +158,16 @@ These came up while checking the notes against the schema:
 - In IFC4, `IfcFlowTerminal` / `IfcFlowController` / `IfcFlowSegment` are abstract supertypes. Files
   use the concrete subtypes (`IfcLightFixture`, `IfcOutlet`, `IfcSwitchingDevice`, `IfcProtectiveDevice`,
   `IfcCableCarrierSegment`, `IfcCableSegment`, `IfcTransformer`, `IfcElectricGenerator`), as `ifc.py` already does.
-- `Pset_ElectricalCircuit` and `Pset_CableCarrierSegmentOccurrence`: verify both names against the
-  official Pset list before relying on them. The IFC4 sets for cable carriers are the `…TypeCommon` ones.
+- `Pset_ElectricalCircuit` and `Pset_CableCarrierSegmentOccurrence` **do not exist in IFC4** (verified).
+  The cable-carrier sets are `Pset_CableCarrierSegmentTypeCommon`, `…TypeCableTraySegment`,
+  `…TypeCableLadderSegment`, `…TypeCableTrunkingSegment`, `…TypeConduitSegment` and
+  `Pset_CableCarrierFittingTypeCommon`, plus `Qto_CableCarrierSegmentBaseQuantities`.
+- `Pset_Asset` (IfcAsset) holds AssetAccountingType, AssetTaxType and AssetInsuranceType. The serial
+  number lives in `Pset_ManufacturerOccurrence.SerialNumber`.
+- `IfcPropertySingleValue` is right: it's the container `ifc.py` already writes (Name, Description,
+  NominalValue, Unit). The fix is only the NominalValue type (`IFCLABEL` → the measure). bSDD
+  (bsdd.buildingsmart.org) has an API that can check names automatically. The standards site refuses
+  automated fetches, so IfcOpenShell's bundled templates are the practical oracle for a test.
 - BCF (BIM Collaboration Format) is for issues and clashes between tools. It doesn't apply to a device
   library yet. It would matter once CAD rooms are exchanged with outside MEP or structural models.
 
