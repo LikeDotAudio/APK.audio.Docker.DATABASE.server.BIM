@@ -175,8 +175,9 @@ class Handler(BaseHTTPRequestHandler):
             page = lib.search(filters(qs), offset, limit, qs.get("sort", ["featured"])[0], full)
             if self.panels:   # a model some live device presents its own panel for
                 live = self.panels.models()
-                for item in page["items"]:
-                    item["gui"] = fold(item.get("model")) in live
+                # a copy: with full=1 the items ARE the library's parts, and a flag
+                # written into them leaked into every later read (/bench included)
+                page["items"] = [dict(item, gui=fold(item.get("model")) in live) for item in page["items"]]
             return self._send(200, page)
         if path == "/makers":
             raw = qs.get("limit", ["0"])[0]
