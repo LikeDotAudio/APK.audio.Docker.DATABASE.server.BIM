@@ -1,0 +1,11 @@
+# The FM handover worker (cobie_worker.py) — its OWN image, never the MIT BIM server image.
+# ifcfm is LGPL-3.0-or-later (IfcOpenShell src/ifcfm): see NOTICE.md. Pin a MATCHED pair: ifcfm from the
+# same IfcOpenShell revision as the ifcopenshell wheel. ifcfm at 3026407 against the 0.9.0.post1 wheel
+# fails the cobie24 Coordinate sheet (tuple + list TypeError; the worker reports it in `skipped`).
+# Checked on a dev box (not in an image): ifcopenshell 0.9.0.post1, ifctester 0.9.0, odfpy 1.4.1,
+# ifcfm from IfcOpenShell 3026407abc89e7af761328f26568db3035e051e1 — 6/6 tests/test_cobie_worker.py.
+ifcopenshell==0.9.0.post1
+ifctester==0.9.0
+odfpy==1.4.1
+openpyxl>=3.1,<4
+ifcfm @ git+https://github.com/IfcOpenShell/IfcOpenShell@3026407abc89e7af761328f26568db3035e051e1#subdirectory=src/ifcfm
