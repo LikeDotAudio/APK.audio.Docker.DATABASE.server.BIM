@@ -216,6 +216,74 @@ The example does expose two real gaps in our export:
    `ConnectionGender` (finding 4) should also be filled, so a tool can flag a male-to-male or an
    output-into-output patch before site.
 
+## Assemblies: a device as a kit (chassis + mount + fasteners + accessories)
+
+The pasted assembly example has the right structure: an `IfcElementAssembly` whose parts hang off it by
+`IfcRelAggregates`. Its STEP does not follow IFC4:
+
+| In the example | IFC4 says (checked in the schema) |
+|---|---|
+| `.ACCESSORY ASSEMBLY.` | **`.ACCESSORY_ASSEMBLY.`**. The attribute before it, **`AssemblyPlace`** (`.SITE.` / `.FACTORY.`), is missing, so the line has the wrong attribute count |
+| `IFCELEMENTCOMPONENT(…)` for the VESA arm | `IfcElementComponent` is **abstract** and cannot be written. A bracket is **`IfcDiscreteAccessory(.BRACKET.)`** |
+| `IFCFLOWTERMINAL` for the display | valid, but the typed entity is **`IfcAudioVisualAppliance(.DISPLAY.)`** |
+| `IFCMECHANICALFASTENER(…,.BOLT.)` | valid. Write `NominalDiameter` / `NominalLength` (6 / 25 mm) as attributes, not in the name. **House rule: every drawn screw is square-drive (Robertson).** A VESA screw is `.SCREW.` with the drive in `ObjectType` |
+| `#220` defined twice, `#504` shared by two products | an id is defined once. Geometry shared between products is a **`IfcRepresentationMap` on the type + `IfcMappedItem`** per occurrence |
+| `'Box'` | correct as a RepresentationIdentifier, but its RepresentationType is **`'BoundingBox'`**. The others are `'SweptSolid'`, `'Brep'` and `'MappedRepresentation'`. Clearance (cable bend radius) has its own identifier, `'Clearance'` |
+
+A corrected kit, built with IfcOpenShell's own API, validates with **0 errors**: a display *type*
+(`IfcAudioVisualApplianceType` DISPLAY, with `Pset_ManufacturerTypeInformation` and its body geometry), a
+display *occurrence* typed by it (geometry arrives as `IfcMappedItem`), an `IfcDiscreteAccessory`
+BRACKET, and an `IfcMechanicalFastener` SCREW Ø6 × 25. All three are aggregated into an
+`IfcElementAssembly` ACCESSORY_ASSEMBLY at SITE.
+
+The example exposes three structural gaps in our export:
+
+10. **No type/occurrence split. This is the most important finding on this page.** In IFC a
+    catalogue entry is a *type object* (`IfcAudioVisualApplianceType`, `IfcCommunicationsApplianceType`, …),
+    and each placed device is an *occurrence* linked by `IfcRelDefinesByType`. That is exactly our split:
+    **a BIM part is the type, and a bench instance (`/api/bim/instances`) or a CAD placement is the occurrence.**
+    `ifc.py` writes each part as a lone occurrence. It should write the part as a type that carries the
+    Psets, the ports and a `RepresentationMap`. A rig export then places occurrences that reuse it, which is
+    the `IfcMappedItem` "define once, place 24 times" from the example.
+11. **The predefined type is almost always USERDEFINED.** IFC4 has `IfcAudioVisualApplianceTypeEnum` =
+    AMPLIFIER, CAMERA, DISPLAY, MICROPHONE, PLAYER, PROJECTOR, RECEIVER, SPEAKER, SWITCHER, TELEPHONE,
+    TUNER. The part's `class` should map onto these (Amplifier → AMPLIFIER, Matrix → SWITCHER, …). Today
+    only Microphones get a real value.
+12. **A part can't say what kit it comes in.** The library has 1,947 Accessories parts (433 "Mount &
+    Hardware", 916 cables) and 2,808 rack-mount parts, but nothing links a display to its arm or a 1U box
+    to its ears and screws. Proposed field: `assembly: [{ "part": "<maker>/<model>", "qty": 4, "role":
+    "mount" | "fastener" | "accessory" | "supply", "place": "factory" | "site" }]`. It exports as an
+    `IfcElementAssembly` ACCESSORY_ASSEMBLY aggregating one occurrence per entry. That gives the
+    BOM its hardware counts and a total `GrossWeight` (display 38.5 kg + arm 12 kg) for the structural
+    check, straight from the IFC.
+
+## IfcOpenShell: what it gives this project
+
+[IfcOpenShell](https://github.com/IfcOpenShell/IfcOpenShell) is the open-source IFC toolkit (C++ core,
+Python API, LGPL-3.0-or-later for the libraries; the Bonsai Blender add-on is GPL-3). Every schema check on
+this page was made with it (pip `ifcopenshell`, IFC4 schema + bundled Pset templates). A shallow clone
+(`3026407`, 2026-11-05, 442 MB) was surveyed outside the tree. The parts that matter here:
+
+| Package | What it is | Use here |
+|---|---|---|
+| `ifcopenshell.validate` | schema validation (attribute count, enum values, abstract entities, where-rules) | **the test oracle**: run every `ifc.build()` output through it in `SRC/tests` |
+| `util/schema/*` + `ifcopenshell.util.pset` | the official Pset/Qto templates for IFC2x3, IFC4 and IFC4x3 as data | check that every property name `ifc.py` writes exists and applies to its entity, so nothing is recalled from memory |
+| `ifctester` | **IDS** (buildingSMART Information Delivery Specification) checker | encode our rules as an `.ids` file, e.g. "every Audio part has `Pset_ElectricalDeviceCommon.RatedVoltage`" or "every power port has `ConnectionType`". This is the standard form of the "electrical properties need names" requirement, and it's what a client's BIM mandate would hand us |
+| `ifcopenshell.api.type` (`assign_type`, `map_type_representations`) | type objects + mapped geometry | finding 10 (part = type, instance = occurrence) |
+| `ifcopenshell.api.system` (`add_port`, `connect_port`, `assign_system`, `assign_flow_control`) | ports, `IfcRelConnectsPorts`, distribution systems | finding 6 (the bench/rig as one IFC with every patch) |
+| `bsdd` | standalone bSDD API client | look up a property's URI and data type, and classify parts against a bSDD dictionary |
+| `ifcfm` | facility-management (COBie successor) extraction | owner handover: serials, makers and manuals per installed device |
+| `ifcdiff`, `ifcclash`, `ifcpatch` | diff, clash detection, scripted fixes | our GlobalIds are deterministic, so `ifcdiff` shows only real changes between two exports |
+| `pyodide`, `ifcviewer-web` | IfcOpenShell compiled for the browser | could let the CAD or BIM Store read and write IFC client-side with no server |
+| `ifcmcp` | an MCP server over `ifcquery`/`ifcedit` | lets an assistant query an exported rig directly |
+
+**How to bring it in (not decided).** The BIM server is standard-library-only by design, so `ifc.py`
+stays a small stdlib writer, and IfcOpenShell becomes a **test/dev dependency**: `ifcopenshell` and
+`ifctester` from pip in the test stage, with the clone kept outside the tree. A vendored copy or submodule
+would add 442 MB and an LGPL obligation to every image for code only the tests need. If the export
+later needs geometry IfcOpenShell builds better (mapped types, Breps), it can move to an IfcOpenShell-based
+exporter in its own worker image.
+
 ## Suggested next step
 
 File one roadmap item: *"IFC export speaks the ISO names for electrical data"*. Scope it to findings 1–5
