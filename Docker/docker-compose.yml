@@ -38,6 +38,8 @@ services:
       # The Discovery Engine's roster, through os-api's /discovery relay (instances.py).
       # Empty switches the instance registry off.
       - APK_BIM_DISCOVERY=${APK_BIM_DISCOVERY:-http://os-api:8080/discovery}
+      # The FM handover worker below (bim/cobie.py). Empty switches GET /api/bim/cobie off.
+      - APK_BIM_IFCFM=${APK_BIM_IFCFM-http://ifcfm:8170}
       # The NMOS registry's IS-04 Query API: which bench instances are registered now (ROAD-3533).
       # Empty switches it off.
       - APK_BIM_NMOS_QUERY=${APK_BIM_NMOS_QUERY:-http://NMOS-Dev:3211/x-nmos/query/v1.3}
@@ -53,6 +55,23 @@ services:
       - type: volume
         source: bim-state
         target: /srv/bim/state
+
+  # THE FM HANDOVER WORKER (ROAD-3598): COBie 2.4 of a rig's IFC, asked by GET /api/bim/cobie.
+  # ⚠️ 8170 IS NOT PUBLISHED — no `ports:`; only `bim` reaches it, as ifcfm:8170 on this network.
+  # Its own image: ifcfm / ifcopenshell are LGPL-3.0-or-later (SRC/workers/ifcfm/NOTICE.md), kept out of
+  # the MIT bim image. It stores nothing.
+  ifcfm:
+    build:
+      context: ".."
+      dockerfile: "Docker/ifcfm-worker/Dockerfile"
+    image: database-bim-ifcfm:local
+    container_name: Storage-BIM-ifcfm
+    expose:
+      - "8170"
+    restart: unless-stopped
+    user: "${APK_UID:-1000}:${APK_GID:-1000}"
+    environment:
+      - APK_IFCFM_PORT=8170
 
 volumes:
   bim-state:

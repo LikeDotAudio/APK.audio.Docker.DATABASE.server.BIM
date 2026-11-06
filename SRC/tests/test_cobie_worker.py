@@ -2,8 +2,8 @@
 # MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
 """bom-fm-6: the FM handover worker (SRC/workers/ifcfm/cobie_worker.py) makes COBie 2.4 from the bench IFC.
 
-Run: APK_IFCFM_SRC=<IfcOpenShell checkout>/src/ifcfm python -I -m unittest discover -s SRC/tests -p test_cobie_worker.py
-Skips cleanly without IfcOpenShell or ifcfm (pip install ifcfm, or APK_IFCFM_SRC). The image is not built here.
+Run: python -I -m unittest discover -s SRC/tests -p test_cobie_worker.py
+Skips cleanly without IfcOpenShell or ifcfm (pip install -r SRC/workers/ifcfm/requirements.txt, or APK_IFCFM_SRC).
 """
 import csv
 import io
@@ -78,6 +78,16 @@ class CobieWorker(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(self.zip)) as z:
             self.assertEqual(json.loads(z.read("report.json"))["skipped"], self.report["skipped"])
         self.assertEqual(self.report["sheets"]["Space"], 1, "the bench's one IfcSpace (The Lab)")
+
+    def test_the_pinned_pair_skips_no_sheet(self):
+        """On the image's pins (requirements.txt) every cobie24 sheet extracts, Coordinate included (ROAD-3598)."""
+        pins = dict(l.split("==") for l in (SRC / "workers" / "ifcfm" / "requirements.txt").read_text("utf-8").split()
+                    if "==" in l and not l.startswith("#"))
+        from importlib.metadata import version
+        if (version("ifcopenshell"), version("ifcfm")) != (pins["ifcopenshell"], pins["ifcfm"]):
+            self.skipTest("not the pinned ifcopenshell / ifcfm pair")
+        self.assertIn("Coordinate", self.report["sheets"])
+        self.assertEqual(self.report["skipped"], {})
 
     def test_not_an_ifc_is_refused(self):
         with self.assertRaises(ValueError):

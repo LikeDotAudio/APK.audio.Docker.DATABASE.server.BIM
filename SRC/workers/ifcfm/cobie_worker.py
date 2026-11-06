@@ -21,9 +21,12 @@ in an IfcSpace); System <- IfcDistributionSystem; Connection <- IfcRelConnectsPo
 Readiness plan); Contact <- IfcActor (makers, suppliers, RACI roles); Document <- IfcRelAssociatesDocument.
 
 A sheet whose ifcfm extractor fails on this IfcOpenShell (the cobie24 Coordinate sheet raises TypeError
-on ifcopenshell 0.9.0.post1: a tuple + list in get_coordinate_elements) is left empty and named in
-report['skipped'] with the error — never a silent hole, never a crash of the whole handover. The image
-pins matched versions (requirements.txt) so that list is empty there.
+with ifcfm 0.9.0 on ifcopenshell 0.9.0.post1: a list + tuple in get_coordinate_elements) is left empty and
+named in report['skipped'] with the error — never a silent hole, never a crash of the whole handover. The
+image pins the matched 0.8.5 pair (requirements.txt), on which that list is empty.
+
+THE WIRING (ROAD-3598): the `ifcfm` service of Docker/docker-compose.yml, :8170 on the stack network, never
+published; the BIM server's GET /api/bim/cobie (bim/cobie.py) is the only door to it.
 """
 import io
 import json
@@ -188,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
         sys.stderr.write("ifcfm-worker %s\n" % (fmt % args))
 
 
-def serve(host="0.0.0.0", port=8170):   # inside the stack network only: never published (no-port rule; owner decides the wiring)
+def serve(host="0.0.0.0", port=8170):   # the stack network only: never published (no-port rule); bim/cobie.py is its one caller
     ThreadingHTTPServer((host, port), Handler).serve_forever()
 
 

@@ -40,6 +40,11 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/bom?rig=<drawing>[&project=]  the same over a CAD drawing's placements: its newest .ifc twin in the
                                                  model archive /api/files/ifc/<project = drawing>/ (config.ini [files]),
                                                  404 bom_drawing_not_stored when the archive has none
+  GET    /api/bim/cobie[?rig=bench|<drawing>][&project=][&format=xlsx|ods|csv]
+                                                 THE FM HANDOVER: COBie 2.4 of that rig's .ifc (bom.ifc, or the drawing's
+                                                 stored twin), made by the ifcfm worker (bim/cobie.py; its own LGPL
+                                                 image, :8170 on the stack network); X-APK-COBie-Skipped names any
+                                                 sheet the worker left empty; 503 when the worker is off / unreachable
   GET    /api/bim/site.ifc                       the same model plus every identified registry device (instances.py)
   GET    /api/bim/site.json                      site.ifc rendered as JSON keyed by GlobalId (bim/site_json.py): spine,
                                                  types, devices + DATA interfaces, cables, vlans, prefixes, streams —
@@ -148,6 +153,20 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    def _send_file(self, body, ctype, name, extra=None):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Disposition", 'attachment; filename="%s"' % name)
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Expose-Headers", "Content-Disposition, X-APK-COBie-Skipped")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
     # Every error names its code in contracts/problems/problems.json, so a page
     # shows the same title, cause and fix every other part of the bench does.
     PROBLEM = {400: "bad_input", 404: "http_not_found", 409: "bad_input", 413: "bad_input",
@@ -229,6 +248,28 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/bom":
                 return self._send(200, bom.body(doc, lib, rig))
             return self._send(200, bom.ifc_text(doc, lib), "application/x-step; charset=utf-8")
+        if path == "/cobie":
+            from . import bom, cobie
+            rig = qs.get("rig", ["bench"])[0] or "bench"
+            fmt = qs.get("format", ["xlsx"])[0] or "xlsx"
+            if fmt not in cobie.FORMATS:
+                return self._error(400, "format is one of %s" % ", ".join(cobie.FORMATS))
+            if rig in bom.RIGS:
+                with self.bench.lock:
+                    doc = json.loads(json.dumps({k: v for k, v in self.bench.doc.items() if k != "source"}))
+                text = bom.ifc_text(doc, lib)
+            else:
+                try:
+                    text, _url = bom.fetch_drawing(rig, (qs.get("project", [""])[0] or None))
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                except bom.NotStored as exc:
+                    return self._error(404, str(exc), bom.NOT_STORED)
+            try:
+                data, ctype, skipped = cobie.handover(text, fmt)
+            except cobie.WorkerError as exc:
+                return self._error(exc.status, str(exc), "http_server_error")
+            return self._send_file(data, ctype, cobie.filename(rig, fmt), {"X-APK-COBie-Skipped": ",".join(skipped)})
         if path in ("/bench.ifc", "/site.ifc", "/site.json"):
             registry = None
             if path != "/bench.ifc" and self.instances:

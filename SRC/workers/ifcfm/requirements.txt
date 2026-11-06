@@ -1,11 +1,14 @@
 # The FM handover worker (cobie_worker.py) — its OWN image, never the MIT BIM server image.
-# ifcfm is LGPL-3.0-or-later (IfcOpenShell src/ifcfm): see NOTICE.md. Pin a MATCHED pair: ifcfm from the
-# same IfcOpenShell revision as the ifcopenshell wheel. ifcfm at 3026407 against the 0.9.0.post1 wheel
-# fails the cobie24 Coordinate sheet (tuple + list TypeError; the worker reports it in `skipped`).
-# Checked on a dev box (not in an image): ifcopenshell 0.9.0.post1, ifctester 0.9.0, odfpy 1.4.1,
-# ifcfm from IfcOpenShell 3026407abc89e7af761328f26568db3035e051e1 — 6/6 tests/test_cobie_worker.py.
-ifcopenshell==0.9.0.post1
-ifctester==0.9.0
+# ifcfm is LGPL-3.0-or-later (IfcOpenShell src/ifcfm): see NOTICE.md. Pin a MATCHED pair: ifcfm released
+# with the same IfcOpenShell as the ifcopenshell wheel (both from PyPI, no git build).
+# 0.8.5 / 0.8.5 passes every cobie24 sheet, Coordinate included (ROAD-3598, 2026-11-06). Not 0.9.0: ifcfm
+# 0.9.0 (and IfcOpenShell 3026407) against ifcopenshell 0.9.0.post1 fails Coordinate — 0.9's by_type
+# answers a tuple, get_coordinate_elements does list + tuple (TypeError; the worker reports it in `skipped`).
+# Checked on the bench IFC: 6/6 SRC/tests/test_cobie_worker.py, skipped == {}.
+ifcopenshell==0.8.5
+ifcfm==0.8.5
+ifctester==0.8.5
 odfpy==1.4.1
-openpyxl>=3.1,<4
-ifcfm @ git+https://github.com/IfcOpenShell/IfcOpenShell@3026407abc89e7af761328f26568db3035e051e1#subdirectory=src/ifcfm
+openpyxl==3.1.5
+pandas==3.1.1
+numpy==2.5.4

@@ -105,6 +105,19 @@ the published copy when 8160 does not answer its health probe. **Contract:** `SR
 `/library/contract/…`; `node --test SRC/tests/ui/library-contract.test.mjs` checks the samples and what the
 loader builds.
 
+## The FM handover — COBie 2.4 (`/api/bim/cobie`, ROAD-3598)
+
+`GET /api/bim/cobie?rig=bench` answers the bench's COBie 2.4 workbook (`&format=xlsx` default, `ods`, or
+`csv` = a zip of one CSV per sheet); `?rig=<drawing>[&project=]` does the same for a CAD drawing's stored
+`.ifc` twin. COBie is a **report** of the IFC, never a model: the server builds `bom.ifc` (every kit
+expanded) and POSTs it to the **FM handover worker** (`SRC/workers/ifcfm/cobie_worker.py`), the `ifcfm`
+service of this stack (`Storage-BIM-ifcfm`, `:8170` on the stack network, **never published**). The worker
+is its own image (`Docker/ifcfm-worker/`) because ifcfm / IfcOpenShell are LGPL-3.0-or-later
+(`SRC/workers/ifcfm/NOTICE.md`); the BIM server image stays MIT and standard library. Pins: the matched
+ifcopenshell 0.8.5 / ifcfm 0.8.5 pair, on which every cobie24 sheet extracts (Coordinate included);
+`X-APK-COBie-Skipped` names any sheet a worker had to leave empty. 503 when the worker is off
+(`APK_BIM_IFCFM=` / `config.ini [cobie]`) or unreachable.
+
 ## Each device's default GUI
 
 The node binds every discovered device to its family's template and publishes the panel retained at
