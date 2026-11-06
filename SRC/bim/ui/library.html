@@ -19,7 +19,9 @@
                                                         as the CAD draws it, ref its BIM reference (ROAD-3575)
      contract/library@1/ writes these down; picker.js (APKLibrary.pick) is the loader a host
      calls instead of wiring its own iframe (ROAD-3575). Every list row is a drag source of
-     application/x-apk-bim {bim, ref}.
+     application/x-apk-bim {bim, ref}. In mode=sheet too (the owner, 2026-11-06: "touch library items"):
+     the page's parts are listed under the tree — a click says `part` (the host shows its card and
+     picks it on the sheet), a drag onto the CAD places it.
      The public static site has no 8160: build_os_manifests.py publishes this page with
      the library snapshot (OS/system/bim/library/), where it finds no API and reads the
      snapshot files beside it instead. One codebase for all of it.
@@ -121,7 +123,7 @@
     if (start) start.title = start.q ? 'search “' + start.q + '”' : (start.maker ? (start.category || '') + ' › ' + start.maker : start.category || 'BIM library');
     var shownParts = {};
     browser = APKBimLibrary.mount(document.querySelector('.abl-browser'), {
-      api: api, socket: sock, snapshot: snapshot, per: mode === 'sheet' ? 240 : 50, list: mode !== 'sheet',
+      api: api, socket: sock, snapshot: snapshot, per: mode === 'sheet' ? 240 : 50, list: true,
       start: mode === 'sheet' ? 'first' : (start || true),
       onPart: show,
       onResults: function (r) {
