@@ -19,3 +19,6 @@
   the picker driven in Chrome (BOM, Block Buddy); re-import byte-stable with and without the seeds.
 - After a library change the static Acoustic site's catalogue is regenerated:
   `python3 SRC/importers/export_rack.py > …/EDITORS.Acoustic.Like.audio/vendor/bim/parts.json`.
+
+## Releases
+- **Released `2.0.0`, tag `v2.0.0`** (2026-11-05, ROAD-3452, the owner's V2) — no SDK pin; every manifest says 2.0.0; GitHub release `v2.0.0`.
