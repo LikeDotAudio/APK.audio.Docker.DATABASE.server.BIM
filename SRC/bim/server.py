@@ -14,7 +14,7 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/makers[?q=&sort=name|parts&limit=N] every maker with its part count
   GET    /api/bim/makers/<maker>                 one maker record
   GET    /api/bim/parts/<maker>/<model>          the part (apk.bim.part/1)
-  GET    /api/bim/parts/<maker>/<model>.ifc      IFC4, built on request
+  GET    /api/bim/parts/<maker>/<model>.ifc      IFC4X3_ADD2, built on request
   GET    /api/bim/parts/<maker>/<model>.svg      the front panel, mm
   GET    /api/bim/parts/<maker>/<model>.oca      the OcaBin the OS BIM window reads
   GET    /api/bim/schema                         categories, sides, domains

@@ -1,11 +1,14 @@
 # Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
 # MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
-"""A part as IFC4 (ISO-10303-21), built on request — never committed.
+"""A part as IFC4X3_ADD2 (ISO 16739-1:2024, ISO-10303-21), built on request — never committed.
 
 Same shape OS/BIM/library's hand-built .ifc files had (their builder,
 build_bim_parts.py, no longer exists — this replaces it): one element per
-part, Pset_ManufacturerTypeInformation, Pset_APK_Provenance, one
-IfcDistributionPort per terminal nested under the element. New: when the part
+part, Pset_ManufacturerTypeInformation, APK_Part, one IfcDistributionPort
+per port row (APK_Terminal) nested under the element. Custom sets are APK_*
+(Pset_ is reserved for ISO). Checked by tests/test_ifc_oracle.py: 0 schema +
+EXPRESS-rule statements, every Pset_ against the IFC4X3 templates, the IDS
+tools/ifc/apk-av.ids. The part as an IFC type object is ROAD-3580. New: when the part
 knows its width/height/depth, a bounding-box body (an extruded rectangle, mm),
 so any BIM tool shows a box of the right size where the device goes.
 
@@ -80,8 +83,8 @@ class _W:
         return "\n".join("#%d=%s;" % (i + 1, t) for i, t in enumerate(self.lines))
 
 
-def label(name, value):
-    return "IFCPROPERTYSINGLEVALUE(%s,$,IFCLABEL(%s),$)" % (s(name), s(value))
+def label(name, value, measure="IFCLABEL"):
+    return "IFCPROPERTYSINGLEVALUE(%s,$,%s(%s),$)" % (s(name), measure, s(value))
 
 
 def build(part):
@@ -91,7 +94,9 @@ def build(part):
     org = w.add("IFCORGANIZATION($,'APK.audio','BIM library',$,$)")
     po = w.add("IFCPERSONANDORGANIZATION(%s,%s,$)" % (person, org))
     app = w.add("IFCAPPLICATION(%s,'1','APK.audio BIM library','DATABASE.server.BIM')" % org)
-    oh = w.add("IFCOWNERHISTORY(%s,%s,$,.ADDED.,$,$,$,0)" % (po, app))
+    # ChangeAction $: .ADDED. without LastModifiedDate breaks IfcOwnerHistory.CorrectChangeAction, and
+    # a LastModifiedDate would make two builds differ. CreationDate 0 keeps the file deterministic.
+    oh = w.add("IFCOWNERHISTORY(%s,%s,$,$,$,$,$,0)" % (po, app))
     unit = w.add("IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)")
     units = w.add("IFCUNITASSIGNMENT((%s))" % unit)
     origin = w.add("IFCCARTESIANPOINT((0.,0.,0.))")
@@ -116,13 +121,15 @@ def build(part):
         rep = w.add("IFCPRODUCTDEFINITIONSHAPE($,$,(%s))" % shape)
 
     entity, ptype = ENTITY.get(part.get("category"), DEFAULT_ENTITY)
+    # ObjectType names the USERDEFINED kind (EXPRESS rule CorrectPredefinedType), so it is never $
+    object_type = part.get("class") or part.get("category") or "APK part"
     el = w.add("%s('%s',%s,%s,%s,%s,%s,%s,%s,.%s.)" % (
         entity, guid(pid, "element"), oh, s(part.get("name")), s((part.get("description") or "")[:500]),
-        s(part.get("class") or part.get("category")), place, rep, s(part.get("model")), ptype))
+        s(object_type), place, rep, s(part.get("model")), ptype))
     w.add("IFCRELCONTAINEDINSPATIALSTRUCTURE('%s',%s,$,$,(%s),%s)" % (guid(pid, "contained"), oh, el, site))
 
     def pset(name, props, on, role):
-        ids = [w.add(label(k, v)) for k, v in props if v not in (None, "")]
+        ids = [w.add(label(*kv)) for kv in props if kv[1] not in (None, "")]
         if not ids:
             return
         ps = w.add("IFCPROPERTYSET('%s',%s,%s,$,(%s))" % (guid(pid, role, "pset"), oh, s(name), ",".join(ids)))
@@ -130,10 +137,10 @@ def build(part):
 
     pset("Pset_ManufacturerTypeInformation", [
         ("Manufacturer", part.get("manufacturer")), ("ModelReference", part.get("model")),
-        ("ModelLabel", part.get("name")), ("ArticleNumber", part.get("part_number")),
+        ("ModelLabel", part.get("name")), ("ArticleNumber", part.get("part_number"), "IFCIDENTIFIER"),
     ], el, "mti")
     power = part.get("power") or {}
-    pset("Pset_APK_Part", [
+    pset("APK_Part", [
         ("ApkId", pid), ("ApkCategory", part.get("category")), ("ApkClass", part.get("class")),
         ("Stage", part.get("stage")), ("RackUnits", phys.get("rack_units")),
         ("WidthMm", phys.get("width_mm")), ("HeightMm", phys.get("height_mm")), ("DepthMm", phys.get("depth_mm")),
@@ -149,7 +156,7 @@ def build(part):
         pr = w.add("IFCDISTRIBUTIONPORT('%s',%s,%s,%s,%s,$,$,%s,.CABLE.,%s)" % (
             guid(pid, "port", str(i)), oh, s(name), s(port.get("signal")), s(dom),
             FLOW.get(side, ".NOTDEFINED."), SYSTEM.get(dom, ".SIGNAL.")))
-        pset("Pset_APK_Terminal", [
+        pset("APK_Terminal", [
             ("Connector", port.get("connector")), ("ApkDomain", dom), ("ApkSide", side),
             ("Count", port.get("count", 1)), ("Face", port.get("face")),
         ], pr, "port%d" % i)
@@ -161,7 +168,7 @@ def build(part):
     stamp = (part.get("updated_at") or "1970-01-01T00:00:00")[:19]  # unknown, but deterministic
     return "\n".join([
         "ISO-10303-21;", "HEADER;",
-        "FILE_DESCRIPTION(('ViewDefinition [ReferenceView_V1.2]'),'2;1');",
+        "FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');",
         "FILE_NAME(%s,%s,('APK.audio'),('APK.audio'),'DATABASE.server.BIM','APK.audio BIM library','');" % (s(fname), s(stamp)),
-        "FILE_SCHEMA(('IFC4'));", "ENDSEC;", "DATA;", w.body(), "ENDSEC;", "END-ISO-10303-21;", "",
+        "FILE_SCHEMA(('IFC4X3_ADD2'));", "ENDSEC;", "DATA;", w.body(), "ENDSEC;", "END-ISO-10303-21;", "",
     ])

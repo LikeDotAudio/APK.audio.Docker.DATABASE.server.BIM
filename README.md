@@ -9,7 +9,7 @@ now reads one library of **parts**, one file per model, from this container.
 |---|---|
 | Parts | 18,383 from 1,184 makers — 7,155 fully described, 11,228 stubs (make/model/description only) |
 | Format | `apk.bim.part/1` JSON, one file per model, `SRC/library/<maker>/<model>.bim.json` |
-| Views built on request | IFC4 (`.ifc`, schema-valid), front panel in mm (`.svg`), OcaBin for the OS BIM window (`.oca`) |
+| Views built on request | IFC4X3_ADD2 (`.ifc`, schema + EXPRESS-rule valid, `tests/test_ifc_oracle.py`), front panel in mm (`.svg`), OcaBin for the OS BIM window (`.oca`) |
 | Served at | `/api/bim/*` through the gateway (WEB.Traffic-Router) → `bim:8150`; no host port |
 | Browsed with | the **BIM Store** softapp (`Softapps/DATABASE/DATABASE.BIM.Store`) — departments, catalogue, product pages |
 | Edited with | the **Device editor** (`Save to Library`) or the store's JSON editor — `PUT /api/bim/parts/<id>` |
@@ -132,7 +132,7 @@ Docker/            Dockerfile + docker-compose.yml (service `bim`, container Sto
 SRC/bim/           the server — standard library only
     part.py        the part shape, slugs, normalise/validate/merge
     store.py       the library on disk + the in-memory index (search, facets, save, delete)
-    ifc.py         IFC4 writer (deterministic GlobalIds)
+    ifc.py         IFC4X3_ADD2 writer (deterministic GlobalIds)
     render.py      front-panel SVG, OcaBin view
     instances.py   the bench's devices, tied to parts, remembered after they die
     panels.py      each device's default GUI: its retained panel on the bus
