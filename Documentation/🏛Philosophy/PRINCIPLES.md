@@ -27,3 +27,8 @@
     and calls `APKLibrary.pick` → `[{bim, ref}]` — no editor keeps its own copy of the picker or of the parts.
 12. **Errors the bench's way.** Every error reply names its `contracts/problems` code; the picker shows the
     shared problem card with Retry.
+13. **Every part is also an IFC type, and every bench an IFC model.** Saving a part writes `<model>.bim.json`
+    and its byte-deterministic ISO 16739-1:2024 (`IFC4X3_ADD2`) twin `<model>.ifc` together, or neither
+    (`bim/twin.py`); the bench writes `bench.json` and `bench.ifc` the same way. Standard property names first,
+    declared `APK_*` sets for the rest, validated by `tools/ifc/oracle.py`, the IDS and the census. The why and
+    the how for the whole site: root `Documentation/🏛Philosophy/IFC IS THE MODEL.md`.
