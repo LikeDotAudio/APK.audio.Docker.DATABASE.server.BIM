@@ -39,6 +39,16 @@ class LibraryTree(unittest.TestCase):
         self.assertEqual(sum(m["count"] for m in audio["makers"]), audio["count"])
         self.assertNotIn("zeta", [m["maker"] for m in audio["makers"]], "a stub is not in the library view")
 
+    def test_each_category_lists_its_kinds_with_a_sample_part(self):
+        """📖 Catalog › Home's tiles: every kind once, counts adding up, a sample from the kind."""
+        tree = self.lib.tree(P.LIBRARY_STAGES)
+        for cat in tree["categories"]:
+            self.assertEqual(sum(k["count"] for k in cat["classes"]), cat["count"])
+            for k in cat["classes"]:
+                sample = self.lib.get(k["sample"])
+                self.assertEqual((sample.get("class") or ""), k["class"])
+                self.assertIn("sample_ports", k)
+
     def test_a_block_is_what_the_cad_draws_and_nothing_heavier(self):
         b = P.block(self.lib.get("acme/a1"))
         self.assertEqual(b["ports"], [{"group": "IN", "side": "input", "count": 2}])

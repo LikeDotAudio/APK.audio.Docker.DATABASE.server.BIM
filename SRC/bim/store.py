@@ -342,11 +342,18 @@ class Library:
             parts = [p for p in self.parts.values() if p.get("stage") in stages]
         cats = {}
         for p in parts:
-            c = cats.setdefault(p.get("category") or "Other", {"count": 0, "seeded": 0, "makers": {}})
+            c = cats.setdefault(p.get("category") or "Other", {"count": 0, "seeded": 0, "makers": {}, "classes": {}})
             m = c["makers"].setdefault(p.get("maker") or "", {"count": 0, "seeded": 0})
-            for row in (c, m):
+            k = c["classes"].setdefault(p.get("class") or "", {"count": 0, "seeded": 0, "sample": None, "rank": None, "ports": 0})
+            for row in (c, m, k):
                 row["count"] += 1
                 row["seeded"] += p.get("stage") == "seeded"
+            # the kind's picture on 📖 Catalog › Home: its best-described part — declared before
+            # seeded, then the most ports, then the id (stable)
+            ports = sum(max(1, int(x.get("count") or 1)) for x in (p.get("ports") or []) if isinstance(x, dict))
+            rank = (p.get("stage") == "seeded", -ports, p.get("id") or "")
+            if k["rank"] is None or rank < k["rank"]:
+                k["rank"], k["sample"], k["ports"] = rank, p.get("id"), ports
         names = {k: (v.get("name") or k) for k, v in self.makers.items()}
         out = []
         for cat in sorted(cats, key=lambda c: (-cats[c]["count"], c)):
@@ -356,8 +363,14 @@ class Library:
             makers.sort(key=lambda r: (r["label"] or "").lower())
             # physical: false where the IFC mapping writes no type (Concepts) — what a host's
             # physical=1 leaves out, and what the published snapshot's search reads (ROAD-3604)
+            # the category's kinds (class), largest first — 📖 Catalog › Home's tiles, each
+            # with the part its picture is drawn from (ROAD: the catalogue's main page)
+            classes = [{"class": k, "count": r["count"], "seeded": r["seeded"], "sample": r["sample"],
+                        "sample_ports": r["ports"]}
+                       for k, r in c["classes"].items()]
+            classes.sort(key=lambda r: (-r["count"], r["class"].lower()))
             out.append({"category": cat, "count": c["count"], "seeded": c["seeded"],
-                        "physical": is_physical_category(cat), "makers": makers})
+                        "physical": is_physical_category(cat), "makers": makers, "classes": classes})
         return {"stages": list(stages), "total": len(parts), "seeded": sum(c["seeded"] for c in out), "categories": out}
 
     def stats(self):

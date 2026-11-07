@@ -265,3 +265,52 @@ i.is-missing { background: #3a3a3a; }
 .abl-mc-group-row th { background: var(--abl-raise); text-align: left; }
 .abl-mc-card.is-seeded-status .abl-mc-status { color: var(--abl-warn); }
 @media (max-width: 640px) { .abl-mc-body { flex-direction: column; } .abl-mc-side { width: auto; border-right: 0; border-bottom: 1px solid var(--abl-line); } }
+
+/* 📖 Catalog › 🗂 Home — categories of kinds, picked by mnemonic (apk-bim-catalog.js home) */
+.abl-cat-jump { display: flex; align-items: center; gap: 6px; color: var(--abl-dim); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.abl-cat-jump input { width: 84px; padding: 4px 6px; background: var(--abl-bg); color: var(--abl-text); border: 1px solid var(--abl-line); border-radius: 4px; font: 700 13px/1 ui-monospace, monospace; text-transform: uppercase; }
+.abl-cat-sec { padding: 4px 0 14px; border-bottom: 1px solid var(--abl-line); margin-bottom: 10px; }
+.abl-cat-h2 { margin: 4px 0 10px; font-size: 18px; color: var(--abl-accent); font-weight: 700; }
+.abl-cat-h2 small { color: var(--abl-dim); font-size: 11px; font-weight: 400; margin-left: 6px; }
+.abl-cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px 6px; }
+.abl-cat-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; background: none; border: 0; color: var(--abl-text); cursor: pointer; font: inherit; text-align: center; }
+.abl-cat-thumb { position: relative; width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; background: var(--abl-raise); border: 1px solid var(--abl-line); border-radius: 4px; overflow: hidden; }
+.abl-cat-tile:hover .abl-cat-thumb, .abl-cat-tile:focus-visible .abl-cat-thumb { border-color: var(--abl-accent); }
+.abl-cat-pic { max-width: 100%; max-height: 100%; object-fit: contain; }
+.abl-cat-glyph { font-size: 30px; line-height: 1; opacity: .85; }
+.abl-cat-code { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0; background: rgba(0,0,0,.62); color: var(--abl-accent); font: 700 11px/1.3 ui-monospace, monospace; letter-spacing: .05em; }
+.abl-cat-name { font-size: 11px; line-height: 1.25; color: var(--abl-dim); max-width: 92px; overflow-wrap: anywhere; }
+.abl-cat-n { font-size: 10px; color: var(--abl-dim); opacity: .7; }
+.abl-cat-tile.is-dim { opacity: .22; }
+.abl-cat-tile.is-hit .abl-cat-thumb { border-color: var(--abl-accent); box-shadow: 0 0 0 2px var(--abl-accent); }
+.abl-cat-tile.is-more .abl-cat-name { color: var(--abl-accent); }
+
+/* 📖 Catalog › 📑 Products — the dig-in: sub filters on the side, a section per kind */
+.abl-fb { padding: 8px 0; border-top: 1px solid var(--abl-line); }
+.abl-fb-title { font-weight: 700; font-size: 12px; margin: 0 6px 4px; }
+.abl-fb-title small { color: var(--abl-dim); font-weight: 400; }
+.abl-fb-vals { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; }
+.abl-fb-val { display: flex; justify-content: space-between; gap: 4px; padding: 2px 6px; background: none; border: 0; color: var(--abl-blue); font: inherit; font-size: 11px; text-align: left; cursor: pointer; border-radius: 3px; min-width: 0; }
+.abl-fb-val span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abl-fb-val small { color: var(--abl-dim); }
+.abl-fb-val:hover { background: var(--abl-raise); }
+.abl-fb-val.is-on { color: var(--abl-accent); font-weight: 700; }
+.abl-fb-more { color: var(--abl-dim); font-size: 10px; margin: 2px 6px 0; }
+.abl-fb-on { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 6px 8px; }
+.abl-fb-chip, .abl-fb-clear { padding: 2px 6px; border: 1px solid var(--abl-accent); border-radius: 10px; background: none; color: var(--abl-accent); font: inherit; font-size: 11px; cursor: pointer; }
+.abl-fb-clear { border-color: var(--abl-line); color: var(--abl-dim); }
+.abl-pp { padding: 6px 0 16px; border-bottom: 1px solid var(--abl-line); margin-bottom: 10px; }
+.abl-pp-h2 { margin: 2px 0 10px; font-size: 17px; color: var(--abl-accent); }
+.abl-pp-h2 small { color: var(--abl-dim); font-size: 11px; font-weight: 400; margin-left: 6px; }
+.abl-pp-row { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.abl-pp-pics { display: flex; gap: 10px; flex-wrap: wrap; max-width: 420px; }
+.abl-pp-pics figure { margin: 0; width: 128px; text-align: center; cursor: pointer; }
+.abl-pp-pics img { width: 128px; height: 128px; object-fit: contain; background: var(--abl-raise); border: 1px solid var(--abl-line); border-radius: 4px; }
+.abl-pp-pics figcaption { font-size: 11px; color: var(--abl-dim); }
+.abl-pp-pics.is-glyph { width: 128px; height: 128px; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: var(--abl-raise); border: 1px solid var(--abl-line); border-radius: 4px; font-size: 40px; }
+.abl-pp-pics.is-glyph b { font: 700 14px ui-monospace, monospace; color: var(--abl-accent); }
+.abl-pp-spec { flex: 1 1 360px; min-width: 0; overflow-x: auto; }
+.abl-pp-desc { margin: 0 0 8px; color: var(--abl-text); max-width: 70ch; }
+.abl-pp-maker th { text-align: left; background: var(--abl-raise); font-weight: 700; }
+.abl-pp-table tr[data-part] { cursor: pointer; }
+.abl-pp-table tr[data-part]:hover td { background: var(--abl-raise); }

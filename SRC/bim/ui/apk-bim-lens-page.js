@@ -121,6 +121,11 @@
             openPart: (id) => openPart(id),
             /* 📖 Catalog's side list: the same words and maker, one category (a page per category) */
             chooseCategory: (cat) => { const st = browser.state(); return browser.choose({ q: st.q, maker: st.maker, category: cat || '', title: cat || st.title || 'BIM library' }); },
+            /* 📖 Catalog › Home: the library's tree (each category's kinds), and a kind picked from it —
+               its category, that one class, no words; '' for the class is the whole category */
+            tree: () => browser.data.tree(),
+            chooseKind: (cat, cls) => browser.choose({ q: '', maker: '', category: cat || '', title: cls || cat || 'BIM library', filters: cls ? { class: [cls] } : {} }),
+            clearFilters: () => browser.lens({ filters: {}, page: 1 }),
             unpinAll: () => { ctx.pinned = []; pinsChanged(); },
             /* 🃏 COLLECTION (ROAD-3574): its face, chip, binder and the shelf's +1 / −1 */
             face: params.get('face') === 'storybook' ? 'storybook' : 'engineering',
