@@ -13,7 +13,10 @@ but also completely stand alone". So the container serves, on APK_BIM_LIBRARY_PO
     GET  /library/ws                    THE SOCKET (RFC 6455): queries up, pages back, and
                                         pushes when a part changes in the library
     GET  /api/bim/search?q=&category=&maker=&stage=&page=&per=&sort=&f_<facet>=a,b
-                                        one page and every facet's counts, searched here
+                        &exclude_<facet>=a,b (repeatable) &physical=1
+                                        one page and every facet's counts, searched here; exclude_
+                                        and physical=1 (no Concepts: every category whose IFC mapping
+                                        is no physical type) leave parts out first (ROAD-3604)
     GET  /api/bim/search.csv?…          the whole filtered result as CSV (the drawer's download)
     GET  /api/bim/tree                  category › maker with counts
     GET  /api/bim/connectors            THE CLOSED CONNECTOR VOCABULARY (contracts/ifc/connectors.json,
@@ -37,7 +40,8 @@ and its bench credential.
 
 THE SOCKET speaks JSON text frames:
 
-    up    {"type": "search", "id": n, "q", "category", "maker", "stage", "page", "per"}
+    up    {"type": "search", "id": n, "q", "category", "maker", "stage", "page", "per",
+           "filters": {facet: [..]}, "exclude": {facet: [..]}, "physical": bool}
           {"type": "tree"}
     down  {"type": "results", "id": n, ...the same body as GET /search}
           {"type": "tree", ...the same body as GET /tree}
@@ -63,6 +67,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from . import lenses
 from . import part as P
 from . import render
+from .store import non_physical_categories
 
 UI_DIR = Path(__file__).resolve().parent / "ui"
 APP_FILES = {"apk-bim-library.js": "text/javascript; charset=utf-8",
@@ -92,6 +97,28 @@ def filters_of(q):
     return {k: v for k, v in out.items() if v}
 
 
+def excludes_of(q):
+    """What a host leaves out (ROAD-3604): exclude_<facet>=a,b (HTTP; repeatable — the
+    values of every copy are joined with commas before they get here) or "exclude":
+    {facet: [..]} (socket), and physical=1 / "physical": true — every category whose IFC
+    mapping is no physical type (contracts/ifc/mapping.json; Concepts today)."""
+    out = {}
+    raw = q.get("exclude")
+    if isinstance(raw, dict):
+        out = {k: {str(x) for x in (v if isinstance(v, list) else [v]) if str(x)} for k, v in raw.items()}
+    for k, v in q.items():
+        if k.startswith("exclude_") and v:
+            out.setdefault(k[8:], set()).update(x for x in str(v).split(",") if x)
+    if q.get("physical") in (True, 1, "1", "true", "yes"):
+        out.setdefault("category", set()).update(non_physical_categories())
+    return {k: v for k, v in out.items() if v}
+
+
+def flat_query(qs):
+    """parse_qs → one value per key, the exclude_<facet> copies joined (they repeat)."""
+    return {k: (",".join(v) if k.startswith("exclude_") else v[0]) for k, v in qs.items()}
+
+
 def search_body(lib, q):
     """One page, with every facet's counts, shaped for a lens (lenses.py: view=, ids=)
     — the one search GET /api/bim/search (8150 and 8160) and the socket share."""
@@ -103,7 +130,7 @@ def search_body(lib, q):
     ids = q.get("ids")
     ids = [x for x in (ids if isinstance(ids, list) else str(ids or "").split(",")) if x]
     body = lenses.search(lib, str(q.get("q") or ""), f, stages, int(q.get("page") or 1), int(q.get("per") or 60),
-                         str(q.get("sort") or "model"), str(q.get("view") or "blocks"), ids)
+                         str(q.get("sort") or "model"), str(q.get("view") or "blocks"), ids, excludes_of(q))
     return with_refs(lib, body)
 
 
@@ -123,7 +150,7 @@ def csv_body(lib, q):
         f.setdefault("category", set()).add(q["category"])
     if q.get("maker"):
         f.setdefault("maker", set()).add(q["maker"])
-    return lib.library_csv(str(q.get("q") or ""), f, stages, str(q.get("sort") or "model"))
+    return lib.library_csv(str(q.get("q") or ""), f, stages, str(q.get("sort") or "model"), excludes_of(q))
 
 
 CONNECTORS = Path(os.environ.get("APK_BIM_CONNECTORS") or (Path(__file__).resolve().parent / "data" / "ifc" / "connectors.json"))
@@ -315,7 +342,7 @@ class LibraryHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         path = unquote(url.path).rstrip("/") or "/"
-        qs = {k: v[0] for k, v in parse_qs(url.query).items()}
+        qs = flat_query(parse_qs(url.query))
         lib = self.library
         raw = unquote(url.path)
         if raw in ("/", "/library"):

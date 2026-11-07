@@ -216,6 +216,17 @@
       "source": "snapshot"
     }
   },
+  "filter": {
+    "q": "",
+    "exclude": [
+      "Concepts"
+    ],
+    "physical": true,
+    "connector": [
+      "BNC",
+      "GPIB"
+    ]
+  },
   "ref": {
     "part": "acme/mixer-8",
     "url": "/api/bim/parts/acme/mixer-8",

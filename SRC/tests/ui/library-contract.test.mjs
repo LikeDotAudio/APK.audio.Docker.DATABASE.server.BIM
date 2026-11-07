@@ -97,3 +97,21 @@ test('wide {on} and lens {lens} fit the contract; a wide without `on` does not (
     assert.deepStrictEqual(validateMessage(schema, 'toLibrary', { protocol: 'apk.bim.library@1', type: 'lens', lens: 'part' }), []);
     assert.ok(validateMessage(schema, 'toLibrary', { protocol: 'apk.bim.library@1', type: 'lens' }).length > 0);
 });
+
+test('a host leaves Concepts out: exclude and physical make the iframe address and fit `filter` (ROAD-3604)', () => {
+    const f = samples.filter;
+    assert.deepStrictEqual(validate(def('filter'), f, schema), []);
+    assert.deepStrictEqual(validate(def('filter'), { exclude: { category: ['Concepts'], class: ['Software'] } }, schema), []);
+    assert.ok(validate(def('filter'), { physical: 'yes' }, schema).length > 0, 'physical is a boolean');
+    assert.ok(validate(def('filter'), { exclude: [1] }, schema).length > 0, 'an exclusion names its values');
+    const u = new URL(L.frameUrl('http://bench:8160/library/', { filter: f }));
+    assert.deepStrictEqual(u.searchParams.getAll('exclude_category'), ['Concepts']);
+    assert.strictEqual(u.searchParams.get('physical'), '1');
+    assert.strictEqual(u.searchParams.get('f_connector'), 'BNC,GPIB');
+    assert.ok(!u.searchParams.has('f_exclude') && !u.searchParams.has('f_physical'), 'the scope is not a facet');
+    const two = new URL(L.frameUrl('http://bench:8160/library/', { filter: { exclude: { category: ['Concepts', 'Other'] } } }));
+    assert.deepStrictEqual(two.searchParams.getAll('exclude_category'), ['Concepts', 'Other'], 'repeatable');
+    const top = new URL(L.frameUrl('http://bench:8160/library/', { physical: true }));
+    assert.strictEqual(top.searchParams.get('physical'), '1', 'pick({physical: true}) too');
+    assert.ok(!new URL(L.frameUrl('http://bench:8160/library/', {})).searchParams.has('physical'));
+});

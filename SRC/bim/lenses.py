@@ -146,7 +146,7 @@ def quality_body(lib, hits):
                        for k, v in strip]}
 
 
-def search(lib, q="", filters=None, stages=None, page=1, per=60, sort="model", view="blocks", ids=None):
+def search(lib, q="", filters=None, stages=None, page=1, per=60, sort="model", view="blocks", ids=None, exclude=None):
     """THE ONE QUERY, shaped for a lens. → the body of GET /api/bim/search."""
     view = view if view in VIEWS else "blocks"
     per = max(1, min(int(per), 500))
@@ -158,7 +158,7 @@ def search(lib, q="", filters=None, stages=None, page=1, per=60, sort="model", v
                 "per": max(1, len(picked)), "pages": 1, "facets": {},
                 "parts": [rich(lib, p, ports=True) for p in picked]}
     store_sort = sort if sort in lib.SORTS_LIBRARY else "model"
-    r = lib.library_query(q, filters, stages, 1, 1, store_sort)
+    r = lib.library_query(q, filters, stages, 1, 1, store_sort, exclude)
     hits = r.pop("_all")
     agg = {}
     if view == "connectors":

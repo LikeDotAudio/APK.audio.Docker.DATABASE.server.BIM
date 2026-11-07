@@ -68,3 +68,36 @@ test('a page is one schematic of the parts themselves; makers are groups; seeded
     }
     assert.ok(box.x2 > box.x1);
 });
+
+/* ROAD-3604: what a host leaves out — BIM resolves it, the snapshot does it from its tree */
+const scoped = {
+    'tree.json': { total: 3, seeded: 0, categories: [
+        { category: 'Audio', count: 2, seeded: 0, physical: true, file: 'audio.json', makers: [] },
+        { category: 'Concepts', count: 1, seeded: 0, physical: false, file: 'concepts.json', makers: [] }] },
+    'audio.json': { items: [part('acme', 'M8', 'declared'), Object.assign(part('acme', 'R2', 'declared'), { class: 'Rack' })] },
+    'concepts.json': { items: [Object.assign(part('concept', 'mux', 'declared'), { category: 'Concepts' })] }
+};
+
+test('exclude and physical go to BIM as exclude_<facet> (repeatable) and physical=1, over GET and the socket (ROAD-3604)', async () => {
+    const asked = [];
+    globalThis.fetch = fetchFrom({ '/api/bim/search': { total: 0, page: 1, per: 10, pages: 1, parts: [] } }, asked);
+    await L.source({ api: '/api/bim' }).search({ q: '', per: 10, exclude: { category: ['Concepts', 'Other'] }, physical: true });
+    const qs = new URL(asked[0], 'http://x').searchParams;
+    assert.deepStrictEqual(qs.getAll('exclude_category'), ['Concepts', 'Other']);
+    assert.strictEqual(qs.get('physical'), '1');
+});
+
+test('the snapshot leaves out what physical and exclude name, from the page and every column (ROAD-3604)', async () => {
+    const asked = [];
+    globalThis.fetch = fetchFrom(scoped, asked);
+    const physical = await L.source({ api: '', snapshot: '/snap/' }).search({ q: '', per: 10, physical: true });
+    assert.deepStrictEqual(physical.parts.map((p) => p.model).sort(), ['M8', 'R2']);
+    assert.ok(!physical.facets.category.some((r) => r.value === 'Concepts'), 'Concepts is in no column');
+    assert.ok(!asked.some((u) => u.includes('concepts.json')), 'an excluded category\'s file is not even read');
+    const src = L.source({ api: '', snapshot: '/snap/' });
+    assert.strictEqual((await src.search({ q: '', per: 10 })).total, 3);
+    const byClass = await src.search({ q: '', per: 10, exclude: { class: ['Rack'] } });
+    assert.deepStrictEqual(byClass.parts.map((p) => p.model).sort(), ['M8', 'mux']);
+    assert.deepStrictEqual(Array.from(L.excludedOf({ physical: true, exclude: { category: ['Audio'] } }, scoped['tree.json']).category).sort(),
+                           ['Audio', 'Concepts']);
+});

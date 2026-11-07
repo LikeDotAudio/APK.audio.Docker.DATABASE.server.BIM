@@ -10,6 +10,8 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/health                         liveness + part count
   GET    /api/bim/stats                          the census
   GET    /api/bim/facets?<filters>[&facet_limit=N] left-rail counts (0 = every value)
+                                                 <filters> also takes exclude_category=… (repeatable) and
+                                                 physical=1 (no category whose IFC mapping is no type: Concepts)
   GET    /api/bim/parts?<filters>&sort&offset&limit[&full=1[&panel=1]]   (panel/protocols only with panel=1)
   GET    /api/bim/makers[?q=&sort=name|parts&limit=N] every maker with its part count
   GET    /api/bim/makers/<maker>                 one maker record
@@ -20,7 +22,7 @@ the path whole); the same routes answer without the prefix for a hand run.
   GET    /api/bim/schema                         categories, sides, domains
   GET    /api/bim/connectors                     the closed connector vocabulary (contracts/ifc/connectors.json, vendored)
   GET    /api/bim/tree[?stage=declared,seeded]   the library as category › maker with counts (Library Equipment)
-  GET    /api/bim/search?q=&category=&maker=&stage=&page=&per=
+  GET    /api/bim/search?q=&category=&maker=&stage=&page=&per=[&exclude_<facet>=…][&physical=1]
                                                  THE LIBRARY BROWSER'S QUERY: one page {total, page, pages, parts}
                                                  of parts as the CAD draws them, searched here (ROAD-3570)
   GET    /api/bim/parts?view=ports&<filters>     each part as the CAD draws it: id, names, stage, ports (limit ≤ 5000)
@@ -127,9 +129,13 @@ def filters(qs):
         values = [v for raw in qs.get(key, []) for v in raw.split(",") if v]
         if values:
             f[key] = set(values)
-    for key in ("has_image", "has_ports", "rack"):
+    for key in ("has_image", "has_ports", "rack", "physical"):
         if qs.get(key, ["0"])[0] in ("1", "true", "yes"):
             f[key] = True
+    # ROAD-3604: what a host leaves out (repeatable, or comma-separated)
+    values = [v for raw in qs.get("exclude_category", []) for v in raw.split(",") if v]
+    if values:
+        f["exclude_category"] = set(values)
     return f
 
 
@@ -297,7 +303,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/search":
             # the library app's search (libraryapp.py) — one body for 8150 and 8160
             try:
-                return self._send(200, libraryapp.search_body(lib, {k: v[0] for k, v in qs.items()}))
+                return self._send(200, libraryapp.search_body(lib, libraryapp.flat_query(qs)))
             except ValueError:
                 return self._error(400, "page and per are whole numbers")
         if path == "/connectors":

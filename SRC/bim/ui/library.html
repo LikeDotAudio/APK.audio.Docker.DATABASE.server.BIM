@@ -32,7 +32,9 @@
      ?theme=dark|light&tokens=<JSON> or posts {type: 'theme', theme, tokens}.
 
      ?api=<base>  ?socket=<ws url>  ?snapshot=<dir>  ?mode=browse|pick|sheet  ?k=<units per mm>
-     ?multiple=1 (pick: keep picking)  ?q= ?category= ?maker= ?sort= ?f_<facet>=a,b (where it opens) -->
+     ?multiple=1 (pick: keep picking)  ?q= ?category= ?maker= ?sort= ?f_<facet>=a,b (where it opens)
+     ?exclude_<facet>=a,b (repeatable)  ?physical=1   what the host leaves out (ROAD-3604): never
+     listed, never counted, shown as a removable chip; physical=1 = no category whose IFC mapping is no type (Concepts) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -121,10 +123,19 @@
       start.filters = start.filters || {};
       start.filters[key.slice(2)] = v.split(',');
     });
+    /* what the host leaves out (ROAD-3604): ?exclude_<facet>=a,b (repeatable) and ?physical=1 */
+    var exclude = {};
+    params.forEach(function (v, key) {
+      if (key.indexOf('exclude_') !== 0 || !v) return;
+      var f = key.slice(8);
+      exclude[f] = (exclude[f] || []).concat(v.split(',').filter(Boolean));
+    });
+    var physical = /^(1|true|yes)$/.test(params.get('physical') || '');
     if (start) start.title = start.q ? 'search “' + start.q + '”' : (start.maker ? (start.category || '') + ' › ' + start.maker : start.category || 'BIM library');
     var shownParts = {};
     browser = APKBimLibrary.mount(document.querySelector('.abl-browser'), {
       api: api, socket: sock, snapshot: snapshot, per: mode === 'sheet' ? 240 : 50, list: true,
+      exclude: exclude, physical: physical,
       start: mode === 'sheet' ? 'first' : (start || true),
       onPart: show,
       onResults: function (r) {

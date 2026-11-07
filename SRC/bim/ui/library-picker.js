@@ -22,6 +22,10 @@
    (unplaced devices) waits for the IFC occurrence model (ROAD-3581): parts only, today.
 
    filter: { q, category, maker, <facet>: [values] } — the app's own query, f_<facet>.
+   What a host never wants (ROAD-3604), never listed and never counted:
+     filter.exclude: ['Concepts']  (categories)  or  { <facet>: [values] }  → exclude_<facet>=…
+     filter.physical: true  (or pick({ physical: true }))  → physical=1: only the categories whose
+                            IFC mapping is a physical type (contracts/ifc/mapping.json; Concepts is none)
 
    THE FALLBACK. This script is published with the snapshot (OS/system/bim/library/,
    build_os_manifests.py). Loaded from there, or when 8160 does not answer its health
@@ -65,9 +69,17 @@
         const f = o.filter || {};
         for (const [k, v] of Object.entries(f)) {
             if (v === undefined || v === null || v === '') continue;
+            if (k === 'exclude' || k === 'physical') continue;
             if (k === 'q' || k === 'category' || k === 'maker' || k === 'sort') u.searchParams.set(k, String(v));
             else u.searchParams.set(`f_${k}`, (Array.isArray(v) ? v : [v]).join(','));
         }
+        /* the host's scope (ROAD-3604): an array is categories, an object is {facet: values} */
+        const ex = f.exclude;
+        const byFacet = Array.isArray(ex) || typeof ex === 'string' ? { category: [].concat(ex) } : (ex || {});
+        for (const [k, v] of Object.entries(byFacet)) {
+            for (const x of [].concat(v == null ? [] : v)) if (String(x)) u.searchParams.append(`exclude_${k}`, String(x));
+        }
+        if (f.physical || o.physical) u.searchParams.set('physical', '1');
         return u.href;
     }
 

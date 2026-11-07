@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "http://apk.local:8160/library/contract/library@1/library.schema.json",
   "title": "apk.bim.library@1",
-  "description": "Calling up the BIM library (ROAD-3575/3576). The library app (DATABASE.server.BIM, :8160/library/, or its published snapshot copy library.html) runs in an iframe; embedded, it posts 'toHost.<type>' messages to its parent: { protocol: 'apk.bim.library@1', type, ...body }. The picker loader (/library/picker.js, window.APKLibrary) wraps that: APKLibrary.pick({filter?, multiple?}) resolves with a 'pick' (an array of 'item'), and a cancel rejects (an Error named AbortError, code 'cancelled'). Every item is {bim, ref}: bim is the part as the CAD draws it (part.block: id, names, ports), ref is the BIM reference whatever is placed from it keeps. A drag source puts one 'drag' item on the DataTransfer as type application/x-apk-bim (JSON text), and text/plain = ref.part. Fields not listed are ignored by the receiver, so a new optional field stays @1; renaming or removing one is @2. Validate with ../validate.mjs (vendored from EDITORS.CAD.Like.audio contract/; do not reimplement it); samples.json carries one sample of every message. A host may also post 'toLibrary.<type>' messages into the app's iframe (ROAD-3603: `lens`).",
+  "description": "Calling up the BIM library (ROAD-3575/3576). The library app (DATABASE.server.BIM, :8160/library/, or its published snapshot copy library.html) runs in an iframe; embedded, it posts 'toHost.<type>' messages to its parent: { protocol: 'apk.bim.library@1', type, ...body }. The picker loader (/library/picker.js, window.APKLibrary) wraps that: APKLibrary.pick({filter?, multiple?, physical?}) (filter: the 'filter' def) resolves with a 'pick' (an array of 'item'), and a cancel rejects (an Error named AbortError, code 'cancelled'). Every item is {bim, ref}: bim is the part as the CAD draws it (part.block: id, names, ports), ref is the BIM reference whatever is placed from it keeps. A drag source puts one 'drag' item on the DataTransfer as type application/x-apk-bim (JSON text), and text/plain = ref.part. Fields not listed are ignored by the receiver, so a new optional field stays @1; renaming or removing one is @2. Validate with ../validate.mjs (vendored from EDITORS.CAD.Like.audio contract/; do not reimplement it); samples.json carries one sample of every message. A host may also post 'toLibrary.<type>' messages into the app's iframe (ROAD-3603: `lens`).",
   "x-protocol": "apk.bim.library@1",
   "x-transport": "window.postMessage from the library iframe to its parent, targetOrigin '*' (public, read-only data); the receiver drops anything whose source is not its own iframe. Drag: DataTransfer type application/x-apk-bim.",
   "$defs": {
@@ -138,6 +138,59 @@
     "drag": {
       "description": "The application/x-apk-bim DataTransfer payload (JSON text) a drag source carries.",
       "$ref": "#/$defs/item"
+    },
+    "filter": {
+      "description": "APKLibrary.pick({filter}): where the library opens and what it leaves out. q, category, maker, sort and any <facet>: [values] are the app's own query (?q= ?category= ?maker= ?sort= ?f_<facet>=a,b). ROAD-3604: `exclude` is what this host never wants — an array of categories, or {<facet>: [values]} — sent as exclude_<facet>=… (repeatable), never listed and never counted; `physical: true` (or pick({physical: true})) sends physical=1: only the categories whose IFC mapping is a physical type (contracts/ifc/mapping.json; Concepts maps to none — the snapshot reads each tree category's `physical`). The library shows a scope as a removable chip, so a host that must refuse a part still guards its own placement.",
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "maker": {
+          "type": "string"
+        },
+        "sort": {
+          "type": "string"
+        },
+        "exclude": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "physical": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
+      }
     },
     "toHost.ready": {
       "type": "object",

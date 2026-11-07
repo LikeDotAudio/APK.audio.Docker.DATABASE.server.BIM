@@ -240,6 +240,9 @@
             for (const k of ['q', 'category', 'maker']) if (st[k]) p.set(k, st[k]);
             if (st.sort && st.sort !== 'model') p.set('sort', st.sort);
             for (const [f, vals] of Object.entries(st.filters || {})) if (vals && vals.length) p.set(`f_${f}`, vals.join(','));
+            /* the host's scope (ROAD-3604), as it is now: a chip ✕'d away leaves the address too */
+            for (const [f, vals] of Object.entries(st.exclude || {})) if (vals && vals.length) p.set(`exclude_${f}`, vals.join(','));
+            if (st.physical) p.set('physical', '1');
             if (st.page > 1) p.set('page', String(st.page));
             if (ctx.pinned.length) p.set('pins', ctx.pinned.join(','));
             if (lens === 'connectors' && ctx.connFace === 'vocabulary') p.set('connectors', 'vocabulary');

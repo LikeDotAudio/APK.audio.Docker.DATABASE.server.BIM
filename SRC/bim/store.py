@@ -22,6 +22,19 @@ from pathlib import Path
 
 from . import part as P
 from . import twin
+from .data import ifc_vocab
+
+
+def non_physical_categories():
+    """The categories whose IFC mapping writes no type (contracts/ifc/mapping.json, vendored
+    as bim/data/ifc/mapping.json: `entity: null` — Concepts today). `physical=1` on a search
+    leaves these out (ROAD-3604); a category the mapping does not name is physical (Other's rule)."""
+    return {name for name, rule in (ifc_vocab.mapping().get("categories") or {}).items()
+            if isinstance(rule, dict) and not rule.get("entity")}
+
+
+def is_physical_category(category):
+    return (category or "Other") not in non_physical_categories()
 
 MAKER_FILE = "_maker.json"
 SUFFIX = ".bim.json"
@@ -117,6 +130,11 @@ class Library:
         for key in ("maker", "category", "class", "stage"):
             if f.get(key) and (part.get(key) or "") not in f[key]:
                 return False
+        # ROAD-3604: what a host leaves out — exclude_category=… and physical=1
+        if f.get("exclude_category") and (part.get("category") or "Other") in f["exclude_category"]:
+            return False
+        if f.get("physical") and not is_physical_category(part.get("category")):
+            return False
         if f.get("connector"):
             have = {p.get("connector") for p in part.get("ports") or []}
             if not set(f["connector"]) & have:
@@ -239,19 +257,24 @@ class Library:
         cache[part.get("id")] = (part, v)
         return v
 
-    def library_query(self, q="", filters=None, stages=None, page=1, per=60, sort="model"):
+    def library_query(self, q="", filters=None, stages=None, page=1, per=60, sort="model", exclude=None):
         """THE LIBRARY BROWSER'S ONE QUERY (ROAD-3570), all server-side: the words of `q`
         (every one in a part's haystack), the filter drawer's `filters` {facet: {values}}
         (any value within a facet, every facet), the stages (declared + seeded unless
         asked), one page sorted, and every facet's counts — each counted with every OTHER
-        facet's filter applied, so a column keeps showing what else it could be."""
+        facet's filter applied, so a column keeps showing what else it could be.
+        `exclude` {facet: {values}} (ROAD-3604) leaves a part out when it has any of them —
+        before anything is counted, so an excluded value is in no column either."""
         stages = set(stages or P.LIBRARY_STAGES)
         filters = {k: set(v) for k, v in (filters or {}).items() if k in self.FACETS and v}
+        exclude = {k: set(v) for k, v in (exclude or {}).items() if k in self.FACETS and v}
         want = [w for w in str(q or "").lower().split() if w]
         with self.lock:
             pool = [(pid, p) for pid, p in self.parts.items()
                     if p.get("stage") in stages and all(w in self.hay.get(pid, "") for w in want)]
         vals = [(pid, p, self.facet_values(p)) for pid, p in pool]
+        if exclude:
+            vals = [row for row in vals if not any(row[2][f] & sel for f, sel in exclude.items())]
         keep = lambda v, skip=None: all(v[f] & sel for f, sel in filters.items() if f != skip)
         hits = [p for _, p, v in vals if keep(v)]
         facets = {}
@@ -271,12 +294,14 @@ class Library:
         per = max(1, min(int(per), 500))
         page = max(1, int(page))
         total = len(hits)
-        return {"query": {"q": q or "", "filters": {k: sorted(v) for k, v in filters.items()}, "stages": sorted(stages), "sort": sort},
+        return {"query": {"q": q or "", "filters": {k: sorted(v) for k, v in filters.items()},
+                          "exclude": {k: sorted(v) for k, v in exclude.items()}, "stages": sorted(stages), "sort": sort},
                 "total": total, "page": page, "per": per, "pages": max(1, -(-total // per)),
                 "parts": [P.block(p) for p in hits[(page - 1) * per: page * per]], "facets": facets,
                 "_all": hits}
 
-    def library_search(self, q="", category=None, maker=None, stages=None, page=1, per=60, sort="model", filters=None):
+    def library_search(self, q="", category=None, maker=None, stages=None, page=1, per=60, sort="model", filters=None,
+                       exclude=None):
         """GET /api/bim/search: library_query with category / maker as filters, without the
         whole hit list (`_all`, kept for the CSV)."""
         f = {k: set(v) for k, v in (filters or {}).items()}
@@ -284,15 +309,15 @@ class Library:
             f.setdefault("category", set()).add(category)
         if maker:
             f.setdefault("maker", set()).add(maker)
-        r = self.library_query(q, f, stages, page, per, sort)
+        r = self.library_query(q, f, stages, page, per, sort, exclude)
         r.pop("_all", None)
         return r
 
-    def library_csv(self, q="", filters=None, stages=None, sort="model"):
+    def library_csv(self, q="", filters=None, stages=None, sort="model", exclude=None):
         """The whole filtered result as CSV — the drawer's 📥 Download Table."""
         import csv
         import io
-        r = self.library_query(q, filters, stages, 1, 1, sort)
+        r = self.library_query(q, filters, stages, 1, 1, sort, exclude)
         buf = io.StringIO()
         w = csv.writer(buf)
         w.writerow(["id", "manufacturer", "model", "category", "class", "stage", "ports", "inputs", "outputs",
@@ -329,7 +354,10 @@ class Library:
             makers = [{"maker": m, "label": names.get(m, m), "count": r["count"], "seeded": r["seeded"]}
                       for m, r in c["makers"].items()]
             makers.sort(key=lambda r: (r["label"] or "").lower())
-            out.append({"category": cat, "count": c["count"], "seeded": c["seeded"], "makers": makers})
+            # physical: false where the IFC mapping writes no type (Concepts) — what a host's
+            # physical=1 leaves out, and what the published snapshot's search reads (ROAD-3604)
+            out.append({"category": cat, "count": c["count"], "seeded": c["seeded"],
+                        "physical": is_physical_category(cat), "makers": makers})
         return {"stages": list(stages), "total": len(parts), "seeded": sum(c["seeded"] for c in out), "categories": out}
 
     def stats(self):

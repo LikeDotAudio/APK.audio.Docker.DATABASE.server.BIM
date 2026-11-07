@@ -59,6 +59,9 @@ body.is-embedded:not([data-lens="part"]) .abl-mc-side { width: 180px; }
 .abl-btn { background: var(--abl-raise); color: inherit; border: 1px solid var(--abl-line); border-radius: 4px; padding: 2px 9px; cursor: pointer; font: inherit; white-space: nowrap; }
 .abl-btn:disabled { opacity: .35; cursor: default; }
 .abl-filter-open.has-active { border-color: var(--abl-accent); color: var(--abl-accent); }
+/* what the host leaves out (ROAD-3604): a removable chip beside the filters */
+.abl-scope { font-size: 11px; color: var(--abl-dim); max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+.abl-scope[hidden] { display: none; }
 .abl-total { color: var(--abl-dim); padding: 0 8px 4px; }
 .abl-tree { flex: 1 1 50%; overflow: auto; padding: 0 6px 6px; min-height: 80px; }
 .abl-cat > summary, .abl-maker { display: flex; justify-content: space-between; gap: 8px; cursor: pointer; padding: 2px 4px; }

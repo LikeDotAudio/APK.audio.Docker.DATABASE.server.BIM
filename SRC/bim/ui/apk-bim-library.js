@@ -34,6 +34,8 @@
        onResults(r) {},   // { title, query, parts, page, pages, total, source }
        onPart(part) {},   // a row clicked (list: true)
        start: true,       // open on: true the whole library, 'first' the largest category, or a query
+       exclude: { category: ['Concepts'] },   // what this host never wants (ROAD-3604) — and/or
+       physical: true,    // every category whose IFC mapping is a physical type (Concepts is none)
      });
      APKBimLibrary.schematic(parts, k)  // a page of parts as one host@1 schematic */
 
@@ -211,6 +213,23 @@
                                parts: view === 'blocks' ? slice.map(bare) : slice.map((p) => richOf(p, false)), source: 'snapshot' }, agg);
     }
 
+    /* WHAT A HOST LEAVES OUT (ROAD-3604): { exclude: {facet: [values]}, physical } on a query.
+       BIM resolves physical itself (contracts/ifc/mapping.json); the snapshot reads it off its
+       tree (each category's `physical`, written from the same mapping). */
+    function scopeParams(qs, q) {
+        for (const [f, vals] of Object.entries(q.exclude || {})) for (const v of vals || []) qs.append(`exclude_${f}`, v);
+        if (q.physical) qs.set('physical', '1');
+    }
+    function excludedOf(q, t) {
+        const out = {};
+        for (const [f, vals] of Object.entries(q.exclude || {})) if (vals && vals.length) out[f] = new Set(vals);
+        if (q.physical && t) {
+            const non = (t.categories || []).filter((c) => c.physical === false).map((c) => c.category);
+            if (non.length) out.category = new Set([...(out.category || []), ...non]);
+        }
+        return out;
+    }
+
     function source(opts) {
         const api = opts.api === undefined ? '/api/bim' : opts.api;
         const snap = opts.snapshot || null;
@@ -243,6 +262,7 @@
                     if (q.category) qs.set('category', q.category);
                     if (q.maker) qs.set('maker', q.maker);
                     for (const [f, vals] of Object.entries(q.filters || {})) if (vals.length) qs.set(`f_${f}`, vals.join(','));
+                    scopeParams(qs, q);
                     const res = await fetch(`${join(api, 'search.csv')}?${qs}`);
                     if (res.ok) return res.text();
                 }
@@ -276,6 +296,7 @@
                     if (sock && sock.open) {
                         const r = await sock.search({ q: q.q || '', category: q.category || '', maker: q.maker || '', page, per,
                                                        sort: q.sort || 'model', filters: q.filters || {},
+                                                       exclude: q.exclude || {}, physical: !!q.physical,
                                                        view: q.view || 'blocks', ids: q.ids || [] });
                         return r && Object.assign(r, { source: 'socket' });
                     }
@@ -286,6 +307,7 @@
                     if (q.view && q.view !== 'blocks') qs.set('view', q.view);
                     if (q.ids && q.ids.length) qs.set('ids', q.ids.join(','));
                     for (const [f, vals] of Object.entries(q.filters || {})) if (vals.length) qs.set(`f_${f}`, vals.join(','));
+                    scopeParams(qs, q);
                     try { return Object.assign(await getJson(`${join(api, 'search')}?${qs}`), { source: 'api' }); } catch (err) {
                         if (!snap) throw err;
                         viaApi = false;
@@ -295,7 +317,9 @@
                    file filters; the snapshot carries the block view, so its facets are the ones
                    a block can answer (no connector, rack, power or protocol columns) */
                 const t = tree || await snapFile('tree.json');
-                const cats = t.categories.filter((c) => !q.category || c.category === q.category);
+                const out = excludedOf(q, t);
+                const cats = t.categories.filter((c) => (!q.category || c.category === q.category)
+                    && !(out.category && out.category.has(c.category)));
                 const want = words(q.q);
                 let pool = [];
                 for (const c of cats) {
@@ -309,7 +333,8 @@
                         && want.every((w) => hay(p).includes(w))));
                 }
                 const filters = q.filters || {};
-                const vals = pool.map((p) => [p, facetValues(p)]);
+                const vals = pool.map((p) => [p, facetValues(p)])
+                    .filter(([, v]) => !Object.entries(out).some(([f, sel]) => (v[f] || []).some((x) => sel.has(x))));
                 const keep = (v, skip) => Object.entries(filters).every(([f, sel]) => f === skip || !sel.length || sel.some((x) => (v[f] || []).includes(x)));
                 const all = vals.filter(([, v]) => keep(v)).map(([p]) => p);
                 const facets = {};
@@ -611,6 +636,9 @@
            so every lens shows the same filtered result */
         let query = { q: '', category: '', maker: '', title: '', filters: {}, sort: o.sort || 'model',
                       view: o.view || 'blocks', ids: o.ids || [] };
+        /* what the host leaves out (ROAD-3604): on every query, the rail and a removable chip */
+        let scope = { exclude: Object.assign({}, o.exclude || {}), physical: !!o.physical };
+        const scoped = (q) => Object.assign(q, { exclude: scope.exclude, physical: scope.physical });
         let page = 1;
         let last = null;
         /* the lens page (apk-bim-lens-page.js) listens here: each page drawn, each query asked */
@@ -644,8 +672,8 @@
             const mine = ++asked;
             where.textContent = '…';
             try {
-                const r = await src.search({ q: query.q, category: query.category, maker: query.maker, page, per: o.per,
-                                            filters: query.filters, sort: query.sort, view: query.view, ids: query.ids });
+                const r = await src.search(scoped({ q: query.q, category: query.category, maker: query.maker, page, per: o.per,
+                                                    filters: query.filters, sort: query.sort, view: query.view, ids: query.ids }));
                 if (!r || mine !== asked) return;   // null or stale: superseded by a newer query
                 draw(r);
                 for (const fn of listeners.state) fn(state());
@@ -655,7 +683,8 @@
         };
         rerun = () => { if (last) run(); };
         const state = () => ({ q: query.q, category: query.category, maker: query.maker, title: query.title, filters: query.filters,
-                               sort: query.sort, view: query.view, ids: query.ids, page, per: o.per });
+                               sort: query.sort, view: query.view, ids: query.ids, page, per: o.per,
+                               exclude: scope.exclude, physical: scope.physical });
         const choose = (q) => {
             query = Object.assign({ q: '', category: '', maker: '', title: '', filters: query.filters || {}, sort: query.sort || 'model',
                                     view: query.view, ids: query.ids }, q);
@@ -680,7 +709,7 @@
             wide: (on) => { for (const fn of listeners.drawer) fn(on); },
             title: () => query.title || 'BIM library',
             /* counts for a selection not applied yet: one row of the same query */
-            preview: (filters, q) => src.search({ q, category: query.category, maker: query.maker, page: 1, per: 1, filters, sort: query.sort }),
+            preview: (filters, q) => src.search(scoped({ q, category: query.category, maker: query.maker, page: 1, per: 1, filters, sort: query.sort })),
             apply: (filters, q, sort) => {
                 query = Object.assign({}, query, { filters, q, sort, title: query.title || 'BIM library' });
                 search.value = q;
@@ -688,7 +717,7 @@
                 badge();
                 return run();
             },
-            csv: (filters, q, sort) => src.csv({ q, category: query.category, maker: query.maker, filters, sort }),
+            csv: (filters, q, sort) => src.csv(scoped({ q, category: query.category, maker: query.maker, filters, sort })),
             current: () => ({ filters: query.filters, q: query.q, sort: query.sort, last })
         });
         const badge = () => {
@@ -710,9 +739,33 @@
         next.onclick = () => { if (last && page < last.pages) { page += 1; run(); } };
 
         const count = (row) => `${row.count}${row.seeded ? ` · ${row.seeded} seeded` : ''}`;
-        const ready = src.tree().then((t) => {
-            total.textContent = `${t.total} parts · ${t.seeded} seeded — unverified${src.kind === 'snapshot' ? ' · offline snapshot' : ''}`;
+        /* the scope as a chip: what is hidden, and ✕ to show it after all */
+        const chip = make('button', 'abl-btn abl-scope');
+        chip.hidden = true;
+        searchRow.append(chip);
+        let railTree = null;
+        const drawScope = () => {
+            const hidden = railTree ? Array.from(excludedOf(scope, railTree).category || []) : [];
+            const other = Object.entries(scope.exclude).filter(([f, v]) => f !== 'category' && v && v.length)
+                .map(([f, v]) => `${f}: ${v.join(', ')}`);
+            const words = [scope.physical && !hidden.length ? 'non-physical parts' : '', ...hidden, ...other].filter(Boolean);
+            chip.hidden = !words.length;
+            chip.textContent = `hiding ${words.join(', ')} ✕`;
+            chip.title = scope.physical ? 'This host places physical parts only (categories with an IFC type). ✕ shows every part.'
+                : 'This host leaves these out. ✕ shows every part.';
+        };
+        chip.onclick = () => {
+            scope = { exclude: {}, physical: false };
+            if (railTree) drawRail(railTree);
+            run();
+        };
+        const drawRail = (t) => {
+            railTree = t;
+            tree.innerHTML = '';
+            const out = excludedOf(scope, t);
+            drawScope();
             for (const cat of t.categories) {
+                if (out.category && out.category.has(cat.category)) continue;
                 const det = make('details', 'abl-cat');
                 const sum = make('summary');
                 sum.append(make('span', 'abl-name', cat.category), make('span', 'abl-count', count(cat)));
@@ -726,9 +779,14 @@
                 }
                 tree.append(det);
             }
+        };
+        const ready = src.tree().then((t) => {
+            total.textContent = `${t.total} parts · ${t.seeded} seeded — unverified${src.kind === 'snapshot' ? ' · offline snapshot' : ''}`;
+            drawRail(t);
             /* where to open: `start` true = the whole library, 'first' = the largest category,
                an object = that query */
-            if (o.start === 'first' && t.categories[0]) choose({ category: t.categories[0].category, title: t.categories[0].category });
+            const first = t.categories.find((c) => !((excludedOf(scope, t).category || new Set()).has(c.category)));
+            if (o.start === 'first' && first) choose({ category: first.category, title: first.category });
             else if (o.start && typeof o.start === 'object') choose(o.start);
             else if (o.start) choose({ title: 'BIM library' });
             return t;
@@ -742,5 +800,5 @@
                  get source() { return src.kind; }, get last() { return last; } };
     }
 
-    root.APKBimLibrary = { mount, source, schematic, blockSize, label, LAYOUT };
+    root.APKBimLibrary = { mount, source, schematic, blockSize, label, LAYOUT, excludedOf };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
