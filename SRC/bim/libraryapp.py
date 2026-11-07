@@ -32,6 +32,14 @@ but also completely stand alone". So the container serves, on APK_BIM_LIBRARY_PO
     GET  /library/picker.js             THE PICKER LOADER (ROAD-3575): APKLibrary.pick() → [{bim, ref}],
                                         and the application/x-apk-bim drag source (ui/library-picker.js)
     GET  /library/contract/…            its contract, apk.bim.library@1 (schema, samples, validate.mjs)
+    GET  /APK:Softapps/EDITORS/EDITORS.CAD.Like.audio/…
+                                        THE CAD AS THE LIBRARY'S PLUGIN (owner, 2026-11-07: "when the
+                                        library is called the cad should be a plugin to the library … when
+                                        the cad calls the library it should be inside — yin and yang"). The
+                                        CAD's files, fetched read-only from APK_BIM_CAD (the static web
+                                        container) so the CAD is this page's own origin and host@1 answers:
+                                        🧱 Blocks draws on the CAD sheet here too, not only behind the
+                                        gateway. GET/HEAD only; empty APK_BIM_CAD switches it off (SVG).
 
 Every part a search, a block or a pick returns carries `ref` {part, url, rev} — the BIM
 reference whatever is placed from it keeps (ROAD-3575, part.ref; GlobalId joins it with ROAD-3579).
@@ -90,6 +98,11 @@ CONTRACT_FILES = {"contract/validate.mjs": "text/javascript; charset=utf-8",
                   "contract/library@1/library.schema.json": "application/json; charset=utf-8",
                   "contract/library@1/samples.json": "application/json; charset=utf-8"}
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+CAD_PREFIX = "/APK:Softapps/EDITORS/EDITORS.CAD.Like.audio/"
+CAD_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+             ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+             ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
+             ".wasm": "application/wasm", ".woff2": "font/woff2", ".ico": "image/x-icon", ".map": "application/json"}
 PART_RE = re.compile(r"^/api/bim/parts/([a-z0-9-]+)/([a-z0-9-]+)(\.svg|\.json)?$")
 
 
@@ -356,12 +369,32 @@ class LibraryHandler(BaseHTTPRequestHandler):
 
     do_PUT = do_POST = do_DELETE = do_PATCH = _refuse
 
+    def _cad(self, raw):
+        """The CAD's own files, passed through from APK_BIM_CAD — read-only, one prefix."""
+        upstream = os.environ.get("APK_BIM_CAD", "").rstrip("/")
+        if not upstream or ".." in raw:
+            return self._error(404, "no CAD beside this library (APK_BIM_CAD is empty)")
+        import urllib.error
+        import urllib.request
+        target = upstream + raw.replace(":", "%3A") + (raw.endswith("/") and "index.html" or "")
+        try:
+            with urllib.request.urlopen(urllib.request.Request(target, method="GET"), timeout=10) as res:
+                body = res.read()
+        except urllib.error.HTTPError as err:
+            return self._error(err.code if err.code in (403, 404) else 502, f"the CAD answered {err.code}")
+        except OSError as err:
+            return self._error(502, f"the CAD did not answer ({err})")
+        ext = os.path.splitext(raw)[1].lower() or ".html"
+        return self._send(200, body, CAD_TYPES.get(ext, "application/octet-stream"), "max-age=60")
+
     def do_GET(self):
         url = urlsplit(self.path)
         path = unquote(url.path).rstrip("/") or "/"
         qs = flat_query(parse_qs(url.query))
         lib = self.library
         raw = unquote(url.path)
+        if raw.startswith(CAD_PREFIX):
+            return self._cad(raw)
         if raw in ("/", "/library"):
             # the page's files are relative to /library/ — so the page is there
             self.send_response(301)

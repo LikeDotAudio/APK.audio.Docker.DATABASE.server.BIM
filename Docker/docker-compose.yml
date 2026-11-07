@@ -34,6 +34,9 @@ services:
       - APK_BIM_LIBRARY=/srv/bim/library
       - APK_BIM_PORT=8150
       - APK_BIM_LIBRARY_PORT=${APK_BIM_LIBRARY_PORT:-8160}
+      # The CAD as the library's plugin on 8160 (libraryapp.py: read-only pass-through of the
+      # CAD's files from the static web container). Empty switches it off — 🧱 Blocks draws SVG.
+      - APK_BIM_CAD=${APK_BIM_CAD-http://Portal-WebStatic}
       - APK_BIM_STATE=/srv/bim/state
       # The Discovery Engine's roster, through os-api's /discovery relay (instances.py).
       # Empty switches the instance registry off.

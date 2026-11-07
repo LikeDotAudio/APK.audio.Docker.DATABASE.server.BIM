@@ -289,16 +289,16 @@
     }
 
     /* ------------------------------------------------------------- 🧱 Blocks
-       On the CAD sheet when the CAD is this page's own origin (the gateway, apk.audio):
-       host@1 refuses another origin, so on :8160 the blocks are drawn here as SVG from the
-       same schematic the CAD would get (APKBimLibrary.schematic). */
+       On the CAD sheet when the CAD is this page's own origin: the gateway, apk.audio, and
+       :8160 too — the library app passes the CAD's files through (libraryapp.py APK_BIM_CAD),
+       so the CAD is the library's plugin wherever the library opens (owner, 2026-11-07).
+       host@1 refuses another origin, so where no CAD answers the blocks are drawn here as
+       SVG from the same schematic the CAD would get (APKBimLibrary.schematic). */
     const CAD_PROTOCOL = 'cad.like.audio/host@1';
     const CAD_PATH = '/APK:Softapps/EDITORS/EDITORS.CAD.Like.audio/dist/index.html';
     let cadProbe = null;
     function cadAvailable(ctx) {
         if (ctx.cad === '' || ctx.cad === 'off') return Promise.resolve(null);
-        /* the app's own http port (:8160) never has the CAD beside it: do not ask */
-        if (!ctx.cad && location.protocol === 'http:' && /\/library\/?$/.test(location.pathname)) return Promise.resolve(null);
         if (!cadProbe) {
             const url = new URL(ctx.cad || CAD_PATH, location.href);
             cadProbe = url.origin !== location.origin || typeof fetch !== 'function' ? Promise.resolve(null)
