@@ -48,6 +48,8 @@ THE SOCKET speaks JSON text frames:
     down  {"type": "results", "id": n, ...the same body as GET /search}
           {"type": "tree", ...the same body as GET /tree}
           {"type": "changed", "ids": [...]}      a part was added, edited, re-staged or removed
+          {"type": "projects", "event", "project", "instance"?, "globalId"?, "assignment"?}   a project
+                                                 imported, an occurrence placed or freed (ROAD-3577)
           {"type": "changed", "ids": [], "collection": true}   what the bench owns moved (🃏, ROAD-3574)
 
 A connection answers only its newest query: one sent while an older one waits replaces
@@ -68,6 +70,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import lenses
+from . import projects as PR
 from . import part as P
 from . import render
 from .store import non_physical_categories
@@ -318,6 +321,7 @@ class Hub:
 class LibraryHandler(BaseHTTPRequestHandler):
     library = None
     hub = None
+    projects = None        # bim/projects.py (ROAD-3577): its reads here, its writes on 8150
     collection = None      # 🃏 what the bench owns (collection.py, ROAD-3574): read here, written only on 8150
     server_version = "APK-BIM-Library/1"
     protocol_version = "HTTP/1.1"
@@ -396,6 +400,9 @@ class LibraryHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return None
+        hit = PR.read(self.projects, path[len("/api/bim"):], parse_qs(url.query)) if path.startswith("/api/bim/projects") else None
+        if hit:   # a project's occurrences and where each is placed (ROAD-3577)
+            return self._send(hit[0], hit[1], *([hit[2]] if hit[2] else []))
         if path == "/api/bim/search":
             try:
                 return self._send(200, search_body(lib, qs, self.collection))
@@ -456,10 +463,12 @@ class LibraryHandler(BaseHTTPRequestHandler):
                 self.hub.drop(conn)
 
 
-def serve(library, port, host="0.0.0.0", every=2.0, collection=None):
+def serve(library, port, host="0.0.0.0", every=2.0, collection=None, projects=None):
     """Start the app on its own port; → (server, hub). Threads are daemons."""
     hub = Hub(library, every, collection)
-    handler = type("BoundLibraryHandler", (LibraryHandler,), {"library": library, "hub": hub, "collection": collection})
+    handler = type("BoundLibraryHandler", (LibraryHandler,), {"library": library, "hub": hub, "collection": collection, "projects": projects})
+    if projects:   # every placement / import is pushed to open sockets as {"type": "projects", ...}
+        projects.listeners.append(hub.broadcast)
     httpd = ThreadingHTTPServer((host, port), handler)
     httpd.daemon_threads = True
     threading.Thread(target=httpd.serve_forever, name="library-app", daemon=True).start()

@@ -87,6 +87,12 @@ the path whole); the same routes answer without the prefix for a hand run.
   Every part, block and search row carries `ref` {part, url, rev} — the BIM reference
   whatever is placed from it keeps (ROAD-3575; GlobalId joins it with ROAD-3579).
 
+  GET    /api/bim/projects[/<id>[.ifc]][?drawing=]   PROJECTS (bim/projects.py, ROAD-3577): IfcProjects (the bench
+                                                 is #1) whose instances are occurrences, each with where it is placed
+  PUT    /api/bim/projects/<id>                  import a device list {name, devices: [{make, model, name, location}]} | {name, csv}
+  PUT    /api/bim/projects/<id>/assignments/<i>  {drawing, sheet, placement?}: placed (409 when on another drawing)
+  DELETE /api/bim/projects/<id>/assignments/<i>[?drawing=]   freed; each change pushed over the 8160 socket
+
   GET    /api/bim/ui/<file>                      the library app's own files (ui/); the picker every page loads is
                                                  /library/picker.js (APKLibrary.pick → [{bim, ref}], liveDevices …)
                                                  — the old /api/bim/ui/picker.js modal is retired (ROAD-3596)
@@ -109,7 +115,7 @@ import threading
 from . import ifc, part as P, render
 from .bench import Bench
 from .collection import Collection
-from . import libraryapp
+from . import libraryapp, projects
 from .instances import Instances
 from .panels import BusPanels, _key as fold
 from .store import Library
@@ -151,6 +157,7 @@ class Handler(BaseHTTPRequestHandler):
     instances = None
     panels = None
     bench = None
+    projects = None    # bim/projects.py (ROAD-3577): IfcProjects, their occurrences, which drawing each is on
     collection = None  # bim/collection.py (ROAD-3574): what the bench owns, its shelf written here
     server_version = "APK-BIM/1"
 
@@ -239,6 +246,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"source": None, "source_ok": None, "total": 0, "items": []})
             states = tuple(v for raw in qs.get("state", ["online,graveyard"]) for v in raw.split(",") if v)
             return self._send(200, self.instances.listing(states))
+        hit = projects.read(self.projects, path, qs)
+        if hit:   # /projects… (bim/projects.py, ROAD-3577)
+            return self._send(hit[0], hit[1], *([hit[2]] if hit[2] else []))
         if path == "/collection" and self.collection:   # 🃏 what the bench owns (ROAD-3574)
             return self._send(200, self.collection.body())
         if path == "/bench":
@@ -402,6 +412,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(404, f"no part {m.group(1)}")
             except ValueError as exc:
                 return self._error(422, str(exc))
+        if path.startswith("/projects"):   # a project's import, an occurrence placed (bim/projects.py, ROAD-3577)
+            hit = projects.write(self.projects, "PUT", path, self._json_body())
+            if hit:
+                return self._send(*hit)
         m = BENCH_SYSTEM_RE.match(path)
         if m:
             body = self._json_body()
@@ -512,6 +526,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         path, qs = self._route()
+        hit = projects.write(self.projects, "DELETE", path, None, qs) if path.startswith("/projects") else None
+        if hit:   # an occurrence freed (bim/projects.py, ROAD-3577)
+            return self._send(*hit)
         if path == "/instance":
             key = qs.get("key", [""])[0]
             if self.instances and self.instances.forget(key):
@@ -556,11 +573,12 @@ def main(argv=None):
         threading.Thread(target=Handler.instances.run_forever, name="instances", daemon=True).start()
     Handler.bench = Bench(Handler.library, os.environ.get("APK_BIM_STATE", "state"),
                           os.environ.get("APK_BIM_BENCH_SEED", str(SEED)), Handler.instances)
+    Handler.projects = projects.Projects(Handler.library, os.environ.get("APK_BIM_STATE", "state"), Handler.bench)
     Handler.collection = Collection(Handler.library, Handler.bench)   # 🃏 what the bench owns (ROAD-3574)
     # THE LIBRARY APP on its own port (ROAD-3570): read-only page + API + socket. 0 switches it off.
     app_port = int(os.environ.get("APK_BIM_LIBRARY_PORT", "8160") or 0)
     if app_port:
-        libraryapp.serve(Handler.library, app_port, args.host, collection=Handler.collection)
+        libraryapp.serve(Handler.library, app_port, args.host, projects=Handler.projects, collection=Handler.collection)
         print(f"BIM library app on :{app_port}/library (read-only)", flush=True)
     print(f"BIM library: {len(Handler.library.parts)} parts from {args.library} on :{args.port}", flush=True)
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
