@@ -297,7 +297,7 @@
                         const r = await sock.search({ q: q.q || '', category: q.category || '', maker: q.maker || '', page, per,
                                                        sort: q.sort || 'model', filters: q.filters || {},
                                                        exclude: q.exclude || {}, physical: !!q.physical,
-                                                       view: q.view || 'blocks', ids: q.ids || [] });
+                                                       view: q.view || 'blocks', ids: q.ids || [], own: q.own || '' });
                         return r && Object.assign(r, { source: 'socket' });
                     }
                     const qs = new URLSearchParams({ q: q.q || '', page: String(page), per: String(per) });
@@ -306,6 +306,7 @@
                     if (q.sort) qs.set('sort', q.sort);
                     if (q.view && q.view !== 'blocks') qs.set('view', q.view);
                     if (q.ids && q.ids.length) qs.set('ids', q.ids.join(','));
+                    if (q.own) qs.set('own', q.own);     // 🃏 Collection's chip (ROAD-3574)
                     for (const [f, vals] of Object.entries(q.filters || {})) if (vals.length) qs.set(`f_${f}`, vals.join(','));
                     scopeParams(qs, q);
                     try { return Object.assign(await getJson(`${join(api, 'search')}?${qs}`), { source: 'api' }); } catch (err) {
@@ -673,7 +674,7 @@
             where.textContent = '…';
             try {
                 const r = await src.search(scoped({ q: query.q, category: query.category, maker: query.maker, page, per: o.per,
-                                                    filters: query.filters, sort: query.sort, view: query.view, ids: query.ids }));
+                                                    filters: query.filters, sort: query.sort, view: query.view, ids: query.ids, own: query.own }));
                 if (!r || mine !== asked) return;   // null or stale: superseded by a newer query
                 draw(r);
                 for (const fn of listeners.state) fn(state());
@@ -683,11 +684,11 @@
         };
         rerun = () => { if (last) run(); };
         const state = () => ({ q: query.q, category: query.category, maker: query.maker, title: query.title, filters: query.filters,
-                               sort: query.sort, view: query.view, ids: query.ids, page, per: o.per,
+                               sort: query.sort, view: query.view, ids: query.ids, own: query.own, page, per: o.per,
                                exclude: scope.exclude, physical: scope.physical });
         const choose = (q) => {
             query = Object.assign({ q: '', category: '', maker: '', title: '', filters: query.filters || {}, sort: query.sort || 'model',
-                                    view: query.view, ids: query.ids }, q);
+                                    view: query.view, ids: query.ids, own: query.own }, q);
             delete query.page;
             delete query.per;
             page = Math.max(1, Number(q && q.page) || 1);

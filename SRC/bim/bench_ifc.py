@@ -40,6 +40,12 @@ an IFC home, and tests/test_bench_ifc.py holds bench_from_ifc(build(doc)) == doc
                     Medium, Domain, Cable*) on the cable. Assumed and wireless links are bare: one
                     IfcRelConnectsPorts, APK_Connection on the a-end port (a relationship takes no Pset)
     instance.group  IfcGroup, one per family, by IfcRelAssignsToGroup
+    the shelf       doc.shelf {part: n} (ROAD-3574, the library's Collection): spares owned, not on the bench.
+                    Each is one occurrence of its part's type (IfcRelDefinesByType), GlobalId
+                    bench/<name>/shelf/<part>/<k>, Tag 'shelf:<part>#<k>', APK_BenchInstance (Part, Kind 'shelf'),
+                    in the IfcGroup 'Shelf' and NOT contained in the space: stock, not installed, so nothing
+                    that reads the room (site.json, systems, roll-ups) counts it. Left out of a kits=True model
+                    (bom.ifc is the rig's bill of materials; a spare is not in the rig)
     a rack          an instance whose part's type rule has a frame (contracts mapping.json 'Rack & Enclosure'):
                     its IfcElementAssembly occurrence is placed in the space (IfcLocalPlacement) and aggregates
                     (IfcRelAggregates 'Rack') an IfcFurniture frame occurrence typed by the part's frame type
@@ -118,7 +124,8 @@ TERMINAL_KEYS = {"pin", "id", "side", "index", "terminal", "domain", "signal", "
                  "point", "topic", "group", "connector", "bay", "card", "link"}
 CONNECTION_KEYS = {"id", "kind", "medium", "domain", "why", "a", "b", "cable"}
 CABLE_KEYS = {"part", "tag", "length_mm", "status", "colour"}
-DOC_KEYS = {"schema", "name", "seeded_from", "units", "instances", "connections", "systems", "source"}
+DOC_KEYS = {"schema", "name", "seeded_from", "units", "instances", "connections", "systems", "shelf", "source"}
+SHELF_KIND = "shelf"   # APK_BenchInstance.Kind of a spare on the shelf (ROAD-3574): owned, not on the bench
 
 
 def spine_names(path=None):
@@ -205,6 +212,12 @@ def unmapped(doc):
         for t in inst.get("terminals") or []:
             out += ["%s.%s" % (t.get("pin"), k) for k in t if k not in TERMINAL_KEYS]
             out += ["%s.sheet.%s" % (t.get("pin"), k) for k in (t.get("sheet") or {}) if k not in ("dx", "dy")]
+    shelf = doc.get("shelf")
+    if shelf is not None and not isinstance(shelf, dict):
+        out.append("doc.shelf")
+    for pid, n in (shelf if isinstance(shelf, dict) else {}).items():
+        if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+            out.append("shelf.%s" % pid)   # a count is a whole number of spares, at least one
     for c in doc.get("connections") or []:
         out += ["%s.%s" % (c.get("id"), k) for k in c if k not in CONNECTION_KEYS]
         out += ["%s.cable.%s" % (c.get("id"), k) for k in (c.get("cable") or {}) if k not in CABLE_KEYS]
@@ -449,6 +462,8 @@ class _Model:
         self.cables = {}
         for ci, c in enumerate(conns):
             self.connection(ci, c, library)
+        if not self.kits:
+            self.shelf(library)
         for name, refs in self.groups.items():
             grp = self.add("IFCGROUP('%s',%s,%s,%s,$)" % (self.g("group", name), self.oh, s(name), s("A bench family")))
             self.add("IFCRELASSIGNSTOGROUP('%s',%s,$,$,(%s),$,%s)" % (self.g("group", name, "members"), self.oh, ",".join(refs), grp))
@@ -467,6 +482,27 @@ class _Model:
             self.add("IFCRELCONTAINEDINSPATIALSTRUCTURE('%s',%s,'The bench',$,(%s),%s)" % (
                 self.g("contained"), self.oh, ",".join(self.contained), self.space))
         return self.text()
+
+    def shelf(self, library):
+        """The shelf's spares (ROAD-3574): one occurrence each, typed, in the group 'Shelf', not in the room."""
+        spares = []
+        for pid, n in sorted((self.doc.get("shelf") or {}).items()):
+            if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+                continue
+            type_ref, _, entity = self.type_of(pid, library)
+            part = self.library.get(pid) if self.library else None
+            label = (part or {}).get("name") or pid
+            for k in range(1, n + 1):
+                gid = lambda *r, k=k: self.g("shelf", pid, k, *r)  # noqa: E731
+                occ = self.element(entity, gid(), "%s (spare %d)" % (label, k), "On the shelf: owned, not on the bench",
+                                   "shelf:%s#%d" % (pid, k), type_ref, predefined="USERDEFINED" if not type_ref else None,
+                                   object_type=pid if not type_ref else None, contained=False)
+                self.sets(occ, gid, [("APK_BenchInstance", [("Part", pid), ("Kind", SHELF_KIND)])])
+                spares.append(occ)
+        if spares:
+            grp = self.add("IFCGROUP('%s',%s,'Shelf',%s,$)" % (self.g("shelf"), self.oh,
+                                                               s("Spares owned, not on the bench (the library's Collection)")))
+            self.add("IFCRELASSIGNSTOGROUP('%s',%s,$,$,(%s),$,%s)" % (self.g("shelf", "members"), self.oh, ",".join(spares), grp))
 
     def _registry_matches(self, instances):
         """bench ref -> the registry record that is the same device (serial, MAC or announced uuid)."""
@@ -1179,10 +1215,13 @@ def bench_from_ifc(text):
     meta = sets.get(project, {}).get("APK_Bench", {})
     doc = drop_none({"schema": meta.get("Schema"), "name": E[project].args[2], "seeded_from": meta.get("SeededFrom"),
                      "units": meta.get("Units")})
-    instances, ref_of, pin_name = [], {}, {}
+    instances, ref_of, pin_name, shelf = [], {}, {}, {}
     for i in sorted(E):
         bi = sets.get(i, {}).get("APK_BenchInstance")
         if bi is None:
+            continue
+        if bi.get("Kind") == SHELF_KIND:   # a spare on the shelf: counted, never an instance
+            shelf[bi.get("Part")] = shelf.get(bi.get("Part"), 0) + 1
             continue
         e = E[i]
         ref = e.args[7]
@@ -1265,4 +1304,6 @@ def bench_from_ifc(text):
     systems = network.read(E, ty, sets, owner, ref_of)
     if systems:
         doc["systems"] = systems
+    if shelf:
+        doc["shelf"] = dict(sorted(shelf.items()))
     return doc

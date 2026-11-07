@@ -20,8 +20,9 @@
      🗄 Rack         the page's racked parts as elevations by RU
      ↔ Compare      2–4 pinned parts, their ports aligned by side · domain · connector
      🧪 Data quality declared / seeded / missing per field, a heat strip per maker
-     (🃏 Collection, ROAD-3574, is held for the IFC model — owning a part is an occurrence
-      in ROAD-3581's model — and is not a lens here yet.)
+     🃏 Collection   what the bench owns: 🛠 Engineering (the catalogue, owned / missing marked)
+                     and 📖 Storybook (a binder, a chapter per category, 3×3 pockets); chips, a HUD,
+                     +1 / −1 spares on the shelf — a write on BIM's 8150 (apk-bim-collection.js, ROAD-3574)
      🌐 2D · 🧊 3D · 🪐 4D · 🔬 Analyzer   the VISUALIZER.Like.audio viewer pages, framed and
                      sent the search's parts as records over viz.like.audio/host@1.
 
@@ -32,6 +33,7 @@
     const LENSES = [
         { id: 'part', icon: '📄', name: 'Part', view: 'blocks', per: 50, hint: 'The list and one part: its ports and front panel' },
         { id: 'catalog', icon: '📖', name: 'Catalog', view: 'table', per: 60, sort: 'catalog', hint: 'The engineering catalogue: category › class, a Visual Catalog or an Engineering Specs Table' },
+        { id: 'collection', icon: '🃏', name: 'Collection', view: 'collection', per: 9, hint: 'What the bench owns: an engineering catalogue and a storybook binder, owned / missing / doubles / for trade' },
         { id: 'blocks', icon: '🧱', name: 'Blocks', view: 'blocks', per: 60, hint: 'The page as BIM blocks on a CAD sheet' },
         { id: 'table', icon: '📋', name: 'Table', view: 'table', per: 100, hint: 'Sortable rows; download the whole result as CSV' },
         { id: 'cards', icon: '🗂', name: 'Cards', view: 'cards', per: 48, hint: 'Media, key specs, seeded badge' },
@@ -457,6 +459,11 @@
         el.dataset.lens = lens.id;
         if (lens.slot) return slot(el, r, ctx, lens);
         if (lens.id === 'catalog') { if (r && r.parts) root.APKBimCatalog.render(el, r, ctx); return null; }
+        if (lens.id === 'collection') {
+            if (r && r.parts && !r.collection) { el.innerHTML = empty(r.source === 'snapshot' ? 'Collection needs the live BIM: this is the offline snapshot, which knows no bench.' : '…'); return null; }
+            if (r && r.parts) root.APKBimCollection.render(el, r, ctx);
+            return null;
+        }
         const f = RENDER[lens.id];
         if (!f) return null;
         if (!r || !r.parts) { el.innerHTML = empty('…'); return null; }

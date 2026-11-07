@@ -24,14 +24,17 @@ here, never in the page.
 
     sort=catalog|ru                        besides store's model|maker|ports|recent
 
-🃏 Collection (ROAD-3574) is HELD for the IFC model (owner 2026-11-06): owning a part is an
-occurrence in ROAD-3581's model, so no ownership view is answered here.
+    view=collection   🃏 (ROAD-3574) + collection: what the bench owns (collection.py) — owned /
+                      units / bench / shelf, the chips' counts, each category's completion with its
+                      makers and classes, a seeded-vs-declared heat row per maker — over the result
+                      BEFORE own= narrows it; rows rich + bench / shelf / owned, owned first
+                      own=all|owned|missing|doubles|trade   the chip (Team Needs is no chip: one collector)
 """
 from collections import Counter
 
 from . import part as P
 
-VIEWS = ("blocks", "table", "cards", "connectors", "rack", "compare", "quality")
+VIEWS = ("blocks", "table", "cards", "connectors", "rack", "compare", "quality", "collection")
 
 # what a part can say about itself — the Data quality lens's rows (ROAD-3573): key, the letter the
 # snapshot's `has` carries for it (apk-bim-library.js QUALITY), label, test
@@ -146,7 +149,8 @@ def quality_body(lib, hits):
                        for k, v in strip]}
 
 
-def search(lib, q="", filters=None, stages=None, page=1, per=60, sort="model", view="blocks", ids=None, exclude=None):
+def search(lib, q="", filters=None, stages=None, page=1, per=60, sort="model", view="blocks", ids=None, exclude=None,
+           collection=None, own="all"):
     """THE ONE QUERY, shaped for a lens. → the body of GET /api/bim/search."""
     view = view if view in VIEWS else "blocks"
     per = max(1, min(int(per), 500))
@@ -167,10 +171,26 @@ def search(lib, q="", filters=None, stages=None, page=1, per=60, sort="model", v
         agg["rack"] = rack_body(lib, hits)
     elif view == "quality":
         agg["quality"] = quality_body(lib, hits)
-    sort_hits(lib, hits, sort)
+    counts = None
+    if view == "collection":
+        from . import collection as C
+        counts = collection.counts() if collection else {}
+        agg["collection"] = C.collection_body(lib, hits, counts)
+        if not collection:
+            agg["collection"]["offline"] = "no bench here: nothing is owned"
+        own = own if own in C.CHIPS else "all"
+        agg["collection"]["own"] = own
+        hits = [p for p in hits if C.own_keep(own, C._owned_of(counts, p["id"]))]
+        sort_hits(lib, hits, "catalog")
+        hits.sort(key=lambda p: C._owned_of(counts, p["id"])["owned"] == 0)   # owned first, catalogue order kept
+    else:
+        sort_hits(lib, hits, sort)
     total = len(hits)
     page_parts = hits[(page - 1) * per: page * per]
     parts = [P.block(p) for p in page_parts] if view == "blocks" else [rich(lib, p) for p in page_parts]
+    if counts is not None:
+        for row in parts:
+            row.update({k: v for k, v in (counts.get(row["id"]) or {}).items()})
     r["query"].update(view=view, sort=sort)
     r.update(view=view, total=total, page=page, per=per, pages=max(1, -(-total // per)), parts=parts, **agg)
     return r

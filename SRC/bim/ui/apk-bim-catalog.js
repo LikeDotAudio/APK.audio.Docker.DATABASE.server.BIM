@@ -1,6 +1,6 @@
 // Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
 // MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
-/* THE ENGINEERING CATALOGUE FACE — 📖 Catalog now, 🃏 Collection later (ROAD-3603).
+/* THE ENGINEERING CATALOGUE FACE — 📖 Catalog and 🃏 Collection's Engineering face (ROAD-3603).
 
    The owner (2026-11-06): "and there should also be 'Catalog'". The McMaster-Carr-style
    "by job" face first drawn for Collection mode (Cards.kuzub.com collection.php's Visual
@@ -13,8 +13,8 @@
    pager walks it). A part clicked is the library's own pick: its card when browsing, placed
    by the host ({bim, ref}) when the app is embedded to pick.
 
-   No ownership here: Catalog is every part. Collection (ROAD-3574, held for the IFC model)
-   calls the same render with a `face` that adds have / missing marks and its +1 / −1.
+   No ownership here: Catalog is every part. 🃏 Collection (apk-bim-collection.js, ROAD-3574)
+   calls the same render with a `face` that adds owned / missing marks and its +1 / −1.
 
      APKBimCatalog.render(el, r, ctx, face?)
        r     a search answer shaped by view=table (rich rows) and sort=catalog

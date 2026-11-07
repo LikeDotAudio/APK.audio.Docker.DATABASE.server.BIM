@@ -69,6 +69,11 @@ the path whole); the same routes answer without the prefix for a hand run.
                                                  rack_overload warning (bim/racks.py)
   GET    /api/bim/rollup[?rig=bench]             load / heat / weight of the rig, each rack and device (bim/racks.py
                                                  over bim/rollup.py), computed on read, + rack_overload problems
+  GET    /api/bim/collection                     🃏 what the bench owns (bim/collection.py, ROAD-3574): per part its
+                                                 bench boxes, shelf spares and owned; the lens is search?view=collection
+  PUT    /api/bim/collection/<maker>/<model>     the shelf's spares of that part {shelf: n} (0…999; 0 takes it off):
+                                                 bench.json's `shelf`, each spare an occurrence in bench.ifc (IfcGroup
+                                                 'Shelf'); 404 no such part, 422 not a count. The socket pushes it
   PUT    /api/bim/parts/<maker>/<model>          save (validated; id must match the path)
   PUT    /api/bim/parts/<maker>/<model>.ifc      IFC IN (bim/ifc_read.py): the body is an IFC file; its type (the one
                                                  that is this part, or its only one) becomes the part, merged onto the
@@ -103,6 +108,7 @@ import threading
 
 from . import ifc, part as P, render
 from .bench import Bench
+from .collection import Collection
 from . import libraryapp
 from .instances import Instances
 from .panels import BusPanels, _key as fold
@@ -116,6 +122,7 @@ MAX_BODY = 4 * 1024 * 1024
 PART_RE = re.compile(r"^/parts/([a-z0-9-]+)/([a-z0-9-]+)(\.ifc|\.svg|\.oca|\.json)?$")
 BENCH_CONN_RE = re.compile(r"^/bench/connections/([A-Za-z0-9_.:-]{1,64})$")
 BENCH_MOUNT_RE = re.compile(r"^/bench/mounts/([A-Za-z0-9_.:-]{1,64})$")   # a mount in a rack (bim/racks.py)
+COLLECTION_RE = re.compile(r"^/collection/([a-z0-9-]+/[a-z0-9-]+)$")   # 🃏 the shelf (bim/collection.py)
 BENCH_SYSTEM_RE = re.compile(r"^/bench/systems/([A-Za-z0-9_.:-]{1,64})$")   # the network plan (bim/network.py)
 SEED = Path(__file__).resolve().parent.parent / "bench" / "seed.bench.json"
 MULTI = ("maker", "category", "class", "stage", "connector", "ru", "id", "source")
@@ -144,6 +151,7 @@ class Handler(BaseHTTPRequestHandler):
     instances = None
     panels = None
     bench = None
+    collection = None  # bim/collection.py (ROAD-3574): what the bench owns, its shelf written here
     server_version = "APK-BIM/1"
 
     def log_message(self, fmt, *args):
@@ -231,6 +239,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"source": None, "source_ok": None, "total": 0, "items": []})
             states = tuple(v for raw in qs.get("state", ["online,graveyard"]) for v in raw.split(",") if v)
             return self._send(200, self.instances.listing(states))
+        if path == "/collection" and self.collection:   # 🃏 what the bench owns (ROAD-3574)
+            return self._send(200, self.collection.body())
         if path == "/bench":
             return self._send(200, self.bench.view(qs.get("parts", ["0"])[0] in ("1", "true")))
         if path in ("/bench/unconnected", "/bench/frame"):   # declared but unconnected (bim/unconnected.py)
@@ -303,7 +313,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/search":
             # the library app's search (libraryapp.py) — one body for 8150 and 8160
             try:
-                return self._send(200, libraryapp.search_body(lib, libraryapp.flat_query(qs)))
+                return self._send(200, libraryapp.search_body(lib, libraryapp.flat_query(qs), self.collection))
             except ValueError:
                 return self._error(400, "page and per are whole numbers")
         if path == "/connectors":
@@ -381,6 +391,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         path, _ = self._route()
+        m = COLLECTION_RE.match(path) if self.collection else None
+        if m:   # 🃏 the shelf's spares of one part (bim/collection.py, ROAD-3574)
+            body = self._json_body()
+            if body is None or "shelf" not in body:
+                return self._error(400, "a shelf count is a JSON object {shelf: n}")
+            try:
+                return self._send(200, self.collection.set_shelf(m.group(1), body["shelf"]))
+            except KeyError:
+                return self._error(404, f"no part {m.group(1)}")
+            except ValueError as exc:
+                return self._error(422, str(exc))
         m = BENCH_SYSTEM_RE.match(path)
         if m:
             body = self._json_body()
@@ -535,10 +556,11 @@ def main(argv=None):
         threading.Thread(target=Handler.instances.run_forever, name="instances", daemon=True).start()
     Handler.bench = Bench(Handler.library, os.environ.get("APK_BIM_STATE", "state"),
                           os.environ.get("APK_BIM_BENCH_SEED", str(SEED)), Handler.instances)
+    Handler.collection = Collection(Handler.library, Handler.bench)   # 🃏 what the bench owns (ROAD-3574)
     # THE LIBRARY APP on its own port (ROAD-3570): read-only page + API + socket. 0 switches it off.
     app_port = int(os.environ.get("APK_BIM_LIBRARY_PORT", "8160") or 0)
     if app_port:
-        libraryapp.serve(Handler.library, app_port, args.host)
+        libraryapp.serve(Handler.library, app_port, args.host, collection=Handler.collection)
         print(f"BIM library app on :{app_port}/library (read-only)", flush=True)
     print(f"BIM library: {len(Handler.library.parts)} parts from {args.library} on :{args.port}", flush=True)
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()

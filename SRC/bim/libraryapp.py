@@ -24,7 +24,9 @@ but also completely stand alone". So the container serves, on APK_BIM_LIBRARY_PO
                                         it) — the library's 🔌 Connectors lens, Vocabulary face (ROAD-3587)
     GET  /api/bim/search?…&view=<lens>&ids=a,b   the same search shaped for a lens — table,
                                         cards, connectors, rack, compare, quality — with its
-                                        aggregates over the whole result (lenses.py, ROAD-3573)
+                                        aggregates over the whole result (lenses.py, ROAD-3573);
+                                        view=collection&own=… is 🃏 Collection (ROAD-3574): what the
+                                        bench owns, read here — the +1 / −1 is a write on 8150 only
     GET  /api/bim/parts/<maker>/<model>[.svg|.json]   a part's views
     GET  /api/bim/health
     GET  /library/picker.js             THE PICKER LOADER (ROAD-3575): APKLibrary.pick() → [{bim, ref}],
@@ -46,6 +48,7 @@ THE SOCKET speaks JSON text frames:
     down  {"type": "results", "id": n, ...the same body as GET /search}
           {"type": "tree", ...the same body as GET /tree}
           {"type": "changed", "ids": [...]}      a part was added, edited, re-staged or removed
+          {"type": "changed", "ids": [], "collection": true}   what the bench owns moved (🃏, ROAD-3574)
 
 A connection answers only its newest query: one sent while an older one waits replaces
 it (the browser debounces as the user types and drops superseded ids itself too).
@@ -75,6 +78,8 @@ APP_FILES = {"apk-bim-library.js": "text/javascript; charset=utf-8",
              "apk-bim-lenses.js": "text/javascript; charset=utf-8",          # the lenses (ROAD-3573)
              "apk-bim-catalog.js": "text/javascript; charset=utf-8",         # 📖 Catalog's face (ROAD-3603)
              "apk-bim-lens-page.js": "text/javascript; charset=utf-8",       # lens bar, URL state, theme
+             "apk-bim-collection.js": "text/javascript; charset=utf-8",      # 🃏 Collection's faces (ROAD-3574)
+             "apk-bim-collection.css": "text/css; charset=utf-8",
              "library.html": "text/html; charset=utf-8",
              "picker.js": "text/javascript; charset=utf-8"}
 APP_SOURCE = {"picker.js": "library-picker.js"}     # served name → file in ui/
@@ -119,7 +124,7 @@ def flat_query(qs):
     return {k: (",".join(v) if k.startswith("exclude_") else v[0]) for k, v in qs.items()}
 
 
-def search_body(lib, q):
+def search_body(lib, q, collection=None):
     """One page, with every facet's counts, shaped for a lens (lenses.py: view=, ids=)
     — the one search GET /api/bim/search (8150 and 8160) and the socket share."""
     stages = tuple(v for v in str(q.get("stage") or ",".join(P.LIBRARY_STAGES)).split(",") if v)
@@ -130,7 +135,8 @@ def search_body(lib, q):
     ids = q.get("ids")
     ids = [x for x in (ids if isinstance(ids, list) else str(ids or "").split(",")) if x]
     body = lenses.search(lib, str(q.get("q") or ""), f, stages, int(q.get("page") or 1), int(q.get("per") or 60),
-                         str(q.get("sort") or "model"), str(q.get("view") or "blocks"), ids, excludes_of(q))
+                         str(q.get("sort") or "model"), str(q.get("view") or "blocks"), ids, excludes_of(q),
+                         collection=collection, own=str(q.get("own") or "all"))
     return with_refs(lib, body)
 
 
@@ -246,7 +252,8 @@ class Connection:
                 if msg.get("type") == "tree":
                     self.send(dict(tree_body(self.lib), type="tree"))
                 elif msg.get("type") == "search":
-                    self.send(dict(search_body(self.lib, msg), type="results", id=msg.get("id")))
+                    self.send(dict(search_body(self.lib, msg, getattr(self.handler, "collection", None)),
+                                   type="results", id=msg.get("id")))
                 else:
                     self.send({"type": "error", "id": msg.get("id"), "error": "read-only: search and tree only"})
             except (ValueError, TypeError) as exc:
@@ -256,11 +263,12 @@ class Connection:
 class Hub:
     """Every open socket, and the watch that tells them a part changed."""
 
-    def __init__(self, lib, every=2.0):
-        self.lib, self.every = lib, every
+    def __init__(self, lib, every=2.0, collection=None):
+        self.lib, self.every, self.collection = lib, every, collection
         self.conns = set()
         self.lock = threading.Lock()
         self.seen = self._fingerprint()
+        self.owned = collection.stamp() if collection else None   # 🃏 the bench's boxes + shelf (ROAD-3574)
 
     def _fingerprint(self):
         with self.lib.lock:
@@ -289,6 +297,10 @@ class Hub:
         self.seen = now
         if changed:
             self.broadcast({"type": "changed", "ids": changed[:500], "count": len(changed), "at": int(time.time())})
+        owned = self.collection.stamp() if self.collection else None
+        if owned != self.owned:   # a spare counted in through 8150, or a bench edit: what is owned moved
+            self.owned = owned
+            self.broadcast({"type": "changed", "ids": [], "count": 0, "collection": True, "at": int(time.time())})
         return changed
 
     def run_forever(self):
@@ -306,6 +318,7 @@ class Hub:
 class LibraryHandler(BaseHTTPRequestHandler):
     library = None
     hub = None
+    collection = None      # 🃏 what the bench owns (collection.py, ROAD-3574): read here, written only on 8150
     server_version = "APK-BIM-Library/1"
     protocol_version = "HTTP/1.1"
 
@@ -385,7 +398,7 @@ class LibraryHandler(BaseHTTPRequestHandler):
             return None
         if path == "/api/bim/search":
             try:
-                return self._send(200, search_body(lib, qs))
+                return self._send(200, search_body(lib, qs, self.collection))
             except (ValueError, TypeError):
                 return self._error(400, "page and per are whole numbers")
         m = PART_RE.match(path)
@@ -443,10 +456,10 @@ class LibraryHandler(BaseHTTPRequestHandler):
                 self.hub.drop(conn)
 
 
-def serve(library, port, host="0.0.0.0", every=2.0):
+def serve(library, port, host="0.0.0.0", every=2.0, collection=None):
     """Start the app on its own port; → (server, hub). Threads are daemons."""
-    hub = Hub(library, every)
-    handler = type("BoundLibraryHandler", (LibraryHandler,), {"library": library, "hub": hub})
+    hub = Hub(library, every, collection)
+    handler = type("BoundLibraryHandler", (LibraryHandler,), {"library": library, "hub": hub, "collection": collection})
     httpd = ThreadingHTTPServer((host, port), handler)
     httpd.daemon_threads = True
     threading.Thread(target=httpd.serve_forever, name="library-app", daemon=True).start()

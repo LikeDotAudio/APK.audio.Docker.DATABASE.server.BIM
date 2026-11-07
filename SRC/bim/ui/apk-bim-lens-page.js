@@ -122,7 +122,57 @@
             /* 📖 Catalog's side list: the same words and maker, one category (a page per category) */
             chooseCategory: (cat) => { const st = browser.state(); return browser.choose({ q: st.q, maker: st.maker, category: cat || '', title: cat || st.title || 'BIM library' }); },
             unpinAll: () => { ctx.pinned = []; pinsChanged(); },
+            /* 🃏 COLLECTION (ROAD-3574): its face, chip, binder and the shelf's +1 / −1 */
+            face: params.get('face') === 'storybook' ? 'storybook' : 'engineering',
+            book: { sheet: Number(params.get('sheet')) > 0 ? 1 : 0 },
+            canWrite: false,
+            writeNote: 'reading what the bench owns…',
+            setFace: (face) => { ctx.face = face === 'storybook' ? 'storybook' : 'engineering'; ctx.book.sheet = 0; lensQuery({ page: 1 }); },
+            setOwn: (own) => browser.lens({ own: own === 'all' ? '' : own, page: 1 }),
+            openChapter: (i, sheet) => {
+                const ch = (ctx.chapters || [])[i];
+                if (!ch) return null;
+                ctx.turning = 'next';
+                ctx.book.sheet = sheet || 0;
+                const st = browser.state();
+                return browser.choose({ q: st.q, maker: st.maker, category: ch.category, title: ch.category, page: Math.max(1, sheet || 1) });
+            },
+            turn: (d) => {
+                const r = last, st = browser.state();
+                const chapters = ctx.chapters || [];
+                const ix = chapters.findIndex((x) => x.category === st.category);
+                if (!r || ix < 0) return ctx.openChapter(d > 0 ? 0 : chapters.length - 1, 0);
+                ctx.turning = d > 0 ? 'next' : 'prev';
+                if (d > 0) {
+                    if (ctx.book.sheet === 0 && r.total) { ctx.book.sheet = 1; return draw(); }
+                    if (r.page < r.pages) { ctx.book.sheet = r.page + 1; return browser.goto(r.page + 1); }
+                    return ix + 1 < chapters.length ? ctx.openChapter(ix + 1, 0) : null;
+                }
+                if (ctx.book.sheet > 1) { ctx.book.sheet = r.page - 1; return browser.goto(r.page - 1); }
+                if (ctx.book.sheet === 1) { ctx.book.sheet = 0; return draw(); }
+                return ix > 0 ? ctx.openChapter(ix - 1, 0) : null;
+            },
+            /* the shelf is a WRITE: PUT <api>/collection/<id> — through the gateway to BIM's 8150 (the
+               bench credential); the app's own 8160 refuses every write, so there the buttons are off */
+            setShelf: async (id, n) => {
+                try {
+                    const res = await fetch(`${opts.api}/collection/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                                                                            body: JSON.stringify({ shelf: n }), credentials: 'same-origin' });
+                    const body = await res.json().catch(() => ({}));
+                    if (!res.ok) { note(res.status === 401 || res.status === 403 ? 'counting a spare is a write: it wants the bench credential' : `not counted: ${body.error || `HTTP ${res.status}`}`); return; }
+                    note(`${id}: ${body.owned} owned (bench ${body.bench} · shelf ${body.shelf})`);
+                    if (browser.source !== 'socket') browser.lens({});   // the socket's push redraws it otherwise
+                } catch (err) { note(`not counted (${err.message})`); }
+            },
         };
+        /* may this page write the shelf? BIM's 8150 answers /health as itself; the app's 8160 as `app: library` */
+        if (opts.api && typeof fetch === 'function') {
+            fetch(`${opts.api}/health`, { cache: 'no-store' }).then((res) => res.json()).then((h) => {
+                ctx.canWrite = !!h && h.app !== 'library';
+                ctx.writeNote = ctx.canWrite ? '' : 'read only here (the app\'s own port): open the library through the gateway to count spares';
+                if (lens === 'collection') draw();
+            }).catch(() => { ctx.writeNote = 'read only: BIM did not answer'; });
+        } else ctx.writeNote = 'read only: the offline snapshot knows no bench';
 
         const toast = doc.createElement('div');
         toast.className = 'abl-toast';
@@ -165,6 +215,7 @@
         /* a lens's view of the shared query */
         function lensQuery(extra) {
             const l = L.byId[lens];
+            if (lens === 'collection') extra = Object.assign({ per: ctx.face === 'storybook' ? 9 : 60 }, extra);
             if (l.slot || lens === 'part') {
                 const st = browser.state();
                 const back = lensSort && st.sort === lensSort ? { sort: 'model' } : {};
@@ -246,6 +297,11 @@
             if (st.page > 1) p.set('page', String(st.page));
             if (ctx.pinned.length) p.set('pins', ctx.pinned.join(','));
             if (lens === 'connectors' && ctx.connFace === 'vocabulary') p.set('connectors', 'vocabulary');
+            if (lens === 'collection') {
+                if (st.own) p.set('own', st.own);
+                if (ctx.face === 'storybook') p.set('face', 'storybook');
+                if (ctx.face === 'storybook' && ctx.book.sheet) p.set('sheet', '1');
+            }
             const qs = p.toString();
             root.history.replaceState(null, '', `${root.location.pathname}${qs ? `?${qs}` : ''}`);
         }
@@ -256,10 +312,18 @@
         });
         browser.on('state', writeUrl);
 
+        /* the binder turns with ← → (not while typing) */
+        doc.addEventListener('keydown', (e) => {
+            if (lens !== 'collection' || ctx.face !== 'storybook' || e.altKey || e.ctrlKey || e.metaKey) return;
+            if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+            if (e.key === 'ArrowRight') { e.preventDefault(); ctx.turn(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); ctx.turn(-1); }
+        });
+
         setLens(lens, false);
         if (ctx.pinned.length) pinsChanged();
         browser.ready.then(() => {
             const patch = {};
+            if (params.get('own')) patch.own = params.get('own');
             if (Number(params.get('page')) > 1) patch.page = Number(params.get('page'));
             lensQuery(patch);
         }).catch(() => {});

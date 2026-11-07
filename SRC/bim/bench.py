@@ -21,8 +21,14 @@ which devices exist, what their pins are or what is cabled to what.
       }],
       "connections": [{"id": "L1", "kind": "assumed" | "patched", "medium", "domain", "why",
                        "a": {"ref", "pin", "terminal"} | {"ref", "port"}, "b": {...},
-                       "cable"?: {"part", "tag", "length_mm", "status", "colour"}}]   # the cable that makes it
+                       "cable"?: {"part", "tag", "length_mm", "status", "colour"}}],  # the cable that makes it
+      "shelf"?: {"<maker>/<model>": n}                              # spares owned, not on the bench
     }
+
+THE SHELF (ROAD-3574, the library's 🃏 Collection). Spares the owner counts in by hand (+1 / −1):
+owned, not in use, so not instances — nothing draws, cables or discovers them. Each spare is still an
+OCCURRENCE in the twin: n occurrences of the part's type, outside the room, in the IfcGroup 'Shelf'
+(bench_ifc.py). `set_shelf` is the one writer; it lands through _save like a patch.
 
 THE IFC TWIN. Every write lands as bench.json AND bench.ifc beside it (owner decision 1), the IFC
 being bench_ifc.build(<the JSON as stored>), one IFC4X3_ADD2 model: spine, a typed occurrence per
@@ -78,6 +84,7 @@ class TerminalInUse(PermissionError):
 
 
 BACKUP = "bench.pre-one-cable.json"
+MAX_SHELF = 999   # spares of one part on the shelf (each is an occurrence in the twin)
 TERMINAL_ORDER = ("pin", "id", "side", "index", "terminal", "group", "domain", "signal", "bay", "node", "point",
                   "topic", "status", "link", "sheet")
 
@@ -398,6 +405,45 @@ class Bench:
             c["guid"] = g("conn", c.get("id"), "cable") if bench_ifc.is_cabled(c) else g("conn", c.get("id"))
         for s in doc.get("systems") or []:
             s["guid"] = g(*network.guid_roles(s.get("id")))
+
+    # ---- the shelf: spares owned, not on the bench (ROAD-3574) --------------------
+    def shelf(self):
+        with self.lock:
+            return dict(self.doc.get("shelf") or {})
+
+    def set_shelf(self, pid, n):
+        """The shelf's count of part `pid` set to n (0 takes it off); its twin is rewritten with it,
+        both or neither. KeyError for a part the library does not hold, ValueError off 0…MAX_SHELF."""
+        if not self.library.get(pid):
+            raise KeyError(pid)
+        if isinstance(n, bool) or not isinstance(n, (int, float, str)):
+            raise ValueError("shelf is a whole number of spares")
+        try:
+            n = int(n)
+        except (TypeError, ValueError):
+            raise ValueError("shelf is a whole number of spares") from None
+        if n < 0 or n > MAX_SHELF:
+            raise ValueError(f"shelf is 0…{MAX_SHELF} spares")
+        with self.lock:
+            before = self.doc.get("shelf")
+            shelf = dict(before or {})
+            if n:
+                shelf[pid] = n
+            else:
+                shelf.pop(pid, None)
+            if shelf:
+                self.doc["shelf"] = dict(sorted(shelf.items()))
+            else:
+                self.doc.pop("shelf", None)
+            try:
+                self._save()
+            except Exception:
+                if before is None:
+                    self.doc.pop("shelf", None)
+                else:
+                    self.doc["shelf"] = before
+                raise
+        return n
 
     # ---- the network plan (bim/network.py) ----------------------------------------
     def systems(self):

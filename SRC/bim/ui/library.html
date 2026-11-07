@@ -26,7 +26,7 @@
      the library snapshot (OS/system/bim/library/), where it finds no API and reads the
      snapshot files beside it instead. One codebase for all of it.
 
-     LENSES (every mode; ROAD-3573, ROAD-3603): ?lens=part|catalog|blocks|table|cards|connectors|rack|compare|
+     LENSES (every mode; ROAD-3573, ROAD-3603, ROAD-3574): ?lens=part|catalog|collection|blocks|table|cards|connectors|rack|compare|
      quality|2d|3d|4d|analyzer  ?page=  ?pins=a,b — the URL is the state (apk-bim-lens-page.js).
      THEME: dark by default; a host passes
      ?theme=dark|light&tokens=<JSON> or posts {type: 'theme', theme, tokens}.
@@ -41,6 +41,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BIM Library</title>
 <link rel="stylesheet" href="apk-bim-library.css">
+<link rel="stylesheet" href="apk-bim-collection.css">
 </head>
 <body class="abl-app">
 <header class="abl-bar">
@@ -53,6 +54,7 @@
 </div>
 <script src="apk-bim-library.js"></script>
 <script src="apk-bim-catalog.js"></script>
+<script src="apk-bim-collection.js"></script>
 <script src="apk-bim-lenses.js"></script>
 <script src="apk-bim-lens-page.js"></script>
 <script src="picker.js"></script>
