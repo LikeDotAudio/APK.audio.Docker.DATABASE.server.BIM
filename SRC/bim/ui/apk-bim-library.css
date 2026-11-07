@@ -66,6 +66,9 @@ body.is-embedded:not([data-lens="part"]) .abl-mc-side { width: 180px; }
 .abl-tree { flex: 1 1 50%; overflow: auto; padding: 0 6px 6px; min-height: 80px; }
 .abl-cat > summary, .abl-maker { display: flex; justify-content: space-between; gap: 8px; cursor: pointer; padding: 2px 4px; }
 .abl-maker { padding-left: 18px; opacity: .85; }
+.abl-all { display: flex; justify-content: space-between; gap: 8px; cursor: pointer; padding: 2px 4px; font-weight: 600; border-bottom: 1px solid rgba(127, 127, 127, .25); margin-bottom: 2px; }
+.abl-all:hover { background: rgba(127, 127, 127, .12); }
+.abl-all-makers { font-style: italic; }
 .abl-cat > summary:hover, .abl-maker:hover, .abl-row:hover { background: rgba(127, 127, 127, .12); }
 .abl-count { color: var(--abl-dim); white-space: nowrap; }
 .abl-list { flex: 1 1 50%; overflow: auto; border-top: 1px solid var(--abl-line); padding: 4px 6px; min-height: 80px; }

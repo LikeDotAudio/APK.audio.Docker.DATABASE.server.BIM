@@ -765,6 +765,14 @@
             tree.innerHTML = '';
             const out = excludedOf(scope, t);
             drawScope();
+            /* ALL is always a choice (owner 2026-11-07): the whole library — no
+               category, no maker, no filter, no words — at the top; and under each
+               category, every maker of it. */
+            const all = make('div', 'abl-all');
+            all.append(make('span', 'abl-name', 'All'), make('span', 'abl-count', count({ count: t.total, seeded: t.seeded })));
+            all.title = 'Every part in the library: clears the category, maker, filters and search';
+            all.onclick = () => choose({ title: 'BIM library', filters: {} });
+            tree.append(all);
             for (const cat of t.categories) {
                 if (out.category && out.category.has(cat.category)) continue;
                 const det = make('details', 'abl-cat');
@@ -772,6 +780,10 @@
                 sum.append(make('span', 'abl-name', cat.category), make('span', 'abl-count', count(cat)));
                 sum.onclick = () => choose({ category: cat.category, title: cat.category });
                 det.append(sum);
+                const every = make('div', 'abl-maker abl-all-makers');
+                every.append(make('span', 'abl-name', `All ${cat.category}`), make('span', 'abl-count', count(cat)));
+                every.onclick = () => choose({ category: cat.category, title: cat.category });
+                det.append(every);
                 for (const m of cat.makers) {
                     const row = make('div', 'abl-maker');
                     row.append(make('span', 'abl-name', m.label || m.maker), make('span', 'abl-count', count(m)));
