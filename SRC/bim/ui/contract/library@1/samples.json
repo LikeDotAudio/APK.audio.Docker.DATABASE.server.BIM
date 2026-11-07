@@ -40,7 +40,8 @@
           "ref": {
             "part": "keysight/34401a",
             "url": "/api/bim/parts/keysight/34401a",
-            "rev": "3f1c0a9be27d4410"
+            "rev": "3f1c0a9be27d4410",
+            "globalId": "1QkKnL3MfIRgtDc4$PFq_I"
           }
         }
       ],
@@ -103,6 +104,7 @@
         "part": "keysight/34401a",
         "url": "http://apk.local:8160/api/bim/parts/keysight/34401a",
         "rev": "3f1c0a9be27d4410",
+        "globalId": "1QkKnL3MfIRgtDc4$PFq_I",
         "source": "live"
       }
     },
@@ -149,6 +151,7 @@
         "part": "keysight/34401a",
         "url": "http://apk.local:8160/api/bim/parts/keysight/34401a",
         "rev": "3f1c0a9be27d4410",
+        "globalId": "1QkKnL3MfIRgtDc4$PFq_I",
         "source": "live"
       }
     },
@@ -180,7 +183,8 @@
       "ref": {
         "part": "keysight/34401a",
         "url": "http://apk.local:8160/api/bim/parts/keysight/34401a",
-        "rev": "3f1c0a9be27d4410"
+        "rev": "3f1c0a9be27d4410",
+        "globalId": "1QkKnL3MfIRgtDc4$PFq_I"
       }
     }
   ],
@@ -213,6 +217,7 @@
       "part": "keysight/34401a",
       "url": "https://apk.audio/APK%3AOS/system/bim/library/test-measurement.json#keysight/34401a",
       "rev": "3f1c0a9be27d4410",
+      "globalId": "1QkKnL3MfIRgtDc4$PFq_I",
       "source": "snapshot"
     }
   },
@@ -230,6 +235,7 @@
   "ref": {
     "part": "acme/mixer-8",
     "url": "/api/bim/parts/acme/mixer-8",
-    "rev": "0d9e2b71c4aa5f03"
+    "rev": "0d9e2b71c4aa5f03",
+    "globalId": "29BIx7r15NWP37ZZLe81gt"
   }
 }

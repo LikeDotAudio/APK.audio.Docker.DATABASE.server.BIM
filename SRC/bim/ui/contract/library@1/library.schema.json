@@ -7,7 +7,7 @@
   "x-transport": "window.postMessage from the library iframe to its parent, targetOrigin '*' (public, read-only data); the receiver drops anything whose source is not its own iframe. Drag: DataTransfer type application/x-apk-bim.",
   "$defs": {
     "ref": {
-      "description": "The BIM reference (part.ref): part id, url that resolves to the record (/api/bim/parts/<maker>/<model>; root-relative in a server's own answers, absolute in a pick or a drag, or the snapshot file#id when only the published snapshot answered), and rev — the first 16 hex of the part's canonical sha-256, which moves when the part does. TODO(ROAD-3579): globalId, the IFC GlobalId the part (and later an occurrence, ROAD-3581) is known by — optional and absent until that rule lands; a receiver must not require it.",
+      "description": "The BIM reference (part.ref): part id, url that resolves to the record (/api/bim/parts/<maker>/<model>; root-relative in a server's own answers, absolute in a pick or a drag, or the snapshot file#id when only the published snapshot answered), and rev — the first 16 hex of the part's canonical sha-256, which moves when the part does. globalId (ROAD-3576) — the IFC GlobalId the part is known by as an IFC type: the one GlobalId rule (contracts ifcGuid / bim/ifc.py guid) of the roles part/<id>, the id the part's .ifc twin and every drawing's IfcRelDefinesByType carry. Sent by every live answer and the snapshot; an older answer may lack it, so a receiver must not require it (the CAD derives it from `part` by the same rule). It is the TYPE's id: an occurrence's GlobalId is its writer's (inst/… or the drawing's role) and is never put here.",
       "type": "object",
       "required": [
         "part",
@@ -25,7 +25,8 @@
           "type": "string"
         },
         "globalId": {
-          "description": "TODO(ROAD-3579): reserved — the IFC GlobalId. Not sent yet.",
+          "description": "The IFC GlobalId of the part as an IFC type: ifcGuid('part', <part>), 22 chars of IFC base64.",
+          "pattern": "^[0-3][0-9A-Za-z_$]{21}$",
           "type": "string"
         },
         "source": {

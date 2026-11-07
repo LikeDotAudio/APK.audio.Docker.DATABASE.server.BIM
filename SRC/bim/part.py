@@ -63,6 +63,7 @@ import re
 import unicodedata
 
 from . import connectors
+from . import ifc
 from . import ifc_block
 from .data import ifc_vocab as V
 
@@ -440,10 +441,12 @@ LIBRARY_STAGES = ("declared", "seeded")
 # `url` is root-relative to whichever BIM answered (8150 behind the gateway, or 8160); a
 # page that carries it to another origin makes it absolute (the picker does). `rev` is
 # the first 16 hex of the part's canonical sha-256: it moves when the part does, so a
-# placement can tell it is stale.
-# TODO(ROAD-3579): add "globalId", the IFC GlobalId the part is known by, when that rule
-# lands; occurrences (a project's placed / unplaced devices) are ROAD-3581's model.
-REF_KEYS = ("part", "url", "rev")
+# placement can tell it is stale. `globalId` (ROAD-3576) is the IFC GlobalId the part is
+# known by as an IFC type — the one rule, ifc.guid("part", <id>), the same id ifc.py writes
+# on the part's IfcTypeObject and a drawing's IFC types its occurrences by — so a placed
+# element resolves back to BIM by url and by IFC alike. An occurrence's own GlobalId is
+# its writer's (inst/… or the drawing's role), never stored in the ref.
+REF_KEYS = ("part", "url", "rev", "globalId")
 _REV = {}
 
 
@@ -458,7 +461,12 @@ def rev(part):
 
 
 def ref(part, base="/api/bim"):
-    return {"part": part["id"], "url": f"{base}/parts/{part['id']}", "rev": rev(part)}
+    return {"part": part["id"], "url": f"{base}/parts/{part['id']}", "rev": rev(part), "globalId": global_id(part["id"])}
+
+
+def global_id(pid):
+    """The IFC GlobalId of part `pid` as an IFC type (ifc.py's own rule: guid("part", id))."""
+    return ifc.guid("part", pid)
 
 
 def block(part):

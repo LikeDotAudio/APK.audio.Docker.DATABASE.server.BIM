@@ -55,6 +55,7 @@ import threading
 from pathlib import Path
 
 from . import bench_ifc, ifc, network
+from . import part as P
 
 SCHEMA = "apk.bim.bench/1"
 KINDS = ("assumed", "patched")
@@ -341,8 +342,8 @@ class Bench:
         for inst in doc.get("instances", []):
             part = self.library.get(inst.get("part") or "")
             inst["part"] = {k: part.get(k) for k in PART_FIELDS if part.get(k) is not None} if part else None
-            if part and with_parts:
-                parts[part["id"]] = part
+            if part and with_parts:   # with its BIM reference, so a drawing placed from the bench resolves back (ROAD-3576)
+                parts[part["id"]] = dict(part, ref=P.ref(part))
             ident = inst.get("identity") or {}
             hit = live.get(("serial", str(ident.get("serial") or "").upper())) if ident.get("serial") else None
             hit = hit or (live.get(("mac", _mac(ident.get("mac")))) if ident.get("mac") else None)
