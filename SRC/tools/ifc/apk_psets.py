@@ -357,8 +357,6 @@ for _name, (_applies, _props) in _schematic.APK_SCHEMATIC_EXTEND.items():
                   _was_props + [row for row in _props if row[0] not in _have])
 PROPERTY_UNITS = dict(_acoustic.PROPERTY_UNITS)  # (set, property) -> the conversion-based unit on the property
 CONVERSION_UNITS = dict(_acoustic.CONVERSION_UNITS)  # name -> (UnitType, dims, factor measure, factor, (prefix, SI name))
-PROPERTY_UNITS = dict(_acoustic.PROPERTY_UNITS)  # (set, property) -> the conversion-based unit on the property
-CONVERSION_UNITS = dict(_acoustic.CONVERSION_UNITS)  # name -> (UnitType, dims, factor measure, factor, (prefix, SI name))
 
 # contracts/ifc/units.json: Vrms is the project volt; these are declared once and referenced through
 # IfcPropertySingleValue.Unit. Dimension order L, M, T, I, Theta, N, J.

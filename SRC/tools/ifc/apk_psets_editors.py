@@ -22,25 +22,6 @@ apk_psets.APK: (name, TemplateType, measure, description).
       each pin an IfcDistributionPort nested on it; each net an IfcDistributionCircuit with its pins' ports
       assigned (IfcRelAssignsToGroup), aggregated in one IfcDistributionSystem 'Netlist'. APK_KiCadComponent
       holds the KiCad words IFC has none for, APK_KiCadPin the pin's electrical type, APK_KiCadNet the net code.
-  EDITORS.AdapterBuddy  js/adapterIfc.js: one adapter is a TYPE (a part, not a placed unit): a passive one an
-      IfcCableFittingType TRANSITION, a powered media converter an IfcCommunicationsApplianceType
-      TRANSITIONCOMPONENT (contracts ifc/mapping.json's two rules); its two ends IfcDistributionPort nested on
-      it, connectors by the closed vocabulary. APK_Adapter holds the editor's words and its pin map's status /
-      signal columns (the From / To pins are each end's APK_Terminal.Pinout).
-  EDITORS.PortBuddy  js/portIfc.js: one port is an IfcDistributionPort nested on an IfcDistributionElementType
-      'Port terminal'; connector by the closed vocabulary, level and impedance as APK_Terminal measures when the
-      text reads as one. APK_PortTerminal keeps the editor's own words as typed and the pin table's columns.
-  EDITORS.PortalBuddy  js/portalIfc.js: a portal is a drawing device: each end an IfcAnnotation SYMBOL on its
-      sheet (APK_SheetSeat.Sheet), its bundled channels IfcDistributionPort (SystemType SIGNAL, no jack
-      claimed) joined end to end by IfcRelConnectsPorts once paired. APK_Portal holds the portal's words.
-  DATATYPE.CableLabels  js/cableIfc.js: the cables the labels are for (a label sheet is a view, not the model):
-      each run an IfcCableSegment (Name = Tag = the cable number) typed by its cable type, two end ports joined
-      to the device ports by IfcRelConnectsPorts. APK_CableLabel holds what a label prints that IFC has no
-      word for (the rooms each end is in, as text), the run id and the bus identity a run was started from.
-  TIME.gantt  js/file/projectIfc.js: the project as an IfcWorkSchedule of IfcTask (IfcTaskTime, IfcRelNests,
-      IfcRelSequence); places IfcSpace, tools IfcDistributionElement, crew IfcLaborResource, assigned to the
-      tasks that use them (IfcRelAssignsToProcess). APK_GanttProject / APK_GanttTask / APK_GanttItem hold the
-      project file's own words so Open Model gives the same file back.
   EDITORS.BlockBuddy  js/blockIfc.js: one schematic block is one occurrence (the entity its kind is: an AV or
       communications appliance, a flow instrument, else an IfcDistributionElement) typed by its BIM part
       (GlobalId part/<id>) or its own type; each pin an IfcDistributionPort nested on it. APK_Block holds the
@@ -53,6 +34,25 @@ apk_psets.APK: (name, TemplateType, measure, description).
       IfcCommunicationsApplianceType COMPUTER; each NIC an IfcDistributionPort DATA. APK_Computer holds the
       build as the editor words it (IFC has no CPU / RAM / OS words); a NIC's addressing is added to
       APK_NetworkPort (configured or reported values, never identity).
+  DATATYPE.CableLabels  js/cableIfc.js: the cables the labels are for (a label sheet is a view, not the model):
+      each run an IfcCableSegment (Name = Tag = the cable number) typed by its cable type, two end ports joined
+      to the device ports by IfcRelConnectsPorts. APK_CableLabel holds what a label prints that IFC has no
+      word for (the rooms each end is in, as text), the run id and the bus identity a run was started from.
+  TIME.gantt  js/file/projectIfc.js: the project as an IfcWorkSchedule of IfcTask (IfcTaskTime, IfcRelNests,
+      IfcRelSequence); places IfcSpace, tools IfcDistributionElement, crew IfcLaborResource, assigned to the
+      tasks that use them (IfcRelAssignsToProcess). APK_GanttProject / APK_GanttTask / APK_GanttItem hold the
+      project file's own words so Open Model gives the same file back.
+  EDITORS.AdapterBuddy  js/adapterIfc.js: one adapter is a TYPE (a part, not a placed unit): a passive one an
+      IfcCableFittingType TRANSITION, a powered media converter an IfcCommunicationsApplianceType
+      TRANSITIONCOMPONENT (contracts ifc/mapping.json's two rules); its two ends IfcDistributionPort nested on
+      it, connectors by the closed vocabulary. APK_Adapter holds the editor's words and its pin map's status /
+      signal columns (the From / To pins are each end's APK_Terminal.Pinout).
+  EDITORS.PortBuddy  js/portIfc.js: one port is an IfcDistributionPort nested on an IfcDistributionElementType
+      'Port terminal'; connector by the closed vocabulary, level and impedance as APK_Terminal measures when the
+      text reads as one. APK_PortTerminal keeps the editor's own words as typed and the pin table's columns.
+  EDITORS.PortalBuddy  js/portalIfc.js: a portal is a drawing device: each end an IfcAnnotation SYMBOL on its
+      sheet (APK_SheetSeat.Sheet), its bundled channels IfcDistributionPort (SystemType SIGNAL, no jack
+      claimed) joined end to end by IfcRelConnectsPorts once paired. APK_Portal holds the portal's words.
 """
 L, ID, R = "IfcLabel", "IfcIdentifier", "IfcReal"
 LEN, POS, FREQ = "IfcLengthMeasure", "IfcPositiveLengthMeasure", "IfcFrequencyMeasure"
@@ -117,29 +117,36 @@ APK_EDITORS = {
     "APK_KiCadNet": ("IfcDistributionCircuit", [
         ("Code", S, "IfcInteger", "The KiCad net code (net (code N))."),
     ]),
-    "APK_Adapter": ("IfcCableFittingType,IfcCommunicationsApplianceType", [
-        ("Category", S, L, "The editor's category: Media Converter | Audio Balun | Barrel Turnaround | Gender Changer | Pin Translation | Attenuator / Pad."),
-        ("Architecture", S, L, "active | passive: powered (re-clocking, a TRANSITIONCOMPONENT) or not (a cable fitting TRANSITION)."),
-        ("Attenuation", S, R, "The pad the adapter puts in the signal path, dB (0: none)."),
-        ("PinStatus", LIST, L, "The pin map's translation status per row (Mapped, Inverted, Resistor-Drop, Ignored, Ground); row i joins end A's APK_Terminal.Pinout[i] to end B's."),
-        ("PinSignal", LIST, L, "The pin map's signal type per row, one per PinStatus entry."),
+    "APK_Block": ("IfcDistributionElement", [
+        ("Kind", S, L, "The editor's device kind word (Audio DSP, Stage Box ...); the entity and PredefinedType are IFC's for it."),
+        ("Mount", S, L, "The rack / mount text as the editor holds it (1U Rackmount); APK_AVDevice.RackUnits is its number."),
+        ("SymbolWidth", S, R, "The block symbol's width on the schematic sheet, in the sheet's drawing units (not a length of the device)."),
+        ("SymbolHeight", S, R, "The block symbol's height on the schematic sheet, in the sheet's drawing units (not a length of the device)."),
+        ("Source", S, L, "custom | library | discovered: where the block came from."),
+        ("ThingId", S, ID, "A discovered device's bus thing id (MAC, else serial, else agent). Never an IP."),
+        ("BimRef", S, "IfcText", "The BIM reference it was picked with (apk.bim.library@1 ref: part, url, rev), as JSON."),
     ]),
-    "APK_PortTerminal": ("IfcDistributionPort", [
-        ("SignalFormat", S, L, "The signal format as the editor names it (SystemType is its ISO word)."),
-        ("Level", S, L, "The level as typed (+4 dBu); APK_Terminal.NominalLevel carries it as a number with its unit when it reads as one."),
-        ("Impedance", S, L, "The impedance as typed (2.4 kOhm (Bridging)); APK_Terminal.InputImpedance / SourceImpedance carry it in ohm when it reads as one."),
-        ("PhantomPower", S, "IfcBoolean", "48 V phantom power on the port."),
-        ("PoEClass", S, L, "The Power over Ethernet class the port supplies or draws (None, Class 4 ...)."),
-        ("OpticalWavelength", S, L, "An optical port's wavelength as typed (1310 nm, N/A)."),
-        ("PinIds", LIST, ID, "The pin table's pin / terminal number per row, beside APK_Terminal.Pinout (each pin's function)."),
-        ("PinColours", LIST, L, "The pin table's conductor colour per row, one per PinIds entry."),
+    "APK_Group": ("IfcSite,IfcBuilding,IfcSpace,IfcElementAssembly,IfcGroup", [
+        ("GroupId", S, "IfcInteger", "The group's id in the containment block."),
+        ("ParentId", S, "IfcInteger", "The id of the group it sits in (none: a root). The IFC relationships say the same."),
+        ("Classification", S, L, "The editor's word for it (Campus, Building, Room, Zone, Rack, Bay, Sub-System, Boundary ...)."),
+        ("Colour", S, L, "The tint it is drawn in, #rrggbb."),
+        ("LineStyle", S, L, "solid | dashed | dotted: its outline on the containment diagram."),
+        ("Padding", S, "IfcInteger", "Inset of its children on the containment diagram, in the diagram's units (not a length)."),
     ]),
-    "APK_Portal": ("IfcAnnotation", [
-        ("Role", S, L, "source | target: which end of the portal this symbol is."),
-        ("Zone", S, L, "The drawing zone of the sheet the symbol sits in (C-4)."),
-        ("Shape", S, L, "Chevron Arrow | Hexagon | Flag: the symbol drawn (on the source end)."),
-        ("Direction", S, L, "Source | Destination | Bidirectional: which way the signal runs through the source end."),
-        ("Signal", S, L, "The signal the portal carries, as the editor names it (on the source end)."),
+    "APK_GroupContainment": ("IfcProject", [
+        ("BlockId", S, ID, "The containment block's id (the uuid5 key of every GlobalId in the file)."),
+        ("NextId", S, "IfcInteger", "The id the editor gives the next group."),
+    ]),
+    "APK_Computer": ("IfcCommunicationsAppliance", [
+        ("FormFactor", S, L, "Chassis as the editor words it (1U Rackmount, Laptop, Single-Board Computer ...); the type is named for it."),
+        ("OperatingSystem", S, L, "The operating system it runs."),
+        ("Processor", S, L, "The CPU, as worded (AMD EPYC 7302P 16-Core)."),
+        ("Memory", S, L, "The RAM, as worded (64 GB ECC DDR4)."),
+        ("Graphics", S, L, "The GPU, as worded (None (Headless))."),
+        ("Storage", S, L, "The storage, as worded (2x 1TB NVMe RAID-1); Pset_CommunicationsApplianceTypeComputer.StorageCapacity is bytes and is not guessed from it."),
+        ("Services", LIST, L, "The services it runs (dante-daemon, nmos-node, ptp4l ...)."),
+        ("Source", S, L, "Who said so: 'network' for a machine taken live from the bus, else none (drawn by hand)."),
     ]),
     "APK_CableLabel": ("IfcCableSegment", [
         ("RunId", S, ID, "The run's id in the label wizard (the cable number is the segment's Name and Tag)."),
@@ -174,36 +181,29 @@ APK_EDITORS = {
         ("Quantity", S, "IfcCountMeasure", "How many of the tool the project has (qty)."),
         ("Extra", S, "IfcText", "The place's / tool's / crew member's other keys as JSON."),
     ]),
-    "APK_Block": ("IfcDistributionElement", [
-        ("Kind", S, L, "The editor's device kind word (Audio DSP, Stage Box ...); the entity and PredefinedType are IFC's for it."),
-        ("Mount", S, L, "The rack / mount text as the editor holds it (1U Rackmount); APK_AVDevice.RackUnits is its number."),
-        ("SymbolWidth", S, R, "The block symbol's width on the schematic sheet, in the sheet's drawing units (not a length of the device)."),
-        ("SymbolHeight", S, R, "The block symbol's height on the schematic sheet, in the sheet's drawing units (not a length of the device)."),
-        ("Source", S, L, "custom | library | discovered: where the block came from."),
-        ("ThingId", S, ID, "A discovered device's bus thing id (MAC, else serial, else agent). Never an IP."),
-        ("BimRef", S, "IfcText", "The BIM reference it was picked with (apk.bim.library@1 ref: part, url, rev), as JSON."),
+    "APK_Adapter": ("IfcCableFittingType,IfcCommunicationsApplianceType", [
+        ("Category", S, L, "The editor's category: Media Converter | Audio Balun | Barrel Turnaround | Gender Changer | Pin Translation | Attenuator / Pad."),
+        ("Architecture", S, L, "active | passive: powered (re-clocking, a TRANSITIONCOMPONENT) or not (a cable fitting TRANSITION)."),
+        ("Attenuation", S, R, "The pad the adapter puts in the signal path, dB (0: none)."),
+        ("PinStatus", LIST, L, "The pin map's translation status per row (Mapped, Inverted, Resistor-Drop, Ignored, Ground); row i joins end A's APK_Terminal.Pinout[i] to end B's."),
+        ("PinSignal", LIST, L, "The pin map's signal type per row, one per PinStatus entry."),
     ]),
-    "APK_Group": ("IfcSite,IfcBuilding,IfcSpace,IfcElementAssembly,IfcGroup", [
-        ("GroupId", S, "IfcInteger", "The group's id in the containment block."),
-        ("ParentId", S, "IfcInteger", "The id of the group it sits in (none: a root). The IFC relationships say the same."),
-        ("Classification", S, L, "The editor's word for it (Campus, Building, Room, Zone, Rack, Bay, Sub-System, Boundary ...)."),
-        ("Colour", S, L, "The tint it is drawn in, #rrggbb."),
-        ("LineStyle", S, L, "solid | dashed | dotted: its outline on the containment diagram."),
-        ("Padding", S, "IfcInteger", "Inset of its children on the containment diagram, in the diagram's units (not a length)."),
+    "APK_PortTerminal": ("IfcDistributionPort", [
+        ("SignalFormat", S, L, "The signal format as the editor names it (SystemType is its ISO word)."),
+        ("Level", S, L, "The level as typed (+4 dBu); APK_Terminal.NominalLevel carries it as a number with its unit when it reads as one."),
+        ("Impedance", S, L, "The impedance as typed (2.4 kOhm (Bridging)); APK_Terminal.InputImpedance / SourceImpedance carry it in ohm when it reads as one."),
+        ("PhantomPower", S, "IfcBoolean", "48 V phantom power on the port."),
+        ("PoEClass", S, L, "The Power over Ethernet class the port supplies or draws (None, Class 4 ...)."),
+        ("OpticalWavelength", S, L, "An optical port's wavelength as typed (1310 nm, N/A)."),
+        ("PinIds", LIST, ID, "The pin table's pin / terminal number per row, beside APK_Terminal.Pinout (each pin's function)."),
+        ("PinColours", LIST, L, "The pin table's conductor colour per row, one per PinIds entry."),
     ]),
-    "APK_GroupContainment": ("IfcProject", [
-        ("BlockId", S, ID, "The containment block's id (the uuid5 key of every GlobalId in the file)."),
-        ("NextId", S, "IfcInteger", "The id the editor gives the next group."),
-    ]),
-    "APK_Computer": ("IfcCommunicationsAppliance", [
-        ("FormFactor", S, L, "Chassis as the editor words it (1U Rackmount, Laptop, Single-Board Computer ...); the type is named for it."),
-        ("OperatingSystem", S, L, "The operating system it runs."),
-        ("Processor", S, L, "The CPU, as worded (AMD EPYC 7302P 16-Core)."),
-        ("Memory", S, L, "The RAM, as worded (64 GB ECC DDR4)."),
-        ("Graphics", S, L, "The GPU, as worded (None (Headless))."),
-        ("Storage", S, L, "The storage, as worded (2x 1TB NVMe RAID-1); Pset_CommunicationsApplianceTypeComputer.StorageCapacity is bytes and is not guessed from it."),
-        ("Services", LIST, L, "The services it runs (dante-daemon, nmos-node, ptp4l ...)."),
-        ("Source", S, L, "Who said so: 'network' for a machine taken live from the bus, else none (drawn by hand)."),
+    "APK_Portal": ("IfcAnnotation", [
+        ("Role", S, L, "source | target: which end of the portal this symbol is."),
+        ("Zone", S, L, "The drawing zone of the sheet the symbol sits in (C-4)."),
+        ("Shape", S, L, "Chevron Arrow | Hexagon | Flag: the symbol drawn (on the source end)."),
+        ("Direction", S, L, "Source | Destination | Bidirectional: which way the signal runs through the source end."),
+        ("Signal", S, L, "The signal the portal carries, as the editor names it (on the source end)."),
     ]),
 }
 
@@ -236,22 +236,3 @@ SECONDARY = {
     ("APK_SpeakerBuild", "DriverPowerHandling"): "IfcPowerMeasure",
     ("APK_SpeakerBuild", "DriverImpedance"): "IfcElectricResistanceMeasure",
 }
-
-# ROAD-3598 (every table offers IFC beside CSV; every DXF beside an .ifc): what the Data Logger's snapshot
-# table (TIME.DataLogger js/model.js snapshotIfc: each row an IfcPerformanceHistory) and the SPICE deck
-# (EDITOR.simulator.SPICE ifc_io.py: each card an IfcElectricAppliance USERDEFINED) write.
-APK_EDITORS.update({
-    "APK_CaptureValue": ("IfcPerformanceHistory", [
-        ("Device", S, ID, "The device the capture recorder read: its bus deviceId (serial- or MAC-based, never an IP)."),
-        ("Leaf", S, ID, "The value's leaf under the device (MEAS/VOLT, CONF/RANGE ...)."),
-        ("Reads", S, "IfcText", "The value as the device answered it, verbatim (a number, a word, OVLD)."),
-        ("Unit", S, L, "The unit the device states for the value (V, Hz, dBu ...); absent when it states none."),
-        ("Kind", S, L, "reading | setting: a measured value, or a setting of the unit."),
-        ("CapturedAt", S, "IfcDateTime", "When the snapshot (the timeline tick) was taken, ISO 8601."),
-    ]),
-    "APK_SpiceCard": ("IfcElement", [
-        ("Card", S, "IfcText", "The component's SPICE card as the deck writes it (R1 in out 10k)."),
-        ("Letter", S, ID, "The SPICE element letter (R, C, L, D, V, I, S, T ...); ObjectType is its kind word."),
-        ("Value", S, L, "The card's value field (10k, DC 5, PULSE(0 5 1u ...))."),
-    ]),
-})
