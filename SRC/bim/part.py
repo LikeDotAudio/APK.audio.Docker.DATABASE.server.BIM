@@ -526,7 +526,8 @@ def connector_guesses(parts):
             if k:
                 by_name.setdefault(k, Counter())[c] += 1
             by_domain.setdefault(f"{p.get('domain') or ''}|{p.get('side') or ''}", Counter())[c] += 1
-    best = lambda table: {k: cnt.most_common(1)[0][0] for k, cnt in table.items() if cnt.most_common(1)[0][1] >= GUESS_MIN}
+    def best(table):
+        return {k: cnt.most_common(1)[0][0] for k, cnt in table.items() if cnt.most_common(1)[0][1] >= GUESS_MIN}
     return {"by_name": best(by_name), "by_domain": best(by_domain)}
 
 
