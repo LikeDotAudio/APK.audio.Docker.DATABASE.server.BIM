@@ -360,29 +360,37 @@
        top, then each side's ports on a 10 mm pitch, a 5 mm gap where a group of more than
        one starts or ends; a group of N as min(N, 16) ports; power and control both out
        the bottom (the owner, 2026-11-07), 14 mm a port. */
-    const BLOCK = { minW: 120, perBottomPort: 14, pitch: 10, groupGap: 5, pad: 6, header: 24, minBody: 20 };
+    const BLOCK = { minW: 120, perBottomPort: 20, pitch: 10, groupGap: 10, pad: 6, header: 24, footer: 14, minBody: 20, step: 20 };
+    const up = (v) => Math.ceil(v / BLOCK.step - 1e-9) * BLOCK.step;   // whole grid double-steps: every edge and port on the 10 mm grid
     function blockSize(part) {
-        const runs = { input: [], output: [], power: [] };
-        for (const p of (part && part.ports) || []) {
+        /* bands, as the CAD lays them: a functional block's ports (`block`) share one band, its
+           inputs and outputs side by side; a group of more than one is a band; loose ports in a
+           row share one; a gap between bands where either is a block or a group */
+        const bands = [], byKey = new Map();
+        let bottom = 0;
+        (part && part.ports || []).forEach((p, ix) => {
+            const n = Math.max(1, Number(p.count) || 1), shown = Math.min(n, 16);
             const side = p.domain === 'power' || p.side === 'supply' || p.domain === 'control' ? 'power'
                 : p.side === 'input' ? 'input' : 'output';
-            const n = Math.max(1, Number(p.count) || 1);
-            runs[side].push({ shown: Math.min(n, 16), grouped: n > 1 });
+            if (side === 'power') { bottom += shown; return; }
+            const key = p.block ? `b:${p.block}` : n > 1 ? `g:${p.group}:${ix}` : '';
+            let band = key ? byKey.get(key) : (bands.length && bands[bands.length - 1].key === '' ? bands[bands.length - 1] : null);
+            // a group with no block pairs with an earlier group of its domain whose band has nothing on this side
+            if (!band && !p.block && n > 1) band = bands.find((b) => b.group && b.domain === (p.domain || '') && !b[side]);
+            if (!band) { band = { key, input: 0, output: 0, domain: p.domain || '', group: !p.block && n > 1 }; bands.push(band); if (key) byKey.set(key, band); }
+            band[side] += shown;
+        });
+        let y = 0, rows = 0, prev = null;
+        for (const b of bands) {
+            if (prev && (prev.key || b.key)) y += BLOCK.groupGap;
+            const tall = Math.max(b.input, b.output);
+            y += tall * BLOCK.pitch;
+            rows += tall;
+            prev = b;
         }
-        let body = BLOCK.minBody;
-        for (const side of ['input', 'output']) {
-            if (!runs[side].length) continue;
-            let y = 0, last = null;
-            for (const r of runs[side]) {
-                if (last && (last.grouped || r.grouped)) y += BLOCK.groupGap;
-                y += r.shown * BLOCK.pitch;
-                last = r;
-            }
-            body = Math.max(body, y - BLOCK.pitch + BLOCK.pad * 2);
-        }
-        const bottom = runs.power.reduce((n, r) => n + r.shown, 0);
-        return { w: Math.max(BLOCK.minW, Math.max(bottom, 3) * BLOCK.perBottomPort),
-                 h: BLOCK.header + body + (bottom ? BLOCK.pad : 0) };
+        const body = rows ? Math.max(BLOCK.minBody, y - BLOCK.pitch + BLOCK.pad * 2) : BLOCK.minBody;
+        return { w: up(Math.max(BLOCK.minW, (bottom + 1) * BLOCK.perBottomPort)),
+                 h: up(BLOCK.header + body + BLOCK.footer) };   // the footer band: the same depth on every block
     }
 
     function label(part) {

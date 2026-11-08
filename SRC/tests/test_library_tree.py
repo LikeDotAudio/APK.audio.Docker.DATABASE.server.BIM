@@ -51,10 +51,31 @@ class LibraryTree(unittest.TestCase):
 
     def test_a_block_is_what_the_cad_draws_and_nothing_heavier(self):
         b = P.block(self.lib.get("acme/a1"))
-        self.assertEqual(b["ports"], [{"group": "IN", "side": "input", "count": 2}])
-        self.assertNotIn("connector", b["ports"][0])
+        # the connector rides along: the CAD draws each port's plug outside the block, named
+        # (the owner, 2026-11-07: "i would like to see the connectors"); nothing heavier does
+        self.assertEqual(b["ports"], [{"group": "IN", "side": "input", "connector": "XLR3", "count": 2}])   # "XLR" read to its vocabulary id
+        self.assertNotIn("connector_as_declared", b["ports"][0])
         self.assertEqual(b["id"], "acme/a1")
 
+
+    def test_a_port_with_no_connector_takes_the_librarys_best_guess_marked_as_one(self):
+        # the owner, 2026-11-07: "look for the best guess in the library"
+        decl = [{"ports": [{"group": "AC IN", "side": "input", "domain": "power", "connector": "IEC-C14"}]}] * 3 \
+            + [{"ports": [{"group": "Main", "side": "input", "domain": "video", "connector": "COAX-BNC"}]}] * 3
+        try:
+            P.set_connector_guesses(P.connector_guesses(decl))
+            b = P.block({"id": "x/y", "ports": [{"group": "AC-In", "side": "input", "domain": "power"},
+                                                 {"group": "IN", "side": "input", "domain": "video", "count": 4},
+                                                 {"group": "OUT", "side": "output", "domain": "rf"},
+                                                 {"group": "LAN", "side": "input", "domain": "network", "connector": "RJ45"}]})
+            self.assertEqual(b["ports"][0]["connector"], "IEC-C14")          # by its words and domain
+            self.assertTrue(b["ports"][0]["connector_guess"])
+            self.assertEqual(b["ports"][1]["connector"], "COAX-BNC")         # by its domain and side
+            self.assertNotIn("connector", b["ports"][2])                     # nothing to go on: none
+            self.assertNotIn("connector_guess", b["ports"][3])               # declared stays declared
+        finally:
+            P.set_connector_guesses(None)
+            P._GUESS.update({"by_name": {}, "by_domain": {}})
 
 if __name__ == "__main__":
     unittest.main()

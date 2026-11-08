@@ -431,7 +431,12 @@ def dumps(part):
     return json.dumps(part, indent=1, ensure_ascii=False) + "\n"
 
 
-BLOCK_PORT_KEYS = ("group", "terminal", "side", "domain", "count", "labels")
+# `connector`: the CAD draws each port's plug outside the block, named (the owner, 2026-11-07:
+# "i would like to see the connectors") — a block without it drew bare stubs. `block`: the
+# part's functional block (Audio Digital…) — its ports share a band, inputs and outputs aligned
+# and bracketed (the owner: "Digital in and digital thru aligned vertically and bracketed").
+BLOCK_PORT_KEYS = ("group", "terminal", "side", "domain", "connector", "count", "labels", "block")
+BLOCK_BLURB = 140
 LIBRARY_STAGES = ("declared", "seeded")
 
 
@@ -474,10 +479,74 @@ def block(part):
     tree to name it — and nothing more: a whole category of these stays a few MB (ROAD-3568)."""
     out = {k: part.get(k) for k in ("id", "maker", "manufacturer", "model", "name", "category", "class", "stage", "symbol")
            if part.get(k) not in (None, "")}
-    ports = [{k: p[k] for k in BLOCK_PORT_KEYS if p.get(k) not in (None, "", [])} for p in part.get("ports") or []]
+    ports = []
+    for p in part.get("ports") or []:
+        b = {k: p[k] for k in BLOCK_PORT_KEYS if p.get(k) not in (None, "", [])}
+        if not b.get("connector") or str(b["connector"]).startswith("UNSPECIFIED"):
+            guess = guess_connector(p)
+            if guess:
+                b["connector"], b["connector_guess"] = guess, True
+        ports.append(b)
     if ports:
         out["ports"] = ports
+    # the block's header says what it is: the description's first sentence, kept short
+    blurb = _first_sentence(part.get("description"))
+    if blurb:
+        out["description"] = blurb
     return out
+
+
+# THE BEST GUESS AT A PORT'S CONNECTOR (the owner, 2026-11-07: "look for the best guess in the
+# library"). A port its part names no connector for is drawn with the connector the library
+# most often gives the same port — by its group's words in the same domain (AC IN · power →
+# IEC-C14), else by its domain and side (video input → BNC) — marked `connector_guess`, so
+# the CAD draws it as a guess and nothing reads it as declared. The store rebuilds the
+# index on every load (store.reload → set_connector_guesses); a block built before that,
+# or a port with nothing to go on, simply has no connector.
+_GUESS = {"by_name": {}, "by_domain": {}}
+GUESS_MIN = 3
+
+
+def _name_key(group, domain):
+    words = re.sub(r"[^a-z]+", " ", str(group or "").lower()).split()
+    return f"{' '.join(words)}|{domain or ''}" if words else ""
+
+
+def connector_guesses(parts):
+    """{by_name: {"ac in|power": "IEC-C14"}, by_domain: {"video|input": "COAX-BNC"}}: the most common
+    declared connector per key, where at least GUESS_MIN ports agree on it."""
+    from collections import Counter
+    by_name, by_domain = {}, {}
+    for part in parts:
+        for p in part.get("ports") or []:
+            c = p.get("connector")
+            if not c or c.startswith("UNSPECIFIED"):
+                continue
+            k = _name_key(p.get("group") or p.get("terminal"), p.get("domain"))
+            if k:
+                by_name.setdefault(k, Counter())[c] += 1
+            by_domain.setdefault(f"{p.get('domain') or ''}|{p.get('side') or ''}", Counter())[c] += 1
+    best = lambda table: {k: cnt.most_common(1)[0][0] for k, cnt in table.items() if cnt.most_common(1)[0][1] >= GUESS_MIN}
+    return {"by_name": best(by_name), "by_domain": best(by_domain)}
+
+
+def set_connector_guesses(index):
+    _GUESS.update(index or {"by_name": {}, "by_domain": {}})
+
+
+def guess_connector(port):
+    """The library's best guess at `port`'s connector, or None."""
+    k = _name_key(port.get("group") or port.get("terminal"), port.get("domain"))
+    return (_GUESS["by_name"].get(k) if k else None) or _GUESS["by_domain"].get(f"{port.get('domain') or ''}|{port.get('side') or ''}")
+
+
+def _first_sentence(text):
+    t = " ".join(str(text or "").split())
+    if not t:
+        return ""
+    m = re.match(r"^.*?[.!?](\s|$)", t)
+    t = (m.group(0) if m else t).strip()
+    return t if len(t) <= BLOCK_BLURB else t[:BLOCK_BLURB - 1].rstrip() + "…"
 
 
 def summary(part):

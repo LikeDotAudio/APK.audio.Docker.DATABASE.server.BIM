@@ -101,6 +101,7 @@ class Library:
             self.invalid = invalid
             self.parts, self.makers = parts, makers
             self.hay = {pid: self._haystack(p) for pid, p in parts.items()}
+            P.set_connector_guesses(P.connector_guesses(parts.values()))   # a port's best-guess plug (part.block)
             self.sig = self._signature()
 
     @staticmethod
