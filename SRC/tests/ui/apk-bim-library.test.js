@@ -60,7 +60,7 @@ test('a page is one schematic of the parts themselves; makers are groups; seeded
     assert.ok(message.placements.every((p) => p.part === p.ref && message.parts.some((q) => q.id === p.part)));
     assert.deepStrictEqual(message.groups.map((g) => g.name), ['ACME · 1', 'ACME · seeded — unverified · 1', 'ZED · 1']);
     assert.match(message.placements[1].name, /seeded — unverified/);
-    assert.deepStrictEqual(message.placements[0].size, [80, 160]);
+    assert.deepStrictEqual(message.placements[0].size, [120, 186]);   // 24 header + 16 grouped ports on 10 mm + pads (bimPart BLOCK)
     const rects = message.placements.map((p) => [p.at[0] - p.size[0] / 2, p.at[0] + p.size[0] / 2, p.at[1] - p.size[1] / 2, p.at[1] + p.size[1] / 2]);
     for (let i = 0; i < rects.length; i += 1) for (let j = i + 1; j < rects.length; j += 1) {
         const [a, b] = [rects[i], rects[j]];

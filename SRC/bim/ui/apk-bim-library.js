@@ -352,19 +352,37 @@
 
     /* --------------------------------------------- a page as BIM blocks */
 
-    const LAYOUT = { rowWidth: 2400, gap: 36, bandGap: 160, groupPad: 24 };
+    /* gap: room each side for the connector words and, above, the top hat (CAD drawConnectors / drawHat) */
+    const LAYOUT = { rowWidth: 2400, gap: 60, bandGap: 200, groupPad: 24 };
 
     /* The size the CAD's partToDefinition gives a part (EDITORS.CAD.Like.audio
-       src/flow/bimPart.ts): a group of N as min(N, 16) ports on its role's side. */
+       src/flow/bimPart.ts BLOCK — the same numbers): the header inside the box at the
+       top, then each side's ports on a 10 mm pitch, a 5 mm gap where a group of more than
+       one starts or ends; a group of N as min(N, 16) ports; power and control both out
+       the bottom (the owner, 2026-11-07), 14 mm a port. */
+    const BLOCK = { minW: 120, perBottomPort: 14, pitch: 10, groupGap: 5, pad: 6, header: 24, minBody: 20 };
     function blockSize(part) {
-        const per = { input: 0, output: 0, control: 0, power: 0 };
+        const runs = { input: [], output: [], power: [] };
         for (const p of (part && part.ports) || []) {
-            const side = p.domain === 'power' || p.side === 'supply' ? 'power'
-                : p.domain === 'control' ? 'control' : p.side === 'input' ? 'input' : 'output';
-            per[side] += Math.min(Math.max(1, Number(p.count) || 1), 16);
+            const side = p.domain === 'power' || p.side === 'supply' || p.domain === 'control' ? 'power'
+                : p.side === 'input' ? 'input' : 'output';
+            const n = Math.max(1, Number(p.count) || 1);
+            runs[side].push({ shown: Math.min(n, 16), grouped: n > 1 });
         }
-        return { w: Math.max(80, Math.max(per.control, per.power, 3) * 14),
-                 h: Math.max(40, Math.max(per.input, per.output, 2) * 10) };
+        let body = BLOCK.minBody;
+        for (const side of ['input', 'output']) {
+            if (!runs[side].length) continue;
+            let y = 0, last = null;
+            for (const r of runs[side]) {
+                if (last && (last.grouped || r.grouped)) y += BLOCK.groupGap;
+                y += r.shown * BLOCK.pitch;
+                last = r;
+            }
+            body = Math.max(body, y - BLOCK.pitch + BLOCK.pad * 2);
+        }
+        const bottom = runs.power.reduce((n, r) => n + r.shown, 0);
+        return { w: Math.max(BLOCK.minW, Math.max(bottom, 3) * BLOCK.perBottomPort),
+                 h: BLOCK.header + body + (bottom ? BLOCK.pad : 0) };
     }
 
     function label(part) {
