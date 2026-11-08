@@ -91,6 +91,7 @@ APP_FILES = {"apk-bim-library.js": "text/javascript; charset=utf-8",
              "apk-bim-lens-page.js": "text/javascript; charset=utf-8",       # lens bar, URL state, theme
              "apk-bim-collection.js": "text/javascript; charset=utf-8",      # 🃏 Collection's faces (ROAD-3574)
              "apk-bim-collection.css": "text/css; charset=utf-8",
+             "apk-bim-sash.js": "text/javascript; charset=utf-8",            # sash bars on the side menus
              "library.html": "text/html; charset=utf-8",
              "picker.js": "text/javascript; charset=utf-8"}
 APP_SOURCE = {"picker.js": "library-picker.js"}     # served name → file in ui/

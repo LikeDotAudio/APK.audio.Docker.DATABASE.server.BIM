@@ -28,7 +28,7 @@ body.abl-app { margin: 0; height: 100vh; display: flex; flex-direction: column; 
 .abl-brand { font-weight: 800; letter-spacing: .01em; }
 .abl-via { color: var(--abl-dim); font-size: 12px; }
 .abl-page { flex: 1; display: flex; min-height: 0; }
-.abl-browser { width: 380px; max-width: 45%; border-right: 1px solid var(--abl-line); background: var(--abl-panel); }
+.abl-browser { flex-shrink: 0; width: var(--abl-sash-browser, 380px); max-width: 70%; border-right: 1px solid var(--abl-line); background: var(--abl-panel); }
 .abl-part { flex: 1; overflow: auto; padding: 16px 20px; }
 .abl-part h1 { font-size: 18px; margin: 0 0 4px; }
 .abl-sub { color: var(--abl-dim); margin-bottom: 10px; }
@@ -39,13 +39,19 @@ body.abl-app { margin: 0; height: 100vh; display: flex; flex-direction: column; 
 .abl-empty { color: var(--abl-dim); }
 body.is-embedded.mode-sheet .abl-browser, body.is-embedded.mode-pick .abl-browser { width: 100%; max-width: none; border-right: 0; }
 body.is-embedded.mode-sheet .abl-part, body.is-embedded.mode-pick .abl-part { display: none; }
-/* embedded with another lens than 📄 Part (📖 Catalog…): the search and the pager across the top,
-   the lens below them, the whole width of the sash (ROAD-3603) */
-body.is-embedded.mode-sheet:not([data-lens="part"]) .abl-page, body.is-embedded.mode-pick:not([data-lens="part"]) .abl-page { flex-direction: column; }
-body.is-embedded.mode-sheet:not([data-lens="part"]) .abl-browser, body.is-embedded.mode-pick:not([data-lens="part"]) .abl-browser { width: auto; max-width: none; height: auto; flex: 0 0 auto; border-right: 0; border-bottom: 1px solid var(--abl-line); }
-body.is-embedded:not([data-lens="part"]) .abl-browser :is(.abl-tree, .abl-list, .abl-total) { display: none; }
-body.is-embedded:not([data-lens="part"]) .abl-lens { flex: 1 1 auto; min-height: 0; }
-body.is-embedded:not([data-lens="part"]) .abl-mc-side { width: 180px; }
+/* any lens but 📄 Part (📖 Catalog…), embedded or standalone: the rail on the left goes away —
+   the search, the filters and the pager are one header across the top, the lens the whole width
+   below them (ROAD-3603; owner, 2026-11-07: "the left thing that had the groups should go away
+   and the search and filter should be top header all the time") */
+body[data-lens]:not([data-lens="part"]) .abl-page { flex-direction: column; }
+body[data-lens]:not([data-lens="part"]) .abl-browser { width: auto; max-width: none; height: auto; flex: 0 0 auto; border-right: 0; border-bottom: 1px solid var(--abl-line); }
+body[data-lens]:not([data-lens="part"]) .abl-browser + .abl-sash { display: none; }
+body[data-lens]:not([data-lens="part"]) .abl-browser :is(.abl-tree, .abl-list, .abl-total) { display: none; }
+body[data-lens]:not([data-lens="part"]) .abl-browser.abl { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 0 10px; height: auto; padding: 2px 4px; }
+body[data-lens]:not([data-lens="part"]) .abl-browser .abl-search-row { flex: 1 1 360px; max-width: 760px; }
+body[data-lens]:not([data-lens="part"]) .abl-browser .abl-pager { flex: 0 0 auto; padding: 0 6px; }
+body[data-lens]:not([data-lens="part"]) .abl-lens { flex: 1 1 auto; min-height: 0; }
+body[data-lens]:not([data-lens="part"]) .abl-mc-side { width: var(--abl-sash-side, 180px); }
 .abl-popout { margin-left: auto; font-size: 14px; }
 .abl-lens-pins:not([hidden]) + .abl-popout { margin-left: 6px; }
 @media (max-width: 640px) { .abl-page { flex-direction: column; } .abl-browser { width: auto; max-width: none; height: 55%; border-right: 0; border-bottom: 1px solid var(--abl-line); } }
@@ -236,12 +242,17 @@ i.is-missing { background: #3a3a3a; }
 @media (max-width: 640px) { .abl-q-row { grid-template-columns: 110px 1fr; } .abl-q-n { display: none; } }
 
 /* ---- 📖 the engineering catalogue face (apk-bim-catalog.js, ROAD-3603): Catalog now, Collection later ---- */
-.abl-mc { border: 1px solid var(--abl-line); border-radius: 6px; overflow: hidden; background: var(--abl-panel); }
+.abl-mc { border: 1px solid var(--abl-line); border-radius: 6px; overflow: clip; background: var(--abl-panel); }
 .abl-mc-accent { height: 3px; background: var(--abl-accent); }
 .abl-mc-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--abl-line); flex-wrap: wrap; }
 .abl-mc-head strong { color: var(--abl-accent); }
-.abl-mc-body { display: flex; min-height: 0; }
-.abl-mc-side { width: 220px; flex-shrink: 0; border-right: 1px solid var(--abl-line); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.abl-mc-body { display: flex; min-height: 0; align-items: flex-start; }
+/* the category / filter column stays put while the parts scroll past it (owner, 2026-11-07:
+   "the category should remain and not scroll"): sticky to the lens's top, its own scroll when
+   it is taller than the window. .abl-mc clips rather than hides, so it is no scroller of its own */
+.abl-mc-side { width: var(--abl-sash-side, 220px); flex-shrink: 0; border-right: 1px solid var(--abl-line); padding: 8px; display: flex; flex-direction: column; gap: 2px;
+  position: sticky; top: 0; align-self: flex-start; max-height: calc(100vh - 110px); overflow-y: auto; box-sizing: border-box; background: var(--abl-panel); z-index: 2; }
+.abl-mc-main { align-self: stretch; }
 .abl-mc-side-title { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--abl-dim); margin: 2px 4px 6px; font-weight: 700; }
 .abl-mc-side-btn { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; background: transparent; color: var(--abl-text); border: 1px solid transparent; border-radius: 4px; padding: 5px 7px; text-align: left; cursor: pointer; font: 12px var(--abl-font); }
 .abl-mc-side-btn:hover { background: var(--abl-raise); }
@@ -317,3 +328,10 @@ i.is-missing { background: #3a3a3a; }
 .abl-pp-maker th { text-align: left; background: var(--abl-raise); font-weight: 700; }
 .abl-pp-table tr[data-part] { cursor: pointer; }
 .abl-pp-table tr[data-part]:hover td { background: var(--abl-raise); }
+
+/* ---- sash bars (apk-bim-sash.js): a bar after every side menu, on its right edge, drags it ---- */
+.abl-sash { flex: 0 0 6px; margin: 0 -3px; align-self: stretch; position: relative; z-index: 5; cursor: col-resize; touch-action: none; }
+.abl-mc-side + .abl-sash { position: sticky; top: 0; align-self: flex-start; height: calc(100vh - 110px); }
+.abl-sash:hover, .abl-sash.is-dragging { background: var(--abl-accent); opacity: .55; }
+body.is-sashing, body.is-sashing * { cursor: col-resize !important; user-select: none !important; }
+@media (max-width: 640px) { .abl-browser + .abl-sash { display: none; } }
