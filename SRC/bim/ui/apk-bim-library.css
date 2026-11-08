@@ -93,6 +93,8 @@ body[data-lens]:not([data-lens="part"]) .abl-mc-side { width: var(--abl-sash-sid
 .abl-drawer-head { background: var(--abl-panel); border-bottom: 1px solid var(--abl-line); padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .abl-crumbs { font-size: 12px; color: var(--abl-dim); }
 .abl-crumbs span { margin: 0 4px; opacity: .7; }
+.abl-crumb-link { all: unset; cursor: pointer; color: var(--abl-dim); border-bottom: 1px dotted currentColor; }
+.abl-crumb-link:hover, .abl-crumb-link:focus-visible { color: var(--abl-accent, #f97316); }
 .abl-drawer-title { font-size: 18px; font-weight: 800; margin: 2px 0 0; }
 .abl-drawer-close { background: var(--abl-raise); color: var(--abl-text); border: 1px solid var(--abl-line); border-radius: 6px; font-weight: 700; padding: 5px 12px; cursor: pointer; }
 .abl-drawer-close:hover { background: var(--abl-danger); border-color: var(--abl-danger); color: #fff; }

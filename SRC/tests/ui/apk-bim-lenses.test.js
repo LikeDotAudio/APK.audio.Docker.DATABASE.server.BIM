@@ -119,7 +119,7 @@ test('📖 Catalog draws the engineering face without ownership: grid by categor
     const el = stubEl();
     const c = ctx({ state: () => ({ category: '' }), chooseCategory() {} });
     Z.render(el, 'catalog', r, c);
-    assert.match(el.innerHTML, /BIM Library <span>›<\/span> Catalog[\s\S]*🖼 Visual Catalog[\s\S]*Test &amp; Measurement › DMM[\s\S]*data-part="keysight\/34401a"/);
+    assert.match(el.innerHTML, /BIM Library<\/button> <span>›<\/span> <button[^>]*>Catalog<\/button>[\s\S]*🖼 Visual Catalog[\s\S]*Test &amp; Measurement › DMM[\s\S]*data-part="keysight\/34401a"/);
     assert.doesNotMatch(el.innerHTML, /owned|missing|data-own=/, 'no have / missing, no +1 / −1');
     c.catalogMode = 'table';
     Z.render(el, 'catalog', r, c);

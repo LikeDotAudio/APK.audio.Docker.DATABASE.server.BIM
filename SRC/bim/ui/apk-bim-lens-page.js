@@ -126,6 +126,14 @@
             tree: () => browser.data.tree(),
             chooseKind: (cat, cls) => browser.choose({ q: '', maker: '', category: cat || '', title: cls || cat || 'BIM library', filters: cls ? { class: [cls] } : {} }),
             clearFilters: () => browser.lens({ filters: {}, page: 1 }),
+            /* THE BREADCRUMB GOES WHERE IT SAYS, AND SHAKES THE FILTERS OFF (the owner, 2026-11-07:
+               "the user shall be able to click bim library and catalog to go there … and shake the
+               filters"): words, category, maker and every filter cleared. `home` is BIM Library —
+               the Part lens, the whole library; `lensHome` is the lens's own start (Catalog's All
+               categories). */
+            shake: () => browser.choose({ q: '', maker: '', category: '', title: 'BIM library', filters: {} }),
+            lensHome: () => { delete ctx.catalogMode; return ctx.shake(); },
+            home: () => { delete ctx.catalogMode; setLens('part', false); return ctx.shake(); },
             unpinAll: () => { ctx.pinned = []; pinsChanged(); },
             /* 🃏 COLLECTION (ROAD-3574): its face, chip, binder and the shelf's +1 / −1 */
             face: params.get('face') === 'storybook' ? 'storybook' : 'engineering',

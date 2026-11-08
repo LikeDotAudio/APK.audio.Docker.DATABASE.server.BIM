@@ -92,6 +92,20 @@
         <button type="button" class="abl-mode${mode === 'visual' ? ' is-on' : ''}" data-mc="visual">🖼 Visual Catalog</button>
         <button type="button" class="abl-mode${mode === 'table' ? ' is-on' : ''}" data-mc="table">📊 Engineering Specs Table</button></div>`;
 
+    /* The breadcrumb's first two steps are links (the owner, 2026-11-07): BIM Library → the
+       whole library, the lens's name → its own start; both shake the filters off (lens page
+       ctx.home / ctx.lensHome). */
+    const crumbs = (f) => `<button type="button" class="abl-crumb-link" data-crumb="home" title="The whole BIM library — every filter off">BIM Library</button> <span>›</span> `
+        + `<button type="button" class="abl-crumb-link" data-crumb="lens" title="${esc(f.title)} from the start — every filter off">${esc(f.title)}</button> <span>›</span>`;
+    const wireCrumbs = (el, ctx) => {
+        el.querySelectorAll('[data-crumb]').forEach((b) => {
+            b.onclick = () => {
+                const go = b.dataset.crumb === 'home' ? ctx.home : ctx.lensHome;
+                if (go) go(); else if (ctx.clearFilters) ctx.clearFilters();
+            };
+        });
+    };
+
     /* 🗂 HOME: the whole library as categories of kinds, picked by mnemonic */
     function home(el, r, ctx, face, f) {
         el.innerHTML = '<p class="abl-empty">Reading the library…</p>';
@@ -110,7 +124,7 @@
             };
             el.innerHTML = `<div class="abl-mc abl-cat-home">
                 <div class="abl-mc-accent"></div>
-                <div class="abl-mc-head"><div class="abl-crumbs">BIM Library <span>›</span> ${esc(f.title)} <span>›</span> <strong>All categories</strong></div>
+                <div class="abl-mc-head"><div class="abl-crumbs">${crumbs(f)} <strong>All categories</strong></div>
                   <label class="abl-cat-jump">Mnemonic <input type="text" spellcheck="false" autocomplete="off" placeholder="e.g. CCM" aria-label="Type a mnemonic"></label>
                   ${modeBar('home', f)}</div>
                 <div class="abl-mc-body"><aside class="abl-mc-side"><div class="abl-mc-side-title">Choose a category</div>
@@ -120,6 +134,7 @@
                       return `<section class="abl-cat-sec" data-sec="${esc(c.category)}"><h2 class="abl-cat-h2">${SYMBOLS[c.category] || ''} ${esc(c.category)} <small>${c.count} parts · ${c.classes.length} kind${c.classes.length === 1 ? '' : 's'}</small></h2>
                         <div class="abl-cat-grid">${shown.map((k) => tile(c, k)).join('')}${more > 0 ? `<button type="button" class="abl-cat-tile is-more" data-kcat="${esc(c.category)}" data-kcls=""><span class="abl-cat-thumb"><span class="abl-cat-glyph">⋯</span></span><span class="abl-cat-name">${more} more kinds</span></button>` : ''}</div></section>`;
                   }).join('')}</main></div></div>`;
+            wireCrumbs(el, ctx);
             el.querySelectorAll('[data-mc]').forEach((b) => { b.onclick = () => { ctx.catalogMode = b.dataset.mc; render(el, r, ctx, face); }; });
             el.querySelectorAll('[data-goto]').forEach((b) => { b.onclick = () => { const s = el.querySelector(`[data-sec="${CSS.escape(b.dataset.goto)}"]`); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
             const dig = (cat, cls) => { ctx.catalogMode = 'page'; return ctx.chooseKind ? ctx.chooseKind(cat, cls) : ctx.chooseCategory(cat); };
@@ -232,7 +247,7 @@
         }
         el.innerHTML = `<div class="abl-mc">
             <div class="abl-mc-accent"></div>
-            <div class="abl-mc-head"><div class="abl-crumbs">BIM Library <span>›</span> ${esc(f.title)} <span>›</span> <strong>${esc(st.category || 'By category › class')}</strong></div>
+            <div class="abl-mc-head"><div class="abl-crumbs">${crumbs(f)} <strong>${esc(st.category || 'By category › class')}</strong></div>
               ${modeBar(mode, f)}</div>
             <div class="abl-mc-body"><aside class="abl-mc-side">${mode === 'page' ? filterSide(r, ctx) : `<div class="abl-mc-side-title">Choose a category</div>
                 <button type="button" class="abl-mc-side-btn${st.category ? '' : ' is-on'}" data-cat=""><span>All categories</span><span class="abl-mc-badge">${esc(f.allLabel(r))}</span></button>
@@ -241,6 +256,7 @@
               <main class="abl-mc-main"><div class="abl-mc-banner"><div class="abl-mc-title">${esc([st.category || 'All categories'].concat((st.filters || {}).class || []).join(' › '))}</div>
                   <div class="abl-mc-stats">${esc(f.banner(r))}</div></div>
                 ${body || '<p class="abl-empty">Nothing matches this search and filter.</p>'}</main></div></div>`;
+        wireCrumbs(el, ctx);
         el.querySelectorAll('[data-mc]').forEach((b) => { b.onclick = () => { ctx.catalogMode = b.dataset.mc; render(el, r, ctx, face); if (f.after) f.after(el, ctx); }; });
         el.querySelectorAll('[data-cat]').forEach((b) => { b.onclick = () => ctx.chooseCategory(b.dataset.cat); });
         el.querySelectorAll('[data-fb]').forEach((b) => { b.onclick = () => ctx.filterBy(b.dataset.fb, b.dataset.fv); });
