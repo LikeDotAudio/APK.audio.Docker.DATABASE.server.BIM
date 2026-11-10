@@ -249,7 +249,7 @@
             <div class="abl-mc-accent"></div>
             <div class="abl-mc-head"><div class="abl-crumbs">${crumbs(f)} <strong>${esc(st.category || 'By category › class')}</strong></div>
               ${modeBar(mode, f)}</div>
-            <div class="abl-mc-body"><aside class="abl-mc-side">${mode === 'page' ? filterSide(r, ctx) : `<div class="abl-mc-side-title">Choose a category</div>
+            <div class="abl-mc-body"><aside class="abl-mc-side">${mode === 'page' ? filterSide(r, ctx) : `${f.tiers ? f.tiers(r) : ''}<div class="abl-mc-side-title">Choose a category</div>
                 <button type="button" class="abl-mc-side-btn${st.category ? '' : ' is-on'}" data-cat=""><span>All categories</span><span class="abl-mc-badge">${esc(f.allLabel(r))}</span></button>
                 ${f.categories(r).map((x) => `<button type="button" class="abl-mc-side-btn${st.category === x.category ? ' is-on' : ''}" data-cat="${esc(x.category)}">
                     <span>${esc(x.category)}</span><span class="abl-mc-badge">${esc(x.label)}</span>${x.bar || ''}</button>`).join('')}`}</aside>

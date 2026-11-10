@@ -87,3 +87,10 @@
 .abl-hud .abl-q-legend i.is-declared { background: var(--abl-good); }
 .abl-hud .abl-q-legend i.is-seeded { background: var(--abl-warn); }
 .abl-hud .abl-q-legend i.is-ring { background: transparent; outline: 2px solid var(--abl-accent); outline-offset: -1px; }
+
+/* the three tiers (owner 2026-11-10): owned · discovered · library */
+.abl-tier-btn.is-owned span:first-child { color: var(--abl-good); }
+.abl-tier-btn.is-discovered span:first-child { color: var(--abl-blue); }
+.abl-status.is-discovered { color: var(--abl-blue); }
+.abl-mc-card.is-discovered { border-color: color-mix(in srgb, var(--abl-blue) 55%, transparent); }
+.abl-pocket.is-discovered { border: 1px dashed var(--abl-blue); }

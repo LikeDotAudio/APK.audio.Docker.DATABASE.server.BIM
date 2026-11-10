@@ -35,9 +35,24 @@
     const nameOf = (p) => p.name || `${p.manufacturer || p.maker || ''} ${p.model || ''}`.trim() || p.id;
     const pct = (o, t) => (t ? Math.round((1000 * o) / t) / 10 : 0);
     const bar = (o, t, cls) => `<span class="abl-prog ${cls || ''}" title="${o} of ${t} owned (${pct(o, t)}%)"><i style="width:${Math.max(o ? 1.5 : 0, pct(o, t))}%"></i></span>`;
-    const CHIPS = [['all', 'All'], ['missing', 'Missing'], ['doubles', 'My Doubles'], ['trade', 'For Trade']];
+    /* THREE TIERS (the owner, 2026-11-10): ✓ Owned — declared on the bench or the shelf;
+       📡 Discovered — found by the Discovery Engine, not declared; 📚 Library — the rest. */
+    const TIERS = [['owned', '✓ Owned', 'declared by you: on the bench sheet or counted onto the shelf'],
+        ['discovered', '📡 Discovered', 'found on the network by the Discovery Engine, not declared'],
+        ['library', '📚 Library', 'the rest of the library: neither declared nor found']];
+    const CHIPS = [['all', 'All'], ['owned', 'Owned'], ['discovered', 'Discovered'], ['library', 'Library'], ['doubles', 'My Doubles'], ['trade', 'For Trade']];
+    const tierOf = (p) => p.tier || (p.owned ? 'owned' : p.found ? 'discovered' : 'library');
     const status = (p) => (p.owned >= 2 ? { cls: 'is-doubles', text: `×${p.owned} · ${p.shelf ? `${p.shelf} spare` : 'doubles'}` }
-        : p.owned ? { cls: 'is-owned', text: '✓ owned' } : { cls: 'is-missing', text: '🔻 missing' });
+        : p.owned ? { cls: 'is-owned', text: '✓ owned' }
+            : tierOf(p) === 'discovered' ? { cls: 'is-discovered', text: `📡 discovered${p.found > 1 ? ` ×${p.found}` : ''}` }
+                : { cls: 'is-missing', text: '📚 library' });
+    const tierCount = (c, k) => ((c.tiers || {})[k] != null ? c.tiers[k] : (c.chips || {})[k] || 0);
+    function tierSide(c, ctx) {
+        const own = ctx.state().own || 'all';
+        return `<div class="abl-mc-side-title">Collection</div>${TIERS.map(([k, label, hint]) =>
+            `<button type="button" class="abl-mc-side-btn abl-tier-btn is-${k}${own === k ? ' is-on' : ''}" data-chip="${k}" title="${esc(hint)}"><span>${esc(label)}</span><span class="abl-mc-badge">${tierCount(c, k)}</span></button>`).join('')}
+            <button type="button" class="abl-mc-side-btn abl-tier-btn${own === 'all' ? ' is-on' : ''}" data-chip="all"><span>All three</span><span class="abl-mc-badge">${c.parts}</span></button>`;
+    }
     const symbol = (p) => p.symbol || ({ Audio: '🎚', Microphones: '🎤', Video: '🎥', Network: '🔀', Control: '🎛', Power: '🔌',
         Infrastructure: '🗄', 'Test & Measurement': '📟', Computing: '💻', Accessories: '🧰' })[p.category] || '▭';
 
@@ -76,24 +91,31 @@
         root.APKBimCatalog.render(el, r, ctx, {
             title: 'Collection',
             status,
+            tiers: () => tierSide(c, ctx),
             categories: () => c.categories.map((x) => ({ category: x.category, label: `${x.owned}/${x.total}`, bar: bar(x.owned, x.total) })),
             allLabel: () => `${c.owned}/${c.parts}`,
             groupLabel: (res, g) => { const cc = catRow(g.category).classes.find((x) => x.class === g.cls); return cc ? `${cc.owned}/${cc.total} owned` : `${g.parts.filter((p) => p.owned).length}/${g.parts.length} on this page`; },
-            banner: () => `${c.owned}/${c.parts} owned (${pct(c.owned, c.parts)}%) · showing ${r.parts.length} of ${r.total} · owned first`,
+            banner: () => `${tierCount(c, 'owned')} owned · ${tierCount(c, 'discovered')} discovered · ${tierCount(c, 'library')} library · showing ${r.parts.length} of ${r.total} · owned, then discovered, then the library`,
             extra: (p) => counter(p, ctx),
             headExtra: '<th>Inventory</th><th>Action</th>',
             cellExtra: (p) => { const s = status(p); return `<td><span class="abl-status ${s.cls}">${esc(s.text)}</span>${p.owned ? ` <small>bench ${p.bench || 0} · shelf ${p.shelf || 0}</small>` : ''}</td><td>${counter(p, ctx)}</td>`; },
-            after: (e) => { ctx.collectionMode = ctx.catalogMode; wire(e, ctx); }
+            after: (e) => { ctx.collectionMode = ctx.catalogMode; wire(e, ctx); e.querySelectorAll('[data-chip]').forEach((b) => { b.onclick = () => ctx.setOwn(b.dataset.chip); }); }
         });
     }
 
     /* ------------------------------------------------------------ STORYBOOK */
     function pocket(p, ctx) {
         const s = status(p);
+        if (!p.owned && tierOf(p) === 'discovered') {
+            return `<div class="abl-pocket is-discovered${p.stage === 'seeded' ? ' is-seeded' : ''}" data-part="${esc(p.id)}" title="${esc(nameOf(p))} — discovered on the network, not declared">
+                <div class="abl-pocket-head"><span class="abl-mono">${esc(p.model)}</span></div>
+                <div class="abl-pocket-sym">${symbol(p)}</div><div class="abl-pocket-title">${esc(nameOf(p))}</div>
+                <div class="abl-pocket-foot"><span class="abl-status ${s.cls}">${esc(s.text)}</span>${counter(p, ctx)}</div></div>`;
+        }
         if (!p.owned) {
             return `<div class="abl-pocket is-empty${p.stage === 'seeded' ? ' is-seeded' : ''}" data-part="${esc(p.id)}" title="${esc(nameOf(p))} — missing">
                 <span class="abl-pocket-ghost">${symbol(p)}</span><span class="abl-pocket-name">${esc(p.model)}</span><span class="abl-pocket-sub">${esc(p.manufacturer || p.maker)}</span>
-                <span class="abl-status is-missing">🔻 missing</span>${counter(p, ctx)}</div>`;
+                <span class="abl-status is-missing">📚 library</span>${counter(p, ctx)}</div>`;
         }
         return `<div class="abl-pocket ${s.cls}${p.stage === 'seeded' ? ' is-seeded' : ''}" data-part="${esc(p.id)}" title="${esc(nameOf(p))} · bench ${p.bench || 0} · shelf ${p.shelf || 0}">
             <div class="abl-pocket-head"><span class="abl-mono">${esc(p.model)}</span>${p.stage === 'seeded' ? '<span title="seeded — unverified">⚠</span>' : ''}</div>
@@ -116,7 +138,7 @@
                 <div class="abl-book-complete"><b>${here.owned}</b> of ${here.total} owned · ${pct(here.owned, here.total)}% ${bar(here.owned, here.total, 'is-big')}</div>
                 <div class="abl-book-cols"><div><h4>Makers <small>${here.makers_total || here.makers.length}</small></h4>${here.makers.map((m) => `<div class="abl-book-row"><span>${esc(m.label)}</span><span>${m.owned}/${m.total}</span>${bar(m.owned, m.total)}</div>`).join('')}</div>
                   <div><h4>Classes <small>${here.classes_total || here.classes.length}</small></h4>${here.classes.slice(0, 12).map((k) => `<div class="abl-book-row"><span>${esc(k.class)}</span><span>${k.owned}/${k.total}</span>${bar(k.owned, k.total)}</div>`).join('')}</div></div>
-                <p class="abl-book-hint">${here.seeded ? `${here.seeded} of its parts are seeded — unverified. ` : ''}Turn the page › for the pockets: owned filled, missing empty.</p></div>`;
+                <p class="abl-book-hint">${here.seeded ? `${here.seeded} of its parts are seeded — unverified. ` : ''}Turn the page › for the pockets: owned filled, discovered marked 📡, the library empty.</p></div>`;
         } else {
             const owned = r.parts.filter((p) => p.owned).length;
             page = `<div class="abl-book-page"><div class="abl-book-head"><div class="abl-book-rings"><i></i><i></i><i></i></div>
@@ -159,5 +181,5 @@
         el.querySelector('.abl-hud-btn').onclick = () => { ctx.hud = !ctx.hud; render(el, r, ctx); };
     }
 
-    root.APKBimCollection = { render, status, CHIPS };
+    root.APKBimCollection = { render, status, CHIPS, TIERS, tierOf };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -28,7 +28,7 @@ here, never in the page.
                       units / bench / shelf, the chips' counts, each category's completion with its
                       makers and classes, a seeded-vs-declared heat row per maker — over the result
                       BEFORE own= narrows it; rows rich + bench / shelf / owned, owned first
-                      own=all|owned|missing|doubles|trade   the chip (Team Needs is no chip: one collector)
+                      own=all|owned|discovered|library|missing|doubles|trade   the chip (Team Needs is no chip: one collector)
 """
 from collections import Counter
 
@@ -182,7 +182,7 @@ def search(lib, q="", filters=None, stages=None, page=1, per=60, sort="model", v
         agg["collection"]["own"] = own
         hits = [p for p in hits if C.own_keep(own, C._owned_of(counts, p["id"]))]
         sort_hits(lib, hits, "catalog")
-        hits.sort(key=lambda p: C._owned_of(counts, p["id"])["owned"] == 0)   # owned first, catalogue order kept
+        hits.sort(key=lambda p: C.TIERS.index(C._owned_of(counts, p["id"])["tier"]))   # owned, discovered, library; catalogue order kept
     else:
         sort_hits(lib, hits, sort)
     total = len(hits)

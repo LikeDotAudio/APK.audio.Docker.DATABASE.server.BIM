@@ -80,7 +80,8 @@ class CollectionLens(unittest.TestCase):
             col = Collection(library(), bench)
             on_bench = col.bench_counts().get(PART, 0)
             stamp = col.stamp()
-            self.assertEqual(col.set_shelf(PART, 1), {"id": PART, "bench": on_bench, "shelf": 1, "owned": on_bench + 1})
+            self.assertEqual(col.set_shelf(PART, 1), {"id": PART, "bench": on_bench, "shelf": 1, "owned": on_bench + 1,
+                                                     "found": 0, "tier": "owned"})
             self.assertNotEqual(col.stamp(), stamp)                    # the socket's watch sees it
             r = lenses.search(library(), "34401a", view="collection", collection=col)
             c = r["collection"]
@@ -93,6 +94,33 @@ class CollectionLens(unittest.TestCase):
             self.assertEqual(trade["collection"]["chips"], c["chips"])  # the chips count the whole result
             missing = lenses.search(library(), "34401a", view="collection", collection=col, own="missing")
             self.assertNotIn(PART, [p["id"] for p in missing["parts"]])
+
+    def test_three_tiers_owned_discovered_library(self):
+        """Owned = declared (bench/shelf); discovered = found by the Discovery Engine, not declared; library = the rest."""
+        class Found:
+            def __init__(self, ids):
+                self.ids = ids
+
+            def listing(self, states, unidentified=False):
+                return {"items": [{"part": {"id": i}, "state": "online"} for i in self.ids]}
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = library()
+            bench = Bench(lib, tmp, SEED)
+            owned = next(iter(Collection(lib, bench).bench_counts()))
+            other = next(pid for pid in lib.parts if pid not in Collection(lib, bench).bench_counts())
+            bench.instances = Found([other, other, owned])
+            col = Collection(lib, bench)
+            counts = col.counts()
+            self.assertEqual((counts[other]["tier"], counts[other]["found"], counts[other]["owned"]), ("discovered", 2, 0))
+            self.assertEqual(counts[owned]["tier"], "owned")            # declared wins over found
+            r = lenses.search(lib, "", view="collection", collection=col, per=500)
+            t = r["collection"]["tiers"]
+            self.assertEqual(t["owned"] + t["discovered"] + t["library"], r["collection"]["parts"])
+            tiers = [p.get("tier", "library") for p in r["parts"]]
+            self.assertEqual(tiers, sorted(tiers, key=("owned", "discovered", "library").index))   # owned, discovered, library
+            only = lenses.search(lib, "", view="collection", collection=col, own="discovered", per=500)
+            self.assertIn(other, [p["id"] for p in only["parts"]])
+            self.assertTrue(all(p["tier"] == "discovered" for p in only["parts"]))
 
 
 if __name__ == "__main__":
