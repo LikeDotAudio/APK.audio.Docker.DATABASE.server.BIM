@@ -460,7 +460,7 @@
         if (lens.slot) return slot(el, r, ctx, lens);
         if (lens.id === 'catalog') { if (r && r.parts) root.APKBimCatalog.render(el, r, ctx); return null; }
         if (lens.id === 'collection') {
-            if (r && r.parts && !r.collection) { el.innerHTML = empty(r.source === 'snapshot' ? 'Collection needs the live BIM: this is the offline snapshot, which knows no bench.' : '…'); return null; }
+            if (r && r.parts && !r.collection) { el.innerHTML = empty(r.source === 'snapshot' ? 'This snapshot carries no collection.json: publish it again for what the bench owns.' : '…'); return null; }
             if (r && r.parts) root.APKBimCollection.render(el, r, ctx);
             return null;
         }

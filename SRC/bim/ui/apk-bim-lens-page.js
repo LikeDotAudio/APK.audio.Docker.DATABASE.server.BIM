@@ -185,7 +185,7 @@
                 ctx.writeNote = ctx.canWrite ? '' : 'read only here (the app\'s own port): open the library through the gateway to count spares';
                 if (lens === 'collection') draw();
             }).catch(() => { ctx.writeNote = 'read only: BIM did not answer'; });
-        } else ctx.writeNote = 'read only: the offline snapshot knows no bench';
+        } else ctx.writeNote = 'read only: the published snapshot — what the bench owned when it was published';
 
         const toast = doc.createElement('div');
         toast.className = 'abl-toast';

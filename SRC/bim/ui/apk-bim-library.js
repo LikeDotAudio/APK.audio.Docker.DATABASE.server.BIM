@@ -197,8 +197,68 @@
         }
         return {};
     }
-    async function snapshotLens(q, all, facets, page, per, lookup) {
+    /* 🃏 Collection offline (ROAD-3574): collection.py's collection_body and own_keep over the
+       snapshot's collection.json (what the bench owned when the site was published). */
+    const OWN_KEEP = { all: () => true, owned: (c) => c.owned > 0, missing: (c) => c.owned === 0,
+                       doubles: (c) => c.owned >= 2, trade: (c) => c.shelf > 0 };
+    const NONE = { bench: 0, shelf: 0, owned: 0 };
+    function snapshotCollection(all, counts) {
+        const t = { parts: 0, owned: 0, units: 0, bench: 0, shelf: 0, doubles: 0, trade: 0 };
+        const cats = new Map(); const heat = new Map(); const label = new Map();
+        for (const p of all) {
+            const c = counts.get(p.id) || NONE;
+            const has = c.owned > 0 ? 1 : 0;
+            t.parts += 1; t.owned += has; t.units += c.owned; t.bench += c.bench; t.shelf += c.shelf;
+            t.doubles += c.owned >= 2 ? 1 : 0; t.trade += c.shelf > 0 ? 1 : 0;
+            const name = p.category || 'Other';
+            const cat = cats.get(name) || { total: 0, owned: 0, seeded: 0, makers: new Map(), classes: new Map() };
+            cats.set(name, cat);
+            cat.total += 1; cat.owned += has; cat.seeded += p.stage === 'seeded' ? 1 : 0;
+            for (const [key, bucket] of [['makers', p.maker || ''], ['classes', p.class || '(none)']]) {
+                const row = cat[key].get(bucket) || [0, 0];
+                row[0] += 1; row[1] += has;
+                cat[key].set(bucket, row);
+            }
+            if (p.maker && p.manufacturer && !label.has(p.maker)) label.set(p.maker, p.manufacturer);
+            const h = heat.get(p.maker || '') || { declared: 0, seeded: 0, owned: 0 };
+            h[p.stage === 'declared' ? 'declared' : 'seeded'] += 1; h.owned += has;
+            heat.set(p.maker || '', h);
+        }
+        const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+        const rank = (m) => Array.from(m).sort((a, b) => b[1][1] - a[1][1] || b[1][0] - a[1][0] || cmp(a[0], b[0]));
+        const nameOf = (m) => label.get(m) || m;
+        const categories = Array.from(cats).sort((a, b) => b[1].total - a[1].total || cmp(a[0], b[0])).map(([category, c]) => ({
+            category, total: c.total, owned: c.owned, seeded: c.seeded,
+            makers: rank(c.makers).slice(0, 12).map(([maker, [total, owned]]) => ({ maker, label: nameOf(maker), total, owned })),
+            makers_total: c.makers.size,
+            classes: rank(c.classes).slice(0, 24).map(([k, [total, owned]]) => ({ class: k, total, owned })),
+            classes_total: c.classes.size }));
+        const heatRows = Array.from(heat).sort((a, b) => b[1].owned - a[1].owned
+            || (b[1].declared + b[1].seeded) - (a[1].declared + a[1].seeded) || cmp(a[0], b[0])).slice(0, 48)
+            .map(([maker, v]) => ({ maker, label: nameOf(maker), declared: v.declared, seeded: v.seeded, owned: v.owned }));
+        return { parts: t.parts, owned: t.owned, units: t.units, bench: t.bench, shelf: t.shelf,
+                 chips: { all: t.parts, owned: t.owned, missing: t.parts - t.owned, doubles: t.doubles, trade: t.trade },
+                 team_needs: 'hidden: BIM knows one collector, this bench — Team Needs waits for other collectors',
+                 categories, heat: heatRows };
+    }
+    async function snapshotLens(q, all, facets, page, per, lookup, owned) {
         const view = q.view || 'blocks';
+        if (view === 'collection') {
+            let doc = null;
+            try { doc = owned ? await owned() : null; } catch (err) { /* an older snapshot: no collection.json */ }
+            const counts = new Map(((doc && doc.items) || []).map((c) => [c.id, c]));
+            const collection = snapshotCollection(all, counts);
+            collection.offline = doc ? 'the published snapshot: what the bench owned then; the shelf is counted on the bench'
+                                     : 'no bench here: nothing is owned';
+            const own = OWN_KEEP[q.own] ? q.own : 'all';
+            collection.own = own;
+            const hits = all.filter((p) => OWN_KEEP[own](counts.get(p.id) || NONE)).sort(SNAPSHOT_SORTS.catalog);
+            const ranked = hits.filter((p) => (counts.get(p.id) || NONE).owned > 0).concat(hits.filter((p) => !((counts.get(p.id) || NONE).owned > 0)));
+            const total = ranked.length;
+            const parts = ranked.slice((page - 1) * per, page * per).map((p) => Object.assign(richOf(p, false), counts.get(p.id) || NONE, { id: p.id }));
+            return { query: q, view, total, page, per, pages: Math.max(1, Math.ceil(total / per)), facets, all: ranked,
+                     parts, collection, source: 'snapshot' };
+        }
         if (view === 'compare') {
             const picked = [];
             for (const id of (q.ids || []).slice(0, 4)) { const p = await lookup(id); if (p) picked.push(p); }
@@ -345,7 +405,7 @@
                     facets[f] = Array.from(c, ([value, count]) => ({ value, label: value, count, selected: (filters[f] || []).includes(value) }))
                         .sort((a, b) => b.count - a.count || String(a.value).localeCompare(String(b.value)));
                 }
-                return snapshotLens(q, all, facets, page, per, (id) => snapPart(t, id));
+                return snapshotLens(q, all, facets, page, per, (id) => snapPart(t, id), () => snapFile('collection.json'));
             }
         };
     }
