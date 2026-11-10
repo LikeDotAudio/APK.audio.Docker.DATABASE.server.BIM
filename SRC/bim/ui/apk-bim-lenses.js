@@ -306,6 +306,59 @@
         }
         return cadProbe;
     }
+    /* THE SCHEMATIC SYMBOL of one part (the owner, 2026-11-10: "it should also display the
+       schematic symbol in the bim browser"): its ports as named pins, KiCad's way — inputs
+       on the left, outputs on the right, control on top, power below — maker over the body,
+       model under it, each pin's connector beside its name. Drawn from the part's ports
+       alone, so the offline snapshot draws it too. A port of count n is n pins (≤ 16 drawn,
+       the rest said). → an <svg> string. */
+    function symbolSvg(p) {
+        const PITCH = 20, LEAD = 22, CH = 6.6, MAX = 16;
+        const sides = { left: [], right: [], top: [], bottom: [] };
+        let hidden = 0;
+        for (const port of (p && p.ports) || []) {
+            const side = port.domain === 'power' || port.side === 'supply' ? 'bottom'
+                : port.domain === 'control' || port.side === 'bidirectional' ? 'top'
+                    : port.side === 'input' ? 'left' : 'right';
+            const n = Math.max(1, Number(port.count) || 1);
+            const name = String(port.group || port.terminal || port.name || port.domain || '?');
+            for (let i = 0; i < n; i += 1) {
+                if (sides[side].length >= MAX) { hidden += 1; continue; }
+                sides[side].push({ name: n > 1 ? `${name} ${i + 1}` : name, conn: port.connector || '',
+                                   domain: String(port.domain || 'other').toLowerCase().replace(/[^a-z0-9]+/g, '-') });
+            }
+        }
+        const label = (pin) => pin.name + (pin.conn ? ` [${pin.conn}]` : '');
+        const widest = (list) => list.reduce((m, pin) => Math.max(m, label(pin).length), 0) * CH;
+        const across = Math.max(sides.top.length, sides.bottom.length);
+        const vert = (list) => list.reduce((m, pin) => Math.max(m, label(pin).length), 0) * CH;
+        const W = Math.max(140, widest(sides.left) + widest(sides.right) + 40, (across + 1) * PITCH);
+        const H = Math.max(80, (Math.max(sides.left.length, sides.right.length) + 1) * PITCH,
+                           vert(sides.top) + vert(sides.bottom) + 40);
+        const padX = LEAD + 4, padTop = (sides.top.length ? LEAD : 0) + 22, padBottom = (sides.bottom.length ? LEAD : 0) + 26;
+        const x0 = padX, y0 = padTop;
+        let pins = '';
+        const pin = (x1, y1, x2, y2, tx, ty, anchor, rot, d) => {
+            pins += `<g class="abl-sym-pin is-${d.domain}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><circle cx="${x1}" cy="${y1}" r="2"/>`
+                + `<text x="${tx}" y="${ty}" text-anchor="${anchor}"${rot ? ` transform="rotate(-90 ${tx} ${ty})"` : ''}>${esc(d.name)}${d.conn ? `<tspan class="abl-sym-conn"> ${esc(d.conn)}</tspan>` : ''}</text></g>`;
+        };
+        const step = (count, span) => span / (count + 1);
+        sides.left.forEach((d, i) => { const y = y0 + (i + 1) * step(sides.left.length, H); pin(x0 - LEAD, y, x0, y, x0 + 5, y, 'start', false, d); });
+        sides.right.forEach((d, i) => { const y = y0 + (i + 1) * step(sides.right.length, H); pin(x0 + W + LEAD, y, x0 + W, y, x0 + W - 5, y, 'end', false, d); });
+        sides.top.forEach((d, i) => { const x = x0 + (i + 1) * step(sides.top.length, W); pin(x, y0 - LEAD, x, y0, x, y0 + 5, 'end', true, d); });
+        sides.bottom.forEach((d, i) => { const x = x0 + (i + 1) * step(sides.bottom.length, W); pin(x, y0 + H + LEAD, x, y0 + H, x, y0 + H - 5, 'start', true, d); });
+        const VW = W + 2 * padX, VH = H + padTop + padBottom;
+        const maker = p.manufacturer || p.maker || '';
+        const model = p.model || p.name || p.id || '';
+        return `<svg class="abl-symbol${p.stage === 'seeded' ? ' is-seeded' : ''}" viewBox="0 0 ${VW} ${VH}" width="${VW}" height="${VH}" role="img" aria-label="Schematic symbol of ${esc(maker)} ${esc(model)}">`
+            + `<text class="abl-sym-ref" x="${x0}" y="${padTop - (sides.top.length ? LEAD : 0) - 8}">${esc(maker)}</text>`
+            + `<rect class="abl-sym-body" x="${x0}" y="${y0}" width="${W}" height="${H}"/>${pins}`
+            + `<text class="abl-sym-value" x="${x0}" y="${y0 + H + (sides.bottom.length ? LEAD : 0) + 18}">${esc(model)}${hidden ? `<tspan class="abl-sym-conn"> · ${hidden} more pin${hidden === 1 ? '' : 's'} not drawn</tspan>` : ''}</text>`
+            + (sides.left.length + sides.right.length + sides.top.length + sides.bottom.length ? ''
+                : `<text class="abl-sym-conn" x="${x0 + W / 2}" y="${y0 + H / 2}" text-anchor="middle">no ports declared</text>`)
+            + '</svg>';
+    }
+
     function blocksSvg(r) {
         const s = root.APKBimLibrary.schematic(r.parts, 1, { page: 'lens' });
         const box = s.box;
@@ -471,5 +524,5 @@
         return null;
     }
 
-    root.APKBimLenses = { LENSES, byId, render, blocksSvg, esc, nameOf, normaliseConnector, vocabIndex };
+    root.APKBimLenses = { LENSES, byId, render, blocksSvg, symbolSvg, esc, nameOf, normaliseConnector, vocabIndex };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

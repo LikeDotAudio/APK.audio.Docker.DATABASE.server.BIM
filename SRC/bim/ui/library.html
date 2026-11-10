@@ -114,7 +114,8 @@
         + '<div class="abl-sub">' + esc(part.manufacturer || part.maker) + ' · ' + esc(part.model) + ' · ' + esc(part.category) + ' · ' + esc(part.id) + '</div>'
         + (part.stage === 'seeded' ? '<div class="abl-seeded">⚠ seeded — unverified: filled from a seed corpus, not the maker\'s word</div>' : '')
         + (rows ? '<table><tr><th>port</th><th>side</th><th>domain</th><th>count</th></tr>' + rows + '</table>' : '<p class="abl-empty">No ports declared.</p>')
-        + (api ? '<img alt="front panel" src="' + api + '/parts/' + esc(part.id) + '.svg">' : '');
+        + (window.APKBimLenses && APKBimLenses.symbolSvg ? '<h2 class="abl-part-h2">Schematic symbol</h2><div class="abl-part-symbol">' + APKBimLenses.symbolSvg(part) + '</div>' : '')
+        + (api ? '<h2 class="abl-part-h2">Front panel</h2><img alt="front panel" src="' + api + '/parts/' + esc(part.id) + '.svg">' : '');
       tell({ type: 'part', part: bim, bim: bim, ref: ref });
     };
     /* where it opens: ?q= ?category= ?maker= ?f_<facet>=a,b — the picker's filter */
