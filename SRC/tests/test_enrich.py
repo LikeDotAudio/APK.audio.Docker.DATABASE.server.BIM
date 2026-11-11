@@ -96,6 +96,80 @@ class Enrich(unittest.TestCase):
         self.assertEqual(E.read_physical([E.spec_line("Net weight      1.2 kg")]), {"weight_kg": 1.2})
         self.assertEqual(E.spec_line("A sentence with one space"), "A sentence with one space")
 
+    def test_reads_json_ld_additional_property(self):
+        page = """<html><head><title>RX-100 | Acme Pro</title><script type="application/ld+json">
+        {"@context": "https://schema.org", "@graph": [{"@type": "Organization", "name": "Acme Pro"},
+         {"@type": "Product", "name": "RX-100", "weight": {"@type": "QuantitativeValue", "value": 2.5, "unitCode": "KGM"},
+          "additionalProperty": [
+            {"@type": "PropertyValue", "name": "Width", "value": 48.3, "unitCode": "CMT"},
+            {"@type": "PropertyValue", "name": "Height", "value": "1.75", "unitText": "in"},
+            {"@type": "PropertyValue", "name": "Depth", "value": 0.3, "unitCode": "MTR"},
+            {"@type": "PropertyValue", "name": "Power consumption", "value": 45, "unitCode": "WTT"},
+            {"@type": "PropertyValue", "name": "Analog outputs", "value": "4 x XLR"},
+            {"@type": "PropertyValue", "name": "Rack size", "value": "1RU"}]}]}
+        </script></head><body><p>Nothing in the body.</p></body></html>"""
+        got = E.read_page(page)
+        self.assertEqual(got["physical"], {"width_mm": 483.0, "height_mm": 44.4, "depth_mm": 300.0,
+                                           "weight_kg": 2.5, "rack_units": 1, "mount": "rack"})
+        self.assertEqual(got["power"], {"watts": 45})
+        self.assertEqual([(p["side"], p["connector"], p["count"]) for p in got["ports"]], [("output", "XLR", 4)])
+
+    def test_json_ld_that_is_not_a_product_or_not_json_is_ignored(self):
+        page = """<script type="application/ld+json">{"@type": "BreadcrumbList", "additionalProperty":
+        [{"name": "Weight", "value": 9, "unitCode": "KGM"}]}</script><script type="application/ld+json">{oops</script>"""
+        self.assertEqual(E.jsonld_lines(page), [])
+
+    def test_reads_a_spec_tab_of_label_value_pairs(self):
+        page = """<html><head><title>RX-100</title></head><body>
+        <ul role="tablist"><li>Overview</li><li>Specifications</li></ul>
+        <div role="tabpanel" id="tab-overview"><p>The best receiver.</p></div>
+        <div role="tabpanel" id="tab-specs" hidden>
+          <div class="spec-row"><span class="spec-label">Weight</span><span class="spec-value">2.5 kg</span></div>
+          <div class="spec-row"><div class="label">Height</div><div class="value">44 mm</div></div>
+          <dl><dt>Power consumption</dt><dd><p>45 W</p></dd><dt>Audio inputs</dt><dd>2 x XLR</dd></dl>
+        </div></body></html>"""
+        self.assertEqual(E.panel_lines(page), ["Weight: 2.5 kg", "Height: 44 mm",
+                                               "Power consumption: 45 W", "Audio inputs: 2 x XLR"])
+        got = E.read_page(page)
+        self.assertEqual(got["physical"], {"weight_kg": 2.5, "height_mm": 44.0})
+        self.assertEqual(got["power"], {"watts": 45})
+        self.assertEqual([(p["side"], p["connector"], p["count"]) for p in got["ports"]], [("input", "XLR", 2)])
+
+    def test_reads_two_column_rows_in_a_specs_box_and_counts_a_row_once(self):
+        page = """<section id="specifications"><table>
+        <tr><th>Dimensions (W x H x D)</th><td><b>483</b> x 44 x 300 mm</td></tr>
+        <tr><td>Audio outputs</td><td>2 x XLR</td></tr>
+        <tr><td>Model</td><td>RX-100</td><td>RX-200</td></tr></table></section>"""
+        self.assertEqual(E.panel_lines(page), ["Dimensions (W x H x D): 483 x 44 x 300 mm", "Audio outputs: 2 x XLR"])
+        got = E.read_page(page)
+        self.assertEqual(got["physical"], {"width_mm": 483.0, "height_mm": 44.0, "depth_mm": 300.0})
+        self.assertEqual([p["count"] for p in got["ports"]], [2])   # the pane and the page say it once
+
+    def test_a_makers_json_ld_replaces_what_a_seed_filled(self):
+        page = """<script type="application/ld+json">{"@type": "Product", "name": "RX-100",
+        "additionalProperty": [{"@type": "PropertyValue", "name": "Weight", "value": 1.2, "unitCode": "KGM"}]}</script>"""
+        seeded = dict(STUB, physical={"weight_kg": 9.9}, seeded={"from": "symbols-seed", "fields": ["physical"]})
+        new = E.enrich(seeded, E.read_page(page), "https://www.acmepro.com/p", "2026-11-11")
+        self.assertEqual(new["physical"]["weight_kg"], 1.2)
+        self.assertNotIn("seeded", new)
+
+    def test_a_spec_line_outside_a_panel_is_not_a_panel_line(self):
+        self.assertEqual(E.panel_lines("<div class='label'>Weight</div><div class='value'>2 kg</div>"), [])
+
+    def test_a_unit_in_the_label_and_the_shipping_box_is_not_the_unit(self):
+        page = """<div class="tab-pane" id="specifications"><table>
+        <tr><td>Maximum Weight Capacity (kg)</td><td>5</td></tr>
+        <tr><td>Shipping Dimensions (hwd / cm)</td><td>11.94 x 19.30 x 23.88</td></tr>
+        <tr><td>Shipping Weight (kg)</td><td>1.09</td></tr>
+        <tr><td>Unit Dimensions (hwd / cm)</td><td>6.53 x 17.78 x 21.79</td></tr>
+        <tr><td>Unit Weight (lbs.)</td><td>2.65</td></tr>
+        <tr><td>Power Consumption (W)</td><td>45</td></tr></table></div>"""
+        self.assertEqual(E.unit_in_key("Unit Weight (kg): 1.20"), "Unit Weight: 1.20 kg")
+        self.assertEqual(E.unit_in_key("Weight (kg): 1.2 kg net"), "Weight (kg): 1.2 kg net")
+        got = E.read_page(page)
+        self.assertEqual(got["physical"], {"height_mm": 65.3, "width_mm": 177.8, "depth_mm": 217.9, "weight_kg": 1.202})
+        self.assertEqual(got["power"], {"watts": 45})
+
 
 if __name__ == "__main__":
     unittest.main()

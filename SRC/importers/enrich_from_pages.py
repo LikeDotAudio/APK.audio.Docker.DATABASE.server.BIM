@@ -22,6 +22,17 @@ From a maker page it takes only what the page STATES, labelled:
     power      watts from a "power consumption" / "power draw" line
     ports      "<n> x <connector>" in a line labelled inputs/outputs/connectors/I/O
 
+Before the page's own lines it reads the two places makers keep a spec table out of
+plain sight, both turned into the same `key: value` lines the readers above know:
+
+    JSON-LD    a schema.org Product's `additionalProperty` (PropertyValue name /
+               value / unitCode / unitText) and its width/height/depth/weight
+               QuantitativeValues, UN/CEFACT unit codes spelt as units (MMT mm,
+               INH in, KGM kg, LBR lb, WTT W …)
+    panels     spec tabs and panes (role="tabpanel", an id/class naming spec /
+               specification / tech-data): their 2-column table rows, <dl> pairs
+               and label/value element pairs ("<span class=label>" + "value")
+
 A stub with no link of its own can still be found on its maker's site, never by
 guessing a URL: `--sitemaps` reads the maker's robots.txt `Sitemap:` lines (and the
 protocol's own /sitemap.xml) on the hosts its other parts link to, and takes a
@@ -51,6 +62,7 @@ import subprocess
 import datetime
 import glob
 import html
+import html.parser
 import json
 import os
 import re
@@ -209,7 +221,7 @@ def fetch(url, cache, timeout=12, accept="text/html"):
             elif "xml" in ctype or "gzip" in ctype or url.endswith((".xml", ".gz")) or "sitemap" in url:
                 data = r.read(50_000_000)
                 text = (gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data).decode("utf-8", "replace")
-            elif "html" not in (ctype or "html"):
+            elif "html" not in (ctype or "html") and "text/plain" not in ctype:   # robots.txt is text/plain
                 text = ""
             else:
                 text = r.read(3_000_000).decode(r.headers.get_content_charset() or "utf-8", "replace")
@@ -299,6 +311,32 @@ def one_length(value):
     return inches_mm(value)
 
 
+# A weight or a size that is not the unit's own: the box it ships in, or what it can carry.
+NOT_THE_UNIT = re.compile(r"ship|packag|gross|box|carton|capacit|load|max(imum)? (device|weight|equipment)", re.I)
+KEY_UNIT = {**{u: u for u in ("mm", "cm", "in", "inch", "inches", "kg", "kgs", "g", "lb", "lbs", "oz")},
+            "w": "W", "watts": "W", "pounds": "lb"}
+
+
+def unit_in_key(line):
+    """A spec table that puts the unit in the label: "Unit Weight (kg): 1.20" is "Unit Weight: 1.20 kg",
+    and "Unit Dimensions (hwd / cm): 6.53 x 17.78 x 21.79" names its own order (H x W x D) and unit."""
+    key, value = split_kv(line)
+    m = re.search(r"\(([^)]{1,24})\)\s*$", key or "")
+    if not m or re.search(r"[a-z]{2,}", value.replace("x", " "), re.I):
+        return line   # no unit in the label, or the value already states its own words
+    unit, axes = None, None
+    for tok in re.split(r"[/,;]", m.group(1)):
+        tok = tok.strip().lower().rstrip(".")
+        if tok in KEY_UNIT:
+            unit = KEY_UNIT[tok]
+        elif re.fullmatch(r"[whdl](\s*x\s*)?[whdl](\s*x\s*)?[whdl]", tok) and len(set(re.sub(r"[^whdl]", "", tok))) == 3:
+            axes = " x ".join(re.sub(r"[^whdl]", "", tok).upper())
+    if not unit:
+        return line
+    label = key[:m.start()].strip() + (f" ({axes})" if axes else "")
+    return f"{label}: {value} {unit}"
+
+
 def read_physical(lines):
     phys = {}
     for line in lines:
@@ -307,7 +345,7 @@ def read_physical(lines):
         # A labelled triple: "Dimensions (W x H x D): 483 x 44 x 300 mm".
         t = TRIPLE.search(value)
         order = ORDER.search(key or "") or ORDER.search(value)
-        if t and order and ("dimension" in k or "size" in k or "dimension" in value.lower()):
+        if t and order and ("dimension" in k or "size" in k or "dimension" in value.lower()) and not NOT_THE_UNIT.search(k):
             unit = t.group(6)
             axes = [AXIS[order.group(i).lower()] for i in (1, 2, 3)]
             if len(set(axes)) == 3:
@@ -323,7 +361,7 @@ def read_physical(lines):
                 v = one_length(value)
                 if v:
                     phys.setdefault(axis, v)
-        if key and re.search(r"\bweight\b", k) and not re.search(r"ship|packag|gross|box", k):
+        if key and re.search(r"\bweight\b", k) and not NOT_THE_UNIT.search(k):
             m = re.search(NUM + r"\s*(kg|kgs|g|lb|lbs|pounds|oz)\b", value, re.I)
             if m:
                 w = num(m.group(1).replace(",", "."))
@@ -385,8 +423,176 @@ def names_the_model(raw, url, model):
     return any(want in squeeze(t) for t in (urlparse(url).path, re.sub(r"<[^>]+>", " ", html.unescape(heads))))
 
 
+# ------------------------------------------------------------------ structured specs
+
+# UN/CEFACT Rec 20 codes (schema.org unitCode) -> (the unit word the readers know, factor into it).
+UNIT_CODE = {"MMT": ("mm", 1), "CMT": ("cm", 1), "MTR": ("mm", 1000), "INH": ("in", 1), "FOT": ("in", 12),
+             "KGM": ("kg", 1), "GRM": ("g", 1), "LBR": ("lb", 1), "ONZ": ("oz", 1), "WTT": ("W", 1), "KWT": ("W", 1000)}
+
+
+def _jsonld_blocks(raw):
+    for body in re.findall(r"(?is)<script[^>]+type=[\"']?application/ld\+json[\"']?[^>]*>(.*?)</script>", raw):
+        try:
+            yield json.loads(body.strip(), strict=False)   # strict=False: makers leave raw newlines in strings
+        except ValueError:
+            continue
+
+
+def _products(node):
+    """Every schema.org Product (or a Product subtype: IndividualProduct, ProductModel) in a JSON-LD tree."""
+    if isinstance(node, list):
+        for n in node:
+            yield from _products(n)
+    elif isinstance(node, dict):
+        kinds = node.get("@type")
+        kinds = kinds if isinstance(kinds, list) else [kinds]
+        if any(str(k or "").split("/")[-1] in ("Product", "IndividualProduct", "ProductModel") for k in kinds):
+            yield node
+        for k in ("@graph", "mainEntity", "itemListElement", "item"):
+            if k in node:
+                yield from _products(node[k])
+
+
+def _quantity(q):
+    """A PropertyValue / QuantitativeValue's value with its unit as text: "483 mm", "45 W", "2 x XLR"."""
+    if not isinstance(q, dict):
+        return str(q).strip() if isinstance(q, (int, float, str)) and not isinstance(q, bool) else ""
+    value = q.get("value")
+    if isinstance(value, list):
+        value = ", ".join(str(v) for v in value if v is not None)
+    if value is None or isinstance(value, (bool, dict)):
+        return ""
+    code = str(q.get("unitCode") or "").upper()
+    unit, factor = UNIT_CODE.get(code, (q.get("unitText") or "", 1))
+    if factor != 1 and num(value) is not None:
+        value = round(num(value) * factor, 3)
+    return f"{value} {unit}".strip()
+
+
+def jsonld_lines(raw):
+    """A Product's JSON-LD specs as `key: value` lines: its additionalProperty list, then its own sizes."""
+    out = []
+    for block in _jsonld_blocks(raw):
+        for prod in _products(block):
+            props = prod.get("additionalProperty") or []
+            for pv in props if isinstance(props, list) else [props]:
+                if isinstance(pv, dict) and pv.get("name"):
+                    value = _quantity(pv)
+                    if value:
+                        out.append(f"{re.sub(r'[:]+', ' ', str(pv['name'])).strip()}: {value}")
+            for key in ("width", "height", "depth", "weight"):
+                value = _quantity(prod.get(key)) if prod.get(key) is not None else ""
+                if value:
+                    out.append(f"{key.capitalize()}: {value}")
+    return [re.sub(r"\s+", " ", l).strip() for l in out]
+
+
+SPEC_BOX = re.compile(r"spec|tech[-_ ]?(data|detail|info)|technical", re.I)
+LABEL_CLASS = re.compile(r"(^|[-_ ])(label|name|key|term|title|attr(ibute)?[-_]?name|spec[-_]?name)([-_ ]|$)", re.I)
+VALUE_CLASS = re.compile(r"(^|[-_ ])(value|val|data|detail|desc|attr(ibute)?[-_]?value|spec[-_]?value)([-_ ]|$)", re.I)
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+class _SpecPanels(html.parser.HTMLParser):
+    """Rows inside spec panes: a tab pane (role="tabpanel") or a box whose id/class names its specs."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack = []        # (tag, opens_a_panel, role) for every open element
+        self.panels = 0        # how many spec panels enclose the cursor
+        self.lines = []
+        self.row = None        # the cells of the open <tr>
+        self.cell = None       # the text of the open <td>/<th>
+        self.term = None       # a <dt> or label element's text, waiting for its value
+        self.grab = None       # ("dt"|"dd"|"label"|"value", [text]) being collected
+        self.skip = 0          # inside script/style
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag in ("script", "style", "noscript", "template"):
+            self.skip += 1
+        if tag in VOID:
+            return
+        opens = a.get("role") == "tabpanel" or bool(SPEC_BOX.search(f"{a.get('id') or ''} {a.get('class') or ''}"))
+        role = None
+        if self.panels or opens:
+            cls = a.get("class") or ""
+            if tag == "tr":
+                self.row = []
+            elif tag in ("td", "th") and self.row is not None:
+                self.cell, role = [], "cell"
+            elif tag in ("dt", "dd"):
+                self.grab, role = (tag, []), tag
+            elif self.grab is None and self.row is None and LABEL_CLASS.search(cls) and not VALUE_CLASS.search(cls):
+                self.grab, role = ("label", []), "label"
+            elif self.grab is None and self.row is None and self.term and VALUE_CLASS.search(cls):
+                self.grab, role = ("value", []), "value"
+        self.stack.append((tag, opens, role))
+        self.panels += opens
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style", "noscript", "template"):
+            self.skip = max(0, self.skip - 1)
+        if tag in VOID or not any(t == tag for t, _o, _r in self.stack):
+            return
+        while self.stack:
+            t, opens, role = self.stack.pop()
+            self.panels -= opens
+            self._close(t, role)
+            if t == tag:
+                break
+
+    def _close(self, tag, role):
+        if role == "cell" and self.cell is not None:
+            self.row.append(" ".join(self.cell))
+            self.cell = None
+        elif tag == "tr" and self.row is not None:
+            cells = [c for c in (re.sub(r"\s+", " ", c).strip() for c in self.row) if c]
+            if len(cells) == 2:   # a 2-column row is a label and its value; wider tables state a grid, not a spec
+                self._pair(cells[0], cells[1])
+            self.row = None
+        elif role in ("dt", "label") and self.grab:
+            self.term = re.sub(r"\s+", " ", " ".join(self.grab[1])).strip().rstrip(":") or None
+            self.grab = None
+        elif role in ("dd", "value") and self.grab:
+            if self.term:
+                self._pair(self.term, " ".join(self.grab[1]))
+            self.term, self.grab = None, None
+
+    def _pair(self, key, value):
+        key, value = re.sub(r"\s+", " ", key).strip().rstrip(":"), re.sub(r"\s+", " ", value).strip()
+        if key and value and ":" not in key and len(key) <= 60:
+            self.lines.append(f"{key}: {value}")
+
+    def handle_data(self, data):
+        if self.skip or not self.panels:
+            return
+        if self.cell is not None:
+            self.cell.append(data)
+        elif self.grab is not None:
+            self.grab[1].append(data)
+
+
+def panel_lines(raw):
+    """The spec tabs' rows as `key: value` lines (see _SpecPanels)."""
+    p = _SpecPanels()
+    try:
+        p.feed(raw)
+        p.close()
+    except Exception:  # noqa: BLE001 — a page the parser cannot walk still has its plain lines
+        pass
+    return p.lines
+
+
 def read_page(raw):
-    lines = page_lines(raw)
+    # structured specs first (setdefault keeps the first value a reader meets), then the page's own lines;
+    # a line stated twice (a pane and the page, a desktop and a mobile table) counts once
+    seen, lines = set(), []
+    for line in jsonld_lines(raw) + panel_lines(raw) + page_lines(raw):
+        line = unit_in_key(line)
+        if squeeze(line) not in seen:
+            seen.add(squeeze(line))
+            lines.append(line)
     return {"physical": read_physical(lines), "power": read_power(lines), "ports": read_ports(lines)}
 
 
