@@ -291,6 +291,71 @@
             if (row) openPart(row.dataset.part);
         });
 
+        /* 🔲 THE ICON SIZE + THE TILE MENU (ROAD-3622, the owner's rule for "any place that
+           groups things with icons", as on the Discovery Engine): one fader (the shared
+           apk-icon-size.js — the share of the row one tile takes, ½ = two across, ⤢ Auto =
+           every tile on screen) on the lens bar, shown while the lens draws tiles; left click
+           is the card (the part view, above); right click is the menu, each line only when
+           this part has it. Shift + right click is the browser's own. */
+        const TILE_GRIDS = '.abl-cards, .abl-mc-grid';
+        const TILES = '.abl-card[data-part], .abl-mc-card[data-part]';
+        let sizer = null;
+        if (root.APKIconSize) {
+            sizer = root.APKIconSize.mount(null, { key: 'apk-bim-icon-size', value: 0.2,
+                fit: () => (lensPane.querySelector(TILE_GRIDS) ? lensPane : null) });
+            sizer.hidden = true;
+            bar.insertBefore(sizer, bar.querySelector('.abl-lens-pins'));
+            doc.documentElement.classList.add('abl-sized');
+            let refitAt = 0;
+            new root.MutationObserver(() => {
+                const tiled = !!lensPane.querySelector(TILE_GRIDS);
+                sizer.hidden = !tiled;
+                if (tiled) { clearTimeout(refitAt); refitAt = setTimeout(() => root.APKIconSize.refit(), 30); }
+            }).observe(lensPane, { childList: true, subtree: true });
+        }
+        let tileMenu = null;
+        const closeTileMenu = () => { if (tileMenu) { tileMenu.remove(); tileMenu = null; } };
+        lensPane.addEventListener('contextmenu', async (e) => {
+            if (e.shiftKey) return;
+            const tile = e.target.closest(TILES);
+            if (!tile) return;
+            e.preventDefault();
+            closeTileMenu();
+            const id = tile.dataset.part;
+            const shown = (last && last.parts || []).find((p) => p.id === id) || { id };
+            const items = [['🗂', 'PROPERTIES', 'Its card: ports, schematic symbol, front panel', () => openPart(id)]];
+            const api = opts.api;
+            if (api && (shown.protocols === undefined || (shown.protocols && (shown.protocols.length || Object.keys(shown.protocols).length)))) {
+                items.push(['📘', 'API SPECIFICATIONS', 'The part as BIM keeps it — its protocols and commands, JSON',
+                    () => root.open(`${api}/parts/${encodeURIComponent(id).replace(/%2F/g, '/')}`, '_blank', 'noopener')]);
+            }
+            if (api) items.push(['🖼', 'FRONT PANEL', 'Its front panel, as drawn', () => root.open(`${api}/parts/${encodeURIComponent(id).replace(/%2F/g, '/')}.svg`, '_blank', 'noopener')]);
+            const pinned = ctx.pinned.includes(id);
+            items.push(['📌', pinned ? 'UNPIN' : 'PIN TO COMPARE', pinned ? 'Take it off the ⚖ Compare lens' : 'Up to four, side by side on ⚖ Compare', () => {
+                ctx.pinned = pinned ? ctx.pinned.filter((x) => x !== id) : ctx.pinned.concat(id).slice(-4);
+                pinsChanged();
+            }]);
+            tileMenu = doc.createElement('div');
+            tileMenu.className = 'abl-tile-menu';
+            tileMenu.setAttribute('role', 'menu');
+            tileMenu.innerHTML = items.map(([g, name, tip], i) =>
+                `<button type="button" role="menuitem" data-i="${i}" title="${L.esc(tip)}"><span>${g}</span>${L.esc(name)}</button>`).join('');
+            doc.body.appendChild(tileMenu);
+            const r = tileMenu.getBoundingClientRect();
+            tileMenu.style.left = `${Math.max(4, Math.min(e.clientX, root.innerWidth - r.width - 4))}px`;
+            tileMenu.style.top = `${Math.max(4, Math.min(e.clientY, root.innerHeight - r.height - 4))}px`;
+            tileMenu.addEventListener('click', (ev) => {
+                const b = ev.target.closest('[data-i]');
+                if (!b) return;
+                const run = items[Number(b.dataset.i)][3];
+                closeTileMenu();
+                run();
+            });
+            tileMenu.querySelector('button').focus();
+        });
+        doc.addEventListener('pointerdown', (e) => { if (tileMenu && !tileMenu.contains(e.target)) closeTileMenu(); }, true);
+        doc.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTileMenu(); });
+
         async function draw() {
             if (!last || lens === 'part') return;
             L.render(lensPane, lens, last, ctx);

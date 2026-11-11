@@ -93,8 +93,10 @@ APP_FILES = {"apk-bim-library.js": "text/javascript; charset=utf-8",
              "apk-bim-collection.css": "text/css; charset=utf-8",
              "apk-bim-sash.js": "text/javascript; charset=utf-8",            # sash bars on the side menus
              "library.html": "text/html; charset=utf-8",
-             "picker.js": "text/javascript; charset=utf-8"}
-APP_SOURCE = {"picker.js": "library-picker.js"}     # served name → file in ui/
+             "picker.js": "text/javascript; charset=utf-8",
+             "apk-icon-size.js": "text/javascript; charset=utf-8"}         # the one icon-size fader (ROAD-3622)
+APP_SOURCE = {"picker.js": "library-picker.js",     # served name → file in ui/
+              "apk-icon-size.js": "vendor/apk-icon-size/apk-icon-size.js"}   # vendored: .apk.scripts/vendor_shared_web.py
 CONTRACT_FILES = {"contract/validate.mjs": "text/javascript; charset=utf-8",
                   "contract/library@1/library.schema.json": "application/json; charset=utf-8",
                   "contract/library@1/samples.json": "application/json; charset=utf-8"}

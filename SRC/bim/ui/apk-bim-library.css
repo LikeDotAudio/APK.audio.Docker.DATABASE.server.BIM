@@ -351,3 +351,20 @@ i.is-missing { background: #3a3a3a; }
 .abl-sash:hover, .abl-sash.is-dragging { background: var(--abl-accent); opacity: .55; }
 body.is-sashing, body.is-sashing * { cursor: col-resize !important; user-select: none !important; }
 @media (max-width: 640px) { .abl-browser + .abl-sash { display: none; } }
+
+/* 🔲 THE ICON SIZE (ROAD-3622): with the shared fader mounted (html.abl-sized), the tile grids
+   size their tiles from --apk-icon-frac — the share of the row one tile takes — instead of a
+   fixed minimum width; the picture grows with the tile. */
+html.abl-sized .abl-cards, html.abl-sized .abl-mc-grid { display: flex; flex-wrap: wrap; align-content: flex-start; container-type: inline-size; }
+html.abl-sized .abl-card, html.abl-sized .abl-mc-card { box-sizing: border-box; width: calc(var(--apk-icon-frac, .2) * (100cqw + 10px) - 10px); min-width: 0; }
+html.abl-sized .abl-card-media { height: calc(var(--apk-icon-frac, .2) * 100cqw * .52); min-height: 40px; }
+html.abl-sized .abl-card-sym { font-size: calc(var(--apk-icon-frac, .2) * 100cqw * .16); }
+html.abl-sized .abl-mc-thumb { height: calc(var(--apk-icon-frac, .2) * 100cqw * .56); min-height: 40px; }
+html.abl-sized .abl-mc-sym { font-size: calc(var(--apk-icon-frac, .2) * 100cqw * .19); }
+.abl-lensbar .apk-icon-size { margin-left: auto; }
+.abl-lensbar .apk-icon-size[hidden] { display: none; }
+.abl-tile-menu { position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 200px; padding: 4px; background: var(--abl-panel); border: 1px solid var(--abl-line); border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, .45); }
+.abl-tile-menu button { display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: none; border: 0; border-radius: 4px; color: var(--abl-text); font: 12px var(--abl-font); text-align: left; cursor: pointer; }
+.abl-tile-menu button:first-child { font-weight: 700; }
+.abl-tile-menu button:hover, .abl-tile-menu button:focus-visible { background: var(--abl-raise); outline: none; }
+.apk-icon-size:not([hidden]) ~ .abl-popout { margin-left: 6px; }
