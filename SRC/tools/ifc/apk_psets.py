@@ -100,7 +100,7 @@ APK = {
     ]),
     "APK_BenchInstance": ("IfcElement", [
         ("Part", "P_SINGLEVALUE", "IfcIdentifier", "The BIM part <maker>/<model> the bench instance is (its type's APK_Part.PartId)."),
-        ("Kind", "P_SINGLEVALUE", "IfcLabel", "device | assumed: discovered or drawn from what the bench implies."),
+        ("Kind", "P_SINGLEVALUE", "IfcLabel", "device | assumed | shelf: discovered, drawn from what the bench implies, or a spare owned but not on the bench (IfcGroup 'Shelf', not in the room)."),
         ("Make", "P_SINGLEVALUE", "IfcLabel", "The maker word the bench sheet used."),
         ("Brand", "P_SINGLEVALUE", "IfcLabel", "The brand the bench sheet shows."),
         ("Icon", "P_SINGLEVALUE", "IfcLabel", "The glyph the bench sheet draws."),
@@ -238,6 +238,7 @@ APK = {
         ("MountedOnEdge", "P_SINGLEVALUE", "IfcInteger", "The CAD edge (an IfcWall) it hangs on (also IfcRelConnectsElements wall -> device)."),
         ("MirrorOf", "P_SINGLEVALUE", "IfcInteger", "The placement it is the mirror image of."),
         ("BimRef", "P_SINGLEVALUE", "IfcText", "The BIM reference it was placed from (apk.bim.library@1 ref: part, url, rev), as JSON."),
+        ("Occurrence", "P_SINGLEVALUE", "IfcText", "The BIM project instance it stands for (project, instance, globalId, sheet), as JSON: dragged from the Blocks palette's Project tab, so removing it frees that instance."),
     ]),
     # The network plan (IFC-CORE-DELTAS network-discovery-3/4, bim/network.py): a VLAN and a subnet are
     # IfcDistributionSystem DATA (ObjectType VLAN / SUBNET), a planned media stream an IfcDistributionCircuit.

@@ -1714,6 +1714,10 @@
      "P_SINGLEVALUE",
      "IfcLengthMeasure"
     ],
+    "Occurrence": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
     "PlacementId": [
      "P_SINGLEVALUE",
      "IfcInteger"
