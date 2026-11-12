@@ -43,18 +43,17 @@ TOUCH = EDITORS / "EDITORS.TouchPanelBuilder" / "js" / "touchPanel" / "screens.j
 MAKER, MANUFACTURER = "generic", "Generic"
 OWN = {"surface-designer", "touch-panel-builder"}
 
-# node reads the two constants: surfaceModel.js is a plain module; SCREEN_PRESETS sits in js/touchPanel/screens.js (ROAD-3766)
-# and its array literal is cut out and evaluated alone
+# node reads the two constants by importing both modules whole: surfaceModel.js and
+# js/touchPanel/screens.js (ROAD-3766) are plain modules with no imports. Cutting the
+# SCREEN_PRESETS literal out of the text and evaluating it alone broke the day it named
+# FIT_SCREEN, a constant of the same module (ROAD-3782).
 READ = r"""
 const [surface, touch] = process.argv.slice(1);
-const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 (async () => {
   const { FORM_FACTORS } = await import(pathToFileURL(surface).href);
-  const text = fs.readFileSync(touch, 'utf8');
-  const m = /export const SCREEN_PRESETS = (\[[\s\S]*?\n\]);/.exec(text);
-  if (!m) throw new Error('SCREEN_PRESETS not found in ' + touch);
-  const SCREEN_PRESETS = Function('return ' + m[1])();
+  const { SCREEN_PRESETS } = await import(pathToFileURL(touch).href);
+  if (!Array.isArray(SCREEN_PRESETS)) throw new Error('SCREEN_PRESETS not exported by ' + touch);
   process.stdout.write(JSON.stringify({ FORM_FACTORS, SCREEN_PRESETS }));
 })().catch((e) => { console.error(e.message); process.exit(1); });
 """
@@ -98,7 +97,10 @@ def panel_part(preset):
 def plan(data, library):
     """[(part, path, editor's own part id)] for every form factor and screen preset."""
     rows = [(station_part(k, ff), ff.get("part"), f"FORM_FACTORS.{k}") for k, ff in data["FORM_FACTORS"].items()]
-    rows += [(panel_part(p), p.get("part"), f"SCREEN_PRESETS {p['id']}") for p in data["SCREEN_PRESETS"]]
+    # A preset that only fits the window (`fit`, 0 x 0) is a way to lay out, not a glass:
+    # no part is made for it (ROAD-3782).
+    rows += [(panel_part(p), p.get("part"), f"SCREEN_PRESETS {p['id']}")
+             for p in data["SCREEN_PRESETS"] if not p.get("fit")]
     out = []
     for part, named, where in rows:
         part = P.normalise(part)

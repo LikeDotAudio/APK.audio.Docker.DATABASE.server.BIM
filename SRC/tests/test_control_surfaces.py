@@ -76,7 +76,7 @@ class Committed(unittest.TestCase):
             rc = I.main(["--check"])
         self.assertEqual(rc, 0, out.getvalue())
         data = I.read_editors()
-        ids = [ff["part"] for ff in data["FORM_FACTORS"].values()] + [p["part"] for p in data["SCREEN_PRESETS"]]
+        ids = [ff["part"] for ff in data["FORM_FACTORS"].values()] + [p["part"] for p in data["SCREEN_PRESETS"] if not p.get("fit")]
         for pid in ids:
             self.assertTrue((LIBRARY / (pid + twin.SUFFIX)).is_file(), pid)
 
