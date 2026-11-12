@@ -40,6 +40,14 @@ but also completely stand alone". So the container serves, on APK_BIM_LIBRARY_PO
                                         container) so the CAD is this page's own origin and host@1 answers:
                                         🧱 Blocks draws on the CAD sheet here too, not only behind the
                                         gateway. GET/HEAD only; empty APK_BIM_CAD switches it off (SVG).
+    GET  /FrontEnd/…                    the widget library's frame host and looks (tree.json), the same
+                                        way: the builder's engine glass and 📚 Looks frame them (ROAD-3704);
+                                        with the two OS script folders it loads (/APK:OS/vendor/apk-contracts/,
+                                        /APK:OS/Midi/), nothing else of the OS
+    GET  /api[/os]/instrument/{api,families,panel}
+                                        the OS API's read-only instrument library, from APK_BIM_OSAPI
+                                        (WEB.OsApi), so EDIT TOUCH PANEL works on :8160 alone (ROAD-3704);
+                                        no device list, no status, nothing that sends. Empty switches it off.
     GET  /APK:Softapps/EDITORS/EDITORS.TouchPanelBuilder/…
                                         THE TOUCH PANEL BUILDER, the same way and from the same upstream
                                         (ROAD-3687): a part's ▶ OPEN / ✏️ EDIT TOUCH PANEL opens its run.html /
@@ -108,8 +116,14 @@ CONTRACT_FILES = {"contract/validate.mjs": "text/javascript; charset=utf-8",
                   "contract/library@1/samples.json": "application/json; charset=utf-8"}
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 CAD_PREFIX = "/APK:Softapps/EDITORS/EDITORS.CAD.Like.audio/"
-# the softapps passed through from APK_BIM_CAD, each one prefix (ROAD-3687 adds the builder)
-PASS_PREFIXES = (CAD_PREFIX, "/APK:Softapps/EDITORS/EDITORS.TouchPanelBuilder/")
+# the softapps passed through from APK_BIM_CAD, each one prefix (ROAD-3687 adds the builder; ROAD-3704
+# the widget library's frame host and looks, /FrontEnd/, which the builder's glass and 📚 Looks frame)
+PASS_PREFIXES = (CAD_PREFIX, "/APK:Softapps/EDITORS/EDITORS.TouchPanelBuilder/", "/FrontEnd/",
+                 # the two OS script folders the frame host loads: the contracts SDK, the heartbeat score's MIDI
+                 "/APK:OS/vendor/apk-contracts/", "/APK:OS/Midi/")
+# the OS API's read-only instrument library the builder reads (ROAD-3704), from APK_BIM_OSAPI: the
+# model tree, the families, one model's panel — never a live device, status or anything that sends
+OSAPI_ROUTES = frozenset(f"{p}/instrument/{r}" for p in ("/api", "/api/os") for r in ("api", "families", "panel"))
 CAD_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
              ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
              ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
@@ -380,15 +394,17 @@ class LibraryHandler(BaseHTTPRequestHandler):
 
     do_PUT = do_POST = do_DELETE = do_PATCH = _refuse
 
-    def _cad(self, raw):
-        """A softapp's own files (the CAD, the Touch Panel Builder), passed through from
-        APK_BIM_CAD — read-only, one prefix each (PASS_PREFIXES)."""
-        upstream = os.environ.get("APK_BIM_CAD", "").rstrip("/")
+    def _cad(self, raw, env="APK_BIM_CAD", query=""):
+        """A softapp's own files (the CAD, the Touch Panel Builder, the widget library's frame host),
+        passed through from APK_BIM_CAD — read-only, one prefix each (PASS_PREFIXES); with
+        env=APK_BIM_OSAPI one of the OS API's read-only instrument-library routes (OSAPI_ROUTES)."""
+        upstream = os.environ.get(env, "").rstrip("/")
         if not upstream or ".." in raw:
-            return self._error(404, "no softapps beside this library (APK_BIM_CAD is empty)")
+            return self._error(404, f"nothing passed through beside this library ({env} is empty)")
         import urllib.error
         import urllib.request
-        target = upstream + raw.replace(":", "%3A") + (raw.endswith("/") and "index.html" or "")
+        target = upstream + raw.replace(":", "%3A") + (raw.endswith("/") and "index.html" or "") \
+            + (f"?{query}" if query else "")
         try:
             with urllib.request.urlopen(urllib.request.Request(target, method="GET"), timeout=10) as res:
                 body = res.read()
@@ -396,6 +412,8 @@ class LibraryHandler(BaseHTTPRequestHandler):
             return self._error(err.code if err.code in (403, 404) else 502, f"the softapps upstream answered {err.code}")
         except OSError as err:
             return self._error(502, f"the softapps upstream did not answer ({err})")
+        if env == "APK_BIM_OSAPI":
+            return self._send(200, body, "application/json; charset=utf-8")
         ext = os.path.splitext(raw)[1].lower() or ".html"
         return self._send(200, body, CAD_TYPES.get(ext, "application/octet-stream"), "max-age=60")
 
@@ -407,6 +425,8 @@ class LibraryHandler(BaseHTTPRequestHandler):
         raw = unquote(url.path)
         if raw.startswith(PASS_PREFIXES):
             return self._cad(raw)
+        if raw.rstrip("/") in OSAPI_ROUTES:
+            return self._cad(raw.rstrip("/"), "APK_BIM_OSAPI", url.query)
         if raw in ("/", "/library"):
             # the page's files are relative to /library/ — so the page is there
             self.send_response(301)

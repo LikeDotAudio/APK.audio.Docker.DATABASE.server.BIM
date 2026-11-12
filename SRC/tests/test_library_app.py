@@ -145,27 +145,43 @@ class LibraryApp(unittest.TestCase):
 
         up = ThreadingHTTPServer(("127.0.0.1", 0), Up)
         threading.Thread(target=up.serve_forever, daemon=True).start()
-        old = os.environ.get("APK_BIM_CAD")
-        os.environ["APK_BIM_CAD"] = f"http://127.0.0.1:{up.server_address[1]}"
+        old = {k: os.environ.get(k) for k in ("APK_BIM_CAD", "APK_BIM_OSAPI")}
+        os.environ["APK_BIM_CAD"] = os.environ["APK_BIM_OSAPI"] = f"http://127.0.0.1:{up.server_address[1]}"
         try:
             for path in ("/APK:Softapps/EDITORS/EDITORS.TouchPanelBuilder/run.html",
-                         "/APK:Softapps/EDITORS/EDITORS.CAD.Like.audio/dist/index.html"):
+                         "/APK:Softapps/EDITORS/EDITORS.CAD.Like.audio/dist/index.html",
+                         "/FrontEnd/apkos-frame-host.html", "/APK:OS/Midi/heartbeat/heartbeat-clock.js"):
                 r = self.get(path)
                 self.assertEqual((r.status, r.read()), (200, b"<!doctype html>ok"))
-                self.assertIn("text/html", r.headers["Content-Type"])
+                self.assertIn("text/" if path.endswith(".js") else "text/html", r.headers["Content-Type"])
+            # the builder's instrument library on :8160 alone (ROAD-3704): read-only routes, query kept
+            for path in ("/api/instrument/api", "/api/os/instrument/families", "/api/instrument/panel?model=34401A"):
+                r = self.get(path)
+                self.assertEqual(r.status, 200)
+                self.assertIn("application/json", r.headers["Content-Type"])
             self.assertEqual(seen, ["/APK%3ASoftapps/EDITORS/EDITORS.TouchPanelBuilder/run.html",
-                                    "/APK%3ASoftapps/EDITORS/EDITORS.CAD.Like.audio/dist/index.html"])
+                                    "/APK%3ASoftapps/EDITORS/EDITORS.CAD.Like.audio/dist/index.html",
+                                    "/FrontEnd/apkos-frame-host.html", "/APK%3AOS/Midi/heartbeat/heartbeat-clock.js",
+                                    "/api/instrument/api", "/api/os/instrument/families",
+                                    "/api/instrument/panel?model=34401A"])
+            for path in ("/APK:Softapps/EDITORS/EDITORS.Other/index.html", "/APK:OS/index.html", "/api/instrument/status?model=x",
+                         "/api/devices", "/api/os/devices"):
+                with self.assertRaises(urllib.error.HTTPError) as err:
+                    self.get(path)
+                self.assertEqual(err.exception.code, 404, path)
+            self.assertEqual(len(seen), 7, "only the listed softapps and read-only routes are fetched")
+            os.environ["APK_BIM_OSAPI"] = ""
             with self.assertRaises(urllib.error.HTTPError) as err:
-                self.get("/APK:Softapps/EDITORS/EDITORS.Other/index.html")
-            self.assertEqual(err.exception.code, 404)
-            self.assertEqual(len(seen), 2, "only the listed softapps are fetched")
+                self.get("/api/instrument/api")
+            self.assertEqual(err.exception.code, 404, "empty APK_BIM_OSAPI switches it off")
         finally:
             up.shutdown()
             up.server_close()
-            if old is None:
-                os.environ.pop("APK_BIM_CAD", None)
-            else:
-                os.environ["APK_BIM_CAD"] = old
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
 
     def test_the_socket_answers_queries_and_pushes_a_part_edit_and_reconnects(self):
         ws = WS(self.port)

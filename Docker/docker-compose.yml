@@ -37,6 +37,9 @@ services:
       # The CAD as the library's plugin on 8160 (libraryapp.py: read-only pass-through of the
       # CAD's files from the static web container). Empty switches it off — 🧱 Blocks draws SVG.
       - APK_BIM_CAD=${APK_BIM_CAD-http://Portal-WebStatic}
+      # The OS API's read-only instrument library (/api[/os]/instrument/{api,families,panel}),
+      # passed through on 8160 so EDIT TOUCH PANEL works there alone (ROAD-3704). Empty: off.
+      - APK_BIM_OSAPI=${APK_BIM_OSAPI-http://os-api:8080}
       - APK_BIM_STATE=/srv/bim/state
       # The Discovery Engine's roster, through os-api's /discovery relay (instances.py).
       # Empty switches the instance registry off.
