@@ -73,23 +73,23 @@ class DeclaredButUnconnected(unittest.TestCase):
     def doc(self):
         return U._doc(self.bench)
 
-    def test_the_router_declares_137_and_none_is_connected(self):
+    def test_the_router_declares_168_and_none_is_connected(self):
         body = U.instance_body(self.doc(), "U19")
-        self.assertEqual((body["declared"], body["connected"], body["unconnected"]), (137, 0, 137))
-        self.assertEqual(body["summary"], "0 of 137 terminals connected · 137 need connecting")
-        self.assertEqual(len(body["items"]), 137)
+        self.assertEqual((body["declared"], body["connected"], body["unconnected"]), (168, 0, 168))
+        self.assertEqual(body["summary"], "0 of 168 terminals connected · 168 need connecting")
+        self.assertEqual(len(body["items"]), 168)
 
     def test_a_patch_moves_a_terminal_to_connected_with_its_far_end(self):
         self.bench.put_connection("P1", {"a": {"ref": "U19", "pin": "U19:O53"}, "b": {"ref": "U20", "pin": "U20:O1"}})
         body = U.instance_body(self.doc(), "U19")
-        self.assertEqual(body["summary"], "1 of 137 terminals connected · 136 need connecting")
+        self.assertEqual(body["summary"], "1 of 168 terminals connected · 167 need connecting")
         row = body["connected_terminals"][0]
         self.assertEqual(row["pin"], "U19:O53")
         self.assertEqual(row["far"]["ref"], "U20")
         self.assertEqual(row["far"]["label"], "33210A · MY48000299 · OUT")
         self.assertNotIn("U19:O53", [t["pin"] for t in body["items"]])
         summary = {r["ref"]: r for r in U.summary_body(self.doc())["items"]}
-        self.assertEqual(summary["U19"]["unconnected"], 136)
+        self.assertEqual(summary["U19"]["unconnected"], 167)
 
     def test_each_crosspoint_label_finds_its_terminal_by_the_config_pattern(self):
         body = U.frame_body(self.doc(), "U19", coax_card(0), self.cfg, library())
@@ -119,8 +119,8 @@ class DeclaredButUnconnected(unittest.TestCase):
         self.assertEqual(connected["far"]["pin"], "U20:O1")
 
     def test_a_relay_channel_is_its_number(self):
-        row = U.frame_body(self.doc(), "U19", [U.parse_el("channel::401:Ch 1 (L)")], self.cfg, library())["elements"][0]
-        self.assertEqual(row["terminal"], "401 Left / Odd")
+        row = U.frame_body(self.doc(), "U19", [U.parse_el("channel::701:Ch 1 (L)")], self.cfg, library())["elements"][0]
+        self.assertEqual(row["terminal"], "701 Left / Odd")
 
     def test_the_panel_finds_its_instance_through_the_gateway_mac(self):
         bench = Bench(library(), self.tmp.name, SEED, Live())
@@ -169,7 +169,7 @@ class Routes(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("U19", [r["ref"] for r in body["items"]])
         code, body = self.get("/bench/unconnected?ref=U19")
-        self.assertEqual((code, body["unconnected"], body["joined_by"]), (200, 137, "ref"))
+        self.assertEqual((code, body["unconnected"], body["joined_by"]), (200, 168, "ref"))
         self.assertEqual(self.get("/bench/unconnected?ref=U999")[0], 404)
 
     def test_frame_by_the_frame_path(self):
@@ -177,7 +177,7 @@ class Routes(unittest.TestCase):
                                     ("el", "row:0:10:SCOPE IN 1"), ("el", "column:0:1:Patch Panel OUT"), ("free", "1")])
         code, body = self.get("/bench/frame?" + q)
         self.assertEqual((code, body["ref"], body["joined_by"]), (200, "U19", "gpib"))
-        self.assertEqual(body["summary"], "0 of 137 terminals connected · 137 need connecting")
+        self.assertEqual(body["summary"], "0 of 168 terminals connected · 168 need connecting")
         self.assertEqual(body["elements"][1]["proposal"]["pin"], "U20:O1")
         self.assertTrue(body["free"])
         self.assertNotIn("U19", {f["ref"] for f in body["free"]})

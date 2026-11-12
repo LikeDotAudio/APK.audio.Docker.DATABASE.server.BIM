@@ -1569,7 +1569,7 @@
     "x": 250.2,
     "y": 2666.6,
     "w": 286.0,
-    "h": 723.0
+    "h": 888.0
    },
    "terminals": [
     {
@@ -1587,7 +1587,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 701.0
+      "dy": 866.0
      }
     },
     {
@@ -1605,7 +1605,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 690.0
+      "dy": 855.0
      }
     },
     {
@@ -1623,7 +1623,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 679.0
+      "dy": 844.0
      }
     },
     {
@@ -1641,7 +1641,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 668.0
+      "dy": 833.0
      }
     },
     {
@@ -1659,7 +1659,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 657.0
+      "dy": 822.0
      }
     },
     {
@@ -1677,7 +1677,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 646.0
+      "dy": 811.0
      }
     },
     {
@@ -1695,7 +1695,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 635.0
+      "dy": 800.0
      }
     },
     {
@@ -1713,7 +1713,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 624.0
+      "dy": 789.0
      }
     },
     {
@@ -1731,7 +1731,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 613.0
+      "dy": 778.0
      }
     },
     {
@@ -1749,7 +1749,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 602.0
+      "dy": 767.0
      }
     },
     {
@@ -1767,7 +1767,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 591.0
+      "dy": 756.0
      }
     },
     {
@@ -1785,7 +1785,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 580.0
+      "dy": 745.0
      }
     },
     {
@@ -1803,7 +1803,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 569.0
+      "dy": 734.0
      }
     },
     {
@@ -1821,7 +1821,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 558.0
+      "dy": 723.0
      }
     },
     {
@@ -1839,7 +1839,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 547.0
+      "dy": 712.0
      }
     },
     {
@@ -1857,7 +1857,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 536.0
+      "dy": 701.0
      }
     },
     {
@@ -1875,7 +1875,7 @@
      "status": "declared",
      "sheet": {
       "dx": -21.4,
-      "dy": 525.0
+      "dy": 690.0
      }
     },
     {
@@ -2724,6 +2724,261 @@
      }
     },
     {
+     "pin": "U19:I65",
+     "id": "I65",
+     "side": "input",
+     "index": 65,
+     "terminal": "708 SKY IN",
+     "domain": "audio",
+     "signal": "SKY IN — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus ? (direction stated)",
+     "node": "U19_I65_708_SKY_IN",
+     "point": "Router/3235A0099/708_SKY_IN",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/708_SKY_IN",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 679.0
+     }
+    },
+    {
+     "pin": "U19:I66",
+     "id": "I66",
+     "side": "input",
+     "index": 66,
+     "terminal": "711 Left / Odd",
+     "domain": "audio",
+     "signal": "Left / Odd — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB1 (direction stated)",
+     "node": "U19_I66_711_Left_Odd",
+     "point": "Router/3235A0099/711_Left_Odd",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/711_Left_Odd",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 668.0
+     }
+    },
+    {
+     "pin": "U19:I67",
+     "id": "I67",
+     "side": "input",
+     "index": 67,
+     "terminal": "712 Left / Odd",
+     "domain": "audio",
+     "signal": "Left / Odd — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB1 (direction stated)",
+     "node": "U19_I67_712_Left_Odd",
+     "point": "Router/3235A0099/712_Left_Odd",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/712_Left_Odd",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 657.0
+     }
+    },
+    {
+     "pin": "U19:I68",
+     "id": "I68",
+     "side": "input",
+     "index": 68,
+     "terminal": "713 Left / Odd",
+     "domain": "audio",
+     "signal": "Left / Odd — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB1 (direction stated)",
+     "node": "U19_I68_713_Left_Odd",
+     "point": "Router/3235A0099/713_Left_Odd",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/713_Left_Odd",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 646.0
+     }
+    },
+    {
+     "pin": "U19:I69",
+     "id": "I69",
+     "side": "input",
+     "index": 69,
+     "terminal": "714 Left / Odd",
+     "domain": "audio",
+     "signal": "Left / Odd — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB1 (direction stated)",
+     "node": "U19_I69_714_Left_Odd",
+     "point": "Router/3235A0099/714_Left_Odd",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/714_Left_Odd",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 635.0
+     }
+    },
+    {
+     "pin": "U19:I70",
+     "id": "I70",
+     "side": "input",
+     "index": 70,
+     "terminal": "715 Left / Odd",
+     "domain": "audio",
+     "signal": "Left / Odd — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB1 (direction stated)",
+     "node": "U19_I70_715_Left_Odd",
+     "point": "Router/3235A0099/715_Left_Odd",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/715_Left_Odd",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 624.0
+     }
+    },
+    {
+     "pin": "U19:I71",
+     "id": "I71",
+     "side": "input",
+     "index": 71,
+     "terminal": "716 Left / Odd",
+     "domain": "audio",
+     "signal": "Left / Odd — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB1 (direction stated)",
+     "node": "U19_I71_716_Left_Odd",
+     "point": "Router/3235A0099/716_Left_Odd",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/716_Left_Odd",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 613.0
+     }
+    },
+    {
+     "pin": "U19:I72",
+     "id": "I72",
+     "side": "input",
+     "index": 72,
+     "terminal": "717 Grass IN",
+     "domain": "audio",
+     "signal": "Grass IN — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus ? (direction stated)",
+     "node": "U19_I72_717_Grass_IN",
+     "point": "Router/3235A0099/717_Grass_IN",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/717_Grass_IN",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 602.0
+     }
+    },
+    {
+     "pin": "U19:I73",
+     "id": "I73",
+     "side": "input",
+     "index": 73,
+     "terminal": "731 Right / Even",
+     "domain": "audio",
+     "signal": "Right / Even — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB3 (direction stated)",
+     "node": "U19_I73_731_Right_Even",
+     "point": "Router/3235A0099/731_Right_Even",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/731_Right_Even",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 591.0
+     }
+    },
+    {
+     "pin": "U19:I74",
+     "id": "I74",
+     "side": "input",
+     "index": 74,
+     "terminal": "732 Right / Even",
+     "domain": "audio",
+     "signal": "Right / Even — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB3 (direction stated)",
+     "node": "U19_I74_732_Right_Even",
+     "point": "Router/3235A0099/732_Right_Even",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/732_Right_Even",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 580.0
+     }
+    },
+    {
+     "pin": "U19:I75",
+     "id": "I75",
+     "side": "input",
+     "index": 75,
+     "terminal": "733 Right / Even",
+     "domain": "audio",
+     "signal": "Right / Even — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB3 (direction stated)",
+     "node": "U19_I75_733_Right_Even",
+     "point": "Router/3235A0099/733_Right_Even",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/733_Right_Even",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 569.0
+     }
+    },
+    {
+     "pin": "U19:I76",
+     "id": "I76",
+     "side": "input",
+     "index": 76,
+     "terminal": "734 Right / Even",
+     "domain": "audio",
+     "signal": "Right / Even — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB3 (direction stated)",
+     "node": "U19_I76_734_Right_Even",
+     "point": "Router/3235A0099/734_Right_Even",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/734_Right_Even",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 558.0
+     }
+    },
+    {
+     "pin": "U19:I77",
+     "id": "I77",
+     "side": "input",
+     "index": 77,
+     "terminal": "735 Right / Even",
+     "domain": "audio",
+     "signal": "Right / Even — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB3 (direction stated)",
+     "node": "U19_I77_735_Right_Even",
+     "point": "Router/3235A0099/735_Right_Even",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/735_Right_Even",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 547.0
+     }
+    },
+    {
+     "pin": "U19:I78",
+     "id": "I78",
+     "side": "input",
+     "index": 78,
+     "terminal": "736 Right / Even",
+     "domain": "audio",
+     "signal": "Right / Even — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB3 (direction stated)",
+     "node": "U19_I78_736_Right_Even",
+     "point": "Router/3235A0099/736_Right_Even",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/736_Right_Even",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 536.0
+     }
+    },
+    {
+     "pin": "U19:I79",
+     "id": "I79",
+     "side": "input",
+     "index": 79,
+     "terminal": "737 SUN IN",
+     "domain": "audio",
+     "signal": "SUN IN — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus ? (direction stated)",
+     "node": "U19_I79_737_SUN_IN",
+     "point": "Router/3235A0099/737_SUN_IN",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/737_SUN_IN",
+     "status": "declared",
+     "sheet": {
+      "dx": -21.4,
+      "dy": 525.0
+     }
+    },
+    {
      "pin": "U19:O1",
      "id": "O1",
      "side": "output",
@@ -2738,7 +2993,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 701.0
+      "dy": 866.0
      }
     },
     {
@@ -2756,7 +3011,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 690.0
+      "dy": 855.0
      }
     },
     {
@@ -2774,7 +3029,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 679.0
+      "dy": 844.0
      }
     },
     {
@@ -2792,7 +3047,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 668.0
+      "dy": 833.0
      }
     },
     {
@@ -2810,7 +3065,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 657.0
+      "dy": 822.0
      }
     },
     {
@@ -2828,7 +3083,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 646.0
+      "dy": 811.0
      }
     },
     {
@@ -2846,7 +3101,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 635.0
+      "dy": 800.0
      }
     },
     {
@@ -2864,7 +3119,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 624.0
+      "dy": 789.0
      }
     },
     {
@@ -2882,7 +3137,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 613.0
+      "dy": 778.0
      }
     },
     {
@@ -2900,7 +3155,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 602.0
+      "dy": 767.0
      }
     },
     {
@@ -2918,7 +3173,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 591.0
+      "dy": 756.0
      }
     },
     {
@@ -2936,7 +3191,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 580.0
+      "dy": 745.0
      }
     },
     {
@@ -2954,7 +3209,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 569.0
+      "dy": 734.0
      }
     },
     {
@@ -2972,7 +3227,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 558.0
+      "dy": 723.0
      }
     },
     {
@@ -2990,7 +3245,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 547.0
+      "dy": 536.0
      }
     },
     {
@@ -3008,7 +3263,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 536.0
+      "dy": 525.0
      }
     },
     {
@@ -3026,7 +3281,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 525.0
+      "dy": 514.0
      }
     },
     {
@@ -3044,7 +3299,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 514.0
+      "dy": 503.0
      }
     },
     {
@@ -3062,7 +3317,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 503.0
+      "dy": 492.0
      }
     },
     {
@@ -3080,7 +3335,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 492.0
+      "dy": 481.0
      }
     },
     {
@@ -3098,7 +3353,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 481.0
+      "dy": 470.0
      }
     },
     {
@@ -3116,7 +3371,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 470.0
+      "dy": 459.0
      }
     },
     {
@@ -3134,7 +3389,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 459.0
+      "dy": 448.0
      }
     },
     {
@@ -3152,7 +3407,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 448.0
+      "dy": 437.0
      }
     },
     {
@@ -3170,7 +3425,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 437.0
+      "dy": 426.0
      }
     },
     {
@@ -3188,7 +3443,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 426.0
+      "dy": 415.0
      }
     },
     {
@@ -3206,7 +3461,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 415.0
+      "dy": 404.0
      }
     },
     {
@@ -3224,7 +3479,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 404.0
+      "dy": 393.0
      }
     },
     {
@@ -3242,7 +3497,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 393.0
+      "dy": 382.0
      }
     },
     {
@@ -3260,7 +3515,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 382.0
+      "dy": 371.0
      }
     },
     {
@@ -3278,7 +3533,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 371.0
+      "dy": 360.0
      }
     },
     {
@@ -3296,7 +3551,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 360.0
+      "dy": 349.0
      }
     },
     {
@@ -3314,7 +3569,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 349.0
+      "dy": 338.0
      }
     },
     {
@@ -3332,7 +3587,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 338.0
+      "dy": 327.0
      }
     },
     {
@@ -3350,7 +3605,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 327.0
+      "dy": 316.0
      }
     },
     {
@@ -3368,7 +3623,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 316.0
+      "dy": 305.0
      }
     },
     {
@@ -3386,7 +3641,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 305.0
+      "dy": 294.0
      }
     },
     {
@@ -3404,7 +3659,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 294.0
+      "dy": 283.0
      }
     },
     {
@@ -3422,7 +3677,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 283.0
+      "dy": 272.0
      }
     },
     {
@@ -3440,7 +3695,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 272.0
+      "dy": 261.0
      }
     },
     {
@@ -3458,7 +3713,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 261.0
+      "dy": 250.0
      }
     },
     {
@@ -3476,7 +3731,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 250.0
+      "dy": 239.0
      }
     },
     {
@@ -3494,7 +3749,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 239.0
+      "dy": 228.0
      }
     },
     {
@@ -3512,7 +3767,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 228.0
+      "dy": 217.0
      }
     },
     {
@@ -3530,7 +3785,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 217.0
+      "dy": 206.0
      }
     },
     {
@@ -3548,7 +3803,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 206.0
+      "dy": 195.0
      }
     },
     {
@@ -3566,7 +3821,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 195.0
+      "dy": 184.0
      }
     },
     {
@@ -3584,7 +3839,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 184.0
+      "dy": 173.0
      }
     },
     {
@@ -3602,7 +3857,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 173.0
+      "dy": 162.0
      }
     },
     {
@@ -3620,7 +3875,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 162.0
+      "dy": 151.0
      }
     },
     {
@@ -3638,7 +3893,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 151.0
+      "dy": 140.0
      }
     },
     {
@@ -3656,7 +3911,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 140.0
+      "dy": 129.0
      }
     },
     {
@@ -3674,7 +3929,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 129.0
+      "dy": 118.0
      }
     },
     {
@@ -3692,7 +3947,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 118.0
+      "dy": 107.0
      }
     },
     {
@@ -3710,7 +3965,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 107.0
+      "dy": 96.0
      }
     },
     {
@@ -3728,7 +3983,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 96.0
+      "dy": 85.0
      }
     },
     {
@@ -3746,7 +4001,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 85.0
+      "dy": 74.0
      }
     },
     {
@@ -3764,7 +4019,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 74.0
+      "dy": 63.0
      }
     },
     {
@@ -3782,7 +4037,7 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 63.0
+      "dy": 52.0
      }
     },
     {
@@ -3800,7 +4055,279 @@
      "status": "declared",
      "sheet": {
       "dx": 307.4,
-      "dy": 52.0
+      "dy": 41.0
+     }
+    },
+    {
+     "pin": "U19:O61",
+     "id": "O61",
+     "side": "output",
+     "index": 61,
+     "terminal": "701 Left / Odd",
+     "domain": "audio",
+     "signal": "Left / Odd — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB0 (direction stated)",
+     "node": "U19_O61_701_Left_Odd",
+     "point": "Router/3235A0099/701_Left_Odd",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/701_Left_Odd",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 712.0
+     }
+    },
+    {
+     "pin": "U19:O62",
+     "id": "O62",
+     "side": "output",
+     "index": 62,
+     "terminal": "702 Left / Odd",
+     "domain": "audio",
+     "signal": "Left / Odd — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB0 (direction stated)",
+     "node": "U19_O62_702_Left_Odd",
+     "point": "Router/3235A0099/702_Left_Odd",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/702_Left_Odd",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 701.0
+     }
+    },
+    {
+     "pin": "U19:O63",
+     "id": "O63",
+     "side": "output",
+     "index": 63,
+     "terminal": "703 Left / Odd",
+     "domain": "audio",
+     "signal": "Left / Odd — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB0 (direction stated)",
+     "node": "U19_O63_703_Left_Odd",
+     "point": "Router/3235A0099/703_Left_Odd",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/703_Left_Odd",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 690.0
+     }
+    },
+    {
+     "pin": "U19:O64",
+     "id": "O64",
+     "side": "output",
+     "index": 64,
+     "terminal": "704 Left / Odd",
+     "domain": "audio",
+     "signal": "Left / Odd — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB0 (direction stated)",
+     "node": "U19_O64_704_Left_Odd",
+     "point": "Router/3235A0099/704_Left_Odd",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/704_Left_Odd",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 679.0
+     }
+    },
+    {
+     "pin": "U19:O65",
+     "id": "O65",
+     "side": "output",
+     "index": 65,
+     "terminal": "705 Left / Odd",
+     "domain": "audio",
+     "signal": "Left / Odd — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB0 (direction stated)",
+     "node": "U19_O65_705_Left_Odd",
+     "point": "Router/3235A0099/705_Left_Odd",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/705_Left_Odd",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 668.0
+     }
+    },
+    {
+     "pin": "U19:O66",
+     "id": "O66",
+     "side": "output",
+     "index": 66,
+     "terminal": "706 Left / Odd",
+     "domain": "audio",
+     "signal": "Left / Odd — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB0 (direction stated)",
+     "node": "U19_O66_706_Left_Odd",
+     "point": "Router/3235A0099/706_Left_Odd",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/706_Left_Odd",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 657.0
+     }
+    },
+    {
+     "pin": "U19:O67",
+     "id": "O67",
+     "side": "output",
+     "index": 67,
+     "terminal": "707 EARTH OUT",
+     "domain": "audio",
+     "signal": "EARTH OUT — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus ? (direction stated)",
+     "node": "U19_O67_707_EARTH_OUT",
+     "point": "Router/3235A0099/707_EARTH_OUT",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/707_EARTH_OUT",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 646.0
+     }
+    },
+    {
+     "pin": "U19:O68",
+     "id": "O68",
+     "side": "output",
+     "index": 68,
+     "terminal": "718 SUN OUT",
+     "domain": "audio",
+     "signal": "SUN OUT — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus ? (direction stated)",
+     "node": "U19_O68_718_SUN_OUT",
+     "point": "Router/3235A0099/718_SUN_OUT",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/718_SUN_OUT",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 635.0
+     }
+    },
+    {
+     "pin": "U19:O69",
+     "id": "O69",
+     "side": "output",
+     "index": 69,
+     "terminal": "721 Right / Even",
+     "domain": "audio",
+     "signal": "Right / Even — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB2 (direction stated)",
+     "node": "U19_O69_721_Right_Even",
+     "point": "Router/3235A0099/721_Right_Even",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/721_Right_Even",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 624.0
+     }
+    },
+    {
+     "pin": "U19:O70",
+     "id": "O70",
+     "side": "output",
+     "index": 70,
+     "terminal": "722 Right / Even",
+     "domain": "audio",
+     "signal": "Right / Even — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB2 (direction stated)",
+     "node": "U19_O70_722_Right_Even",
+     "point": "Router/3235A0099/722_Right_Even",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/722_Right_Even",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 613.0
+     }
+    },
+    {
+     "pin": "U19:O71",
+     "id": "O71",
+     "side": "output",
+     "index": 71,
+     "terminal": "723 Right / Even",
+     "domain": "audio",
+     "signal": "Right / Even — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB2 (direction stated)",
+     "node": "U19_O71_723_Right_Even",
+     "point": "Router/3235A0099/723_Right_Even",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/723_Right_Even",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 602.0
+     }
+    },
+    {
+     "pin": "U19:O72",
+     "id": "O72",
+     "side": "output",
+     "index": 72,
+     "terminal": "724 Right / Even",
+     "domain": "audio",
+     "signal": "Right / Even — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB2 (direction stated)",
+     "node": "U19_O72_724_Right_Even",
+     "point": "Router/3235A0099/724_Right_Even",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/724_Right_Even",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 591.0
+     }
+    },
+    {
+     "pin": "U19:O73",
+     "id": "O73",
+     "side": "output",
+     "index": 73,
+     "terminal": "725 Right / Even",
+     "domain": "audio",
+     "signal": "Right / Even — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB2 (direction stated)",
+     "node": "U19_O73_725_Right_Even",
+     "point": "Router/3235A0099/725_Right_Even",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/725_Right_Even",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 580.0
+     }
+    },
+    {
+     "pin": "U19:O74",
+     "id": "O74",
+     "side": "output",
+     "index": 74,
+     "terminal": "726 Right / Even",
+     "domain": "audio",
+     "signal": "Right / Even — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus AB2 (direction stated)",
+     "node": "U19_O74_726_Right_Even",
+     "point": "Router/3235A0099/726_Right_Even",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/726_Right_Even",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 569.0
+     }
+    },
+    {
+     "pin": "U19:O75",
+     "id": "O75",
+     "side": "output",
+     "index": 75,
+     "terminal": "727 SKY OUT",
+     "domain": "audio",
+     "signal": "SKY OUT — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus ? (direction stated)",
+     "node": "U19_O75_727_SKY_OUT",
+     "point": "Router/3235A0099/727_SKY_OUT",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/727_SKY_OUT",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 558.0
+     }
+    },
+    {
+     "pin": "U19:O76",
+     "id": "O76",
+     "side": "output",
+     "index": 76,
+     "terminal": "738 EARTH OUT",
+     "domain": "audio",
+     "signal": "EARTH OUT — EDAC 2 — snake, send ch 1–12 and return ch 13–24, bus ? (direction stated)",
+     "node": "U19_O76_738_EARTH_OUT",
+     "point": "Router/3235A0099/738_EARTH_OUT",
+     "topic": "APK.audio/System/CapturePoints/Router/3235A0099/738_EARTH_OUT",
+     "status": "declared",
+     "sheet": {
+      "dx": 307.4,
+      "dy": 547.0
      }
     },
     {
