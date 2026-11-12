@@ -70,6 +70,11 @@ class Model(unittest.TestCase):
         for i in v["instances"]:
             self.assertIn("'%s'" % i["occurrence"]["globalId"], text, f"{i['id']} is an occurrence of the project model")
         self.assertEqual(bench_ifc.unmapped(self.p.ifc_doc("stadium")), [], "every project field has an IFC home")
+        # an unmatched row is a USERDEFINED proxy, so it needs an ObjectType: its make + model (ROAD-3705)
+        mystery = next(l for l in text.splitlines() if "'%s'" % by["D3"]["occurrence"]["globalId"] in l)
+        self.assertRegex(mystery, r"^#\d+=IFCBUILDINGELEMENTPROXY\(.*'Mystery box'.*'Nobody X-1'.*\.USERDEFINED\.\);$")
+        back = {i["ref"]: i for i in bench_ifc.bench_from_ifc(text)["instances"]}
+        self.assertEqual((back["D3"].get("make"), back["D3"].get("model")), ("Nobody", "X-1"), "make + model round-trip")
         csv = self.p.import_devices("club", {"csv": "make,model,name,location\nAcme,Mixer 8,Desk,Booth\n"})
         self.assertEqual(csv["instances"][0]["part"], "acme/mixer-8")
         with self.assertRaises(PermissionError):

@@ -201,7 +201,8 @@ class Projects:
                 return None
             insts = []
             for r in rows:
-                inst = {"ref": r["id"], "name": r.get("name") or r["id"], "part": r.get("part"), "make": r.get("make") or None}
+                inst = {"ref": r["id"], "name": r.get("name") or r["id"], "part": r.get("part"), "make": r.get("make") or None,
+                        "model": r.get("model") or None}
                 if r.get("location"):
                     inst["group"] = r["location"]
                 insts.append({k: v for k, v in inst.items() if v is not None})

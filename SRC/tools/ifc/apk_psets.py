@@ -102,6 +102,7 @@ APK = {
         ("Part", "P_SINGLEVALUE", "IfcIdentifier", "The BIM part <maker>/<model> the bench instance is (its type's APK_Part.PartId)."),
         ("Kind", "P_SINGLEVALUE", "IfcLabel", "device | assumed | shelf: discovered, drawn from what the bench implies, or a spare owned but not on the bench (IfcGroup 'Shelf', not in the room)."),
         ("Make", "P_SINGLEVALUE", "IfcLabel", "The maker word the bench sheet used."),
+        ("Model", "P_SINGLEVALUE", "IfcLabel", "The model word the bench sheet or a project's import row used (with Make, an unmatched device's ObjectType)."),
         ("Brand", "P_SINGLEVALUE", "IfcLabel", "The brand the bench sheet shows."),
         ("Icon", "P_SINGLEVALUE", "IfcLabel", "The glyph the bench sheet draws."),
         ("NoLive", "P_SINGLEVALUE", "IfcText", "Why the instance has no live state to join."),

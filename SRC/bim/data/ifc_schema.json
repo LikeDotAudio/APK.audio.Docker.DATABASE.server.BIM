@@ -237,6 +237,10 @@
      "P_SINGLEVALUE",
      "IfcLabel"
     ],
+    "Model": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
     "NoLive": [
      "P_SINGLEVALUE",
      "IfcText"
@@ -1722,11 +1726,19 @@
      "P_SINGLEVALUE",
      "IfcInteger"
     ],
+    "PortConnectors": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
     "PortLabels": [
      "P_SINGLEVALUE",
      "IfcText"
     ],
     "Portals": [
+     "P_SINGLEVALUE",
+     "IfcText"
+    ],
+    "Ports": [
      "P_SINGLEVALUE",
      "IfcText"
     ],
@@ -2301,6 +2313,10 @@
     "Layer": [
      "P_SINGLEVALUE",
      "IfcIdentifier"
+    ],
+    "Net": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
     ],
     "Reversed": [
      "P_SINGLEVALUE",

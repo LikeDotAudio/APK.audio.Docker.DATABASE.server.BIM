@@ -14,7 +14,7 @@ an IFC home, and tests/test_bench_ifc.py holds bench_from_ifc(build(doc)) == doc
     each instance   an OCCURRENCE of its type's occurrence class (IfcRelDefinesByType), contained in the
                     space; Tag = ref, Name = name, Description = about; Pset_ManufacturerOccurrence.SerialNumber;
                     APK_Identity (IdentityKey, MacAddress, AnnouncedIds = its NMOS / Cast uuid, UsbSerial,
-                    UsbById, IdentityRead, IdentityAliases) — never an IP; APK_BenchInstance (Part, Kind, Make,
+                    UsbById, IdentityRead, IdentityAliases) — never an IP; APK_BenchInstance (Part, Kind, Make, Model,
                     Brand, Icon, NoLive, SameBoxAs, Declared). Its ObjectPlacement stays the room's (none yet)
     its sheet seat  an IfcAnnotation 'SheetSeat' (simulation-bench-5) in the 'Annotation' / 'Plan' / GRAPH_VIEW
                     subcontext: placed at (x, y, 0) mm relative to the space (not contained: the space holds
@@ -120,7 +120,7 @@ PROXY = "IfcBuildingElementProxy"
 SHEET = "Bench"   # the sheet an instance's `sheet` seats it on (APK_SheetSeat.Sheet)
 
 # where each bench field lives (anything else is reported by unmapped() and fails the round-trip test)
-INSTANCE_KEYS = {"ref", "name", "part", "group", "kind", "identity", "make", "brand", "icon", "about",
+INSTANCE_KEYS = {"ref", "name", "part", "group", "kind", "identity", "make", "model", "brand", "icon", "about",
                  "no_live", "same_box_as", "declared", "sheet", "terminals", "mount", "seats"}
 SEAT_KEYS = {"drawing", "sheet", "placement", "at"}   # instance.seats[]: its drawing sheets (ROAD-3690)
 MOUNT_KEYS = {"in", "ru", "face"}   # instance.mount: the rack it is in, its lowest U, its rail face
@@ -203,6 +203,15 @@ def is_ip(text):
 def _mac(text):
     hexes = re.sub(r"[^0-9a-f]", "", str(text or "").lower())
     return ":".join(hexes[i:i + 2] for i in range(0, len(hexes), 2)) if len(hexes) in (12, 16) else None
+
+
+def untyped_object_type(inst):
+    """The ObjectType of an occurrence with no type (USERDEFINED needs one, IFC rule): the part id it
+    names, else the make + model the bench / import row gave (an unmatched device, ROAD-3705), else its name."""
+    if inst.get("part"):
+        return str(inst["part"])
+    words = " ".join(str(inst[k]).strip() for k in ("make", "model") if str(inst.get(k) or "").strip())
+    return words or str(inst.get("name") or inst.get("ref") or "Unmatched device")
 
 
 def unmapped(doc):
@@ -553,7 +562,8 @@ class _Model:
         placement = self.rack_place(ref) if ref in self.racks else self.mounted_place(inst, rack) if rack else None
         occ = self.element(entity, gid(), inst.get("name"), inst.get("about"), ref, type_ref,
                            predefined="USERDEFINED" if not type_ref else None,
-                           object_type=pid if not type_ref else None, placement=placement, contained=not rack)
+                           object_type=untyped_object_type(inst) if not type_ref else None,
+                           placement=placement, contained=not rack)
         self.occ[ref] = occ
         if ref in self.racks:
             self.frame(ref, inst)
@@ -580,7 +590,7 @@ class _Model:
                               ("IdentityAliases", self.aliases(rec)),
                               ("Protocol", (rec or {}).get("protocol")), ("Firmware", (rec or {}).get("firmware"))]),
             ("APK_BenchInstance", [("Part", pid), ("Kind", inst.get("kind")), ("Make", inst.get("make")),
-                                   ("Brand", inst.get("brand")), ("Icon", inst.get("icon")), ("NoLive", inst.get("no_live")),
+                                   ("Model", inst.get("model")), ("Brand", inst.get("brand")), ("Icon", inst.get("icon")), ("NoLive", inst.get("no_live")),
                                    ("SameBoxAs", inst.get("same_box_as")), ("Declared", inst.get("declared"))]),
         ])
         self.seat(occ, ref, sheet)
@@ -1278,7 +1288,7 @@ def bench_from_ifc(text):
                                          "h": bi.get("SheetHeight")})
         inst = drop_none({"ref": ref, "name": e.args[2], "part": bi.get("Part"), "group": group_of.get(i),
                           "kind": bi.get("Kind"), "identity": identity or None, "make": bi.get("Make"),
-                          "brand": bi.get("Brand"), "icon": bi.get("Icon"), "about": e.args[3],
+                          "model": bi.get("Model"), "brand": bi.get("Brand"), "icon": bi.get("Icon"), "about": e.args[3],
                           "no_live": bi.get("NoLive"), "same_box_as": bi.get("SameBoxAs"), "declared": bi.get("Declared"),
                           "sheet": sheet or None, "seats": drawing_seats_of(i)})
         terms = []
