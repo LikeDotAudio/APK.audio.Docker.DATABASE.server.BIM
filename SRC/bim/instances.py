@@ -52,6 +52,7 @@ HEX_ID = re.compile(r"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])")
 ANY_IP = re.compile(r"\d{1,3}(\.\d{1,3}){3}")
 UNNAMED = {"unknown", "none", "null", "na", "", "generic", "device"}
 IP_LIKE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
+FIRMWARE_WORD = re.compile(r"^[vV]?\d+(?:[._-]\w+)*$")   # "3.02.03", "v1.2", "20231101": a version, not a word
 VISA_FAMILY = {"dmm", "oscilloscope", "generator", "lcr", "load", "power", "spectrum", "router", "testset",
                "counter", "analyzer", "distortion", "source", "meter"}
 
@@ -251,6 +252,49 @@ class Instances:
             return rec
         return None
 
+    @staticmethod
+    def _physical(part):
+        """A part that is a box: never one the library itself says has no hardware (a Cast speaker
+        group, ext.virtual.hardware false) — a hosted group never names a roster row (ROAD-3726)."""
+        return ((part.get("ext") or {}).get("virtual") or {}).get("hardware") is not False
+
+    def _parts_of_model(self, model):
+        want = _key(model)
+        if not want:
+            return []
+        return [p for p in self.library.parts.values() if self._physical(p)
+                and want in {_key(m) for m in [p.get("model")] + list(p.get("model_aka") or [])}]
+
+    def part_of_presented(self, row):
+        """The library part an unnamed roster row's own model string is (ROAD-3737) — and the firmware
+        that string carries. The engine files a box it cannot *IDN? (an SNMP sysDescr, an mDNS md) with
+        `identity: null` and `models: ["TEG-240WS 3.02.03"]`: the model is the first word, the rest its
+        firmware. Tried in turn on each string: the whole string; the string with its maker's name in
+        front taken off ("Brother HL-L2405W"); the first word, only when every word after it is a
+        version ("3.02.03" — never "Chromecast Audio" to "Chromecast"). The maker the row's vendor (its
+        OUI) names narrows the hits; with no such maker, only a model one part alone has is taken.
+        Matches existing parts only — a free-form string never makes a stub."""
+        idx = self._maker_index()
+        vendor = str(row.get("vendor") or "")
+        vmaker = (idx.get(_key(vendor)) or idx.get(_key(vendor.split()[0]))) if vendor.split() else None
+        for text in row.get("models") or []:
+            words = str(text or "").split()
+            if not words or _key(" ".join(words)) in UNNAMED:
+                continue
+            tries = [(" ".join(words), None, vmaker)]
+            lead = idx.get(_key(words[0]))
+            if lead and len(words) > 1:
+                tries.append((" ".join(words[1:]), None, lead))
+            if len(words) > 1 and all(FIRMWARE_WORD.match(w) for w in words[1:]):
+                tries.append((words[0], " ".join(words[1:]), vmaker))
+            for model, firmware, maker in tries:
+                hits = self._parts_of_model(model)
+                mine = [p for p in hits if maker and p.get("maker") == maker]
+                pick = mine or (hits if not maker and len(hits) == 1 else [])
+                if pick:
+                    return sorted(pick, key=lambda p: (p.get("stage") != "declared", p["id"]))[0], firmware
+        return None, None
+
     def _remember_unnamed(self, row, now, seen):
         key = engine_key(row)
         if not key:
@@ -271,6 +315,16 @@ class Instances:
             "address": row.get("address"),   # where it was last — not who it is
             "last_seen": max(last, rec.get("last_seen") or 0),
         })
+        part, firmware = self.part_of_presented(row)
+        if part:   # named by its own model string: an instance of that part, still keyed by its MAC
+            rec.pop("unidentified", None)
+            name = rec.get("name")
+            rec.update({"part": part["id"], "make": part.get("manufacturer"), "model": part.get("model"),
+                        "firmware": firmware, "matched_by": "model",
+                        "name": name if name and not IP_LIKE.match(name) else f"{part.get('manufacturer')} {part.get('model')}"})
+        elif rec.get("matched_by") == "model":   # its part left the library: unnamed again
+            for k in ("part", "make", "model", "firmware", "matched_by"):
+                rec.pop(k, None)
         if online:
             rec["died_at"] = None
         elif not rec.get("died_at"):

@@ -84,6 +84,39 @@ class InstanceMemory(unittest.TestCase):
         self.assertEqual([r["key"] for r in rows], ["mac:54:60:09:d1:52:ee"])
         self.assertEqual(rows[0]["ids"], ["1c83723c-b497-af18-1e22-f159052ab753"])
 
+    def test_an_unnamed_row_is_named_by_its_own_model_string(self):
+        # ROAD-3737: the switch the engine cannot *IDN? — identity null, its model string from SNMP
+        self.lib.save({"id": "trendnet/teg-240ws", "maker": "trendnet", "manufacturer": "Trendnet",
+                       "model": "TEG-240WS", "category": "Network", "class": "Switch"})
+        self.lib.save({"id": "google/chromecast", "maker": "google", "manufacturer": "Google", "model": "Chromecast"})
+        self.lib.save({"id": "google/google-cast-group", "maker": "google", "manufacturer": "Google",
+                       "model": "Google Cast Group", "ext": {"virtual": {"hardware": False}}})
+        teg = {"key": "mac:00:14:d1:1e:a0:5f", "mac": "00:14:d1:1e:a0:5f", "address": "44.44.44.156",
+               "vendor": "TRENDnet, Inc.", "name": "44.44.44.156", "identity": None, "models": ["TEG-240WS 3.02.03"],
+               "is_online": True}
+        audio = {"key": "mac:54:60:09:d1:52:ee", "mac": "54:60:09:d1:52:ee", "vendor": "Google, Inc.",
+                 "name": "Chromecast-Audio-1c83", "identity": None, "models": ["Chromecast Audio"]}
+        hosting = {"key": "mac:54:60:09:e5:07:ce", "mac": "54:60:09:e5:07:ce", "vendor": "Google, Inc.",
+                   "name": "Chromecast-Audio-5587", "identity": None, "models": ["Google Cast Group"]}
+        ROSTER[:] = [teg, audio, hosting]
+        self.reg.poll()
+        items = {r["key"]: r for r in self.reg.listing()["items"]}
+        self.assertEqual(list(items), ["mac:00:14:d1:1e:a0:5f"])
+        sw = items["mac:00:14:d1:1e:a0:5f"]
+        self.assertEqual(sw["part"]["id"], "trendnet/teg-240ws")
+        self.assertEqual((sw["model"], sw["firmware"], sw["name"]), ("TEG-240WS", "3.02.03", "Trendnet TEG-240WS"))
+        self.assertNotIn("unidentified", sw)
+        rest = {r["key"]: r for r in self.reg.listing(unidentified=True)["items"]}
+        self.assertTrue(rest["mac:54:60:09:d1:52:ee"]["unidentified"])   # "Audio" is no version: never a Chromecast
+        self.assertTrue(rest["mac:54:60:09:e5:07:ce"]["unidentified"])   # a hosted virtual group never names a box
+        self.assertIsNone(self.lib.get("google/chromecast-audio"))       # a free-form string makes no stub
+        # a maker's name in front of the model, and the part leaving the library: unnamed again
+        self.assertEqual(self.reg.part_of_presented({"models": ["Trendnet TEG-240WS"]})[0]["id"], "trendnet/teg-240ws")
+        self.lib.delete("trendnet/teg-240ws")
+        self.reg.poll()
+        self.assertEqual(self.reg.listing()["items"], [])
+        self.assertNotIn("part", self.reg.records["mac:00:14:d1:1e:a0:5f"])
+
     def test_a_presented_instruments_panel_keeps_its_box_online(self):
         class Panels:
             shown = []
