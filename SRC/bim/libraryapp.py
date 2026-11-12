@@ -57,7 +57,8 @@ but also completely stand alone". So the container serves, on APK_BIM_LIBRARY_PO
 Every part a search, a block or a pick returns carries `ref` {part, url, rev} — the BIM
 reference whatever is placed from it keeps (ROAD-3575, part.ref; GlobalId joins it with ROAD-3579).
 
-NOTHING ELSE, and no write of any kind: PUT, POST and DELETE answer 405 here. The
+NOTHING ELSE, and no write of any kind: PUT, POST and DELETE answer 405 here (a log line over
+the socket is said on the bus, never stored). The
 library is edited through BIM's own 8150, which stays unpublished behind the gateway
 and its bench credential.
 
@@ -66,6 +67,12 @@ THE SOCKET speaks JSON text frames:
     up    {"type": "search", "id": n, "q", "category", "maker", "stage", "page", "per",
            "filters": {facet: [..]}, "exclude": {facet: [..]}, "physical": bool}
           {"type": "tree"}
+          {"type": "log", "level", "message", "code"?, "subject"?, "detail"?}   THE PAGE'S VOICE (ROAD-3738):
+          a toast it shows, said as one contracts LogLine on APK.audio/System/Log/bim-library/<level>
+          through the BIM server's own bus client — no /mqtt, no port of its own, and the page names
+          neither the topic nor the source (this server does). Not retained, at most LOG_BURST lines
+          in LOG_WINDOW seconds a socket; answered {"type": "logged", "id", "said"} when it carries an id.
+          It writes nothing to the library: the app stays read-only.
     down  {"type": "results", "id": n, ...the same body as GET /search}
           {"type": "tree", ...the same body as GET /tree}
           {"type": "changed", "ids": [...]}      a part was added, edited, re-staged or removed
@@ -86,6 +93,7 @@ import socket
 import struct
 import threading
 import time
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -219,6 +227,34 @@ def tree_body(lib):
 # ---------------------------------------------------------------- the socket
 
 
+# THE PAGE'S VOICE (ROAD-3738): contracts/src/report.ts logLine, mirrored — the same LogLine the
+# OS shell and apk-softapp.js publish, from a fixed source so UTILITY.Log files it under the library.
+LOG_SOURCE = "bim-library"
+LOG_LEVELS = ("trace", "debug", "info", "warn", "error")   # contracts topics/grammar.ts LOG_LEVELS
+LOG_MESSAGE_MAX, LOG_DETAIL_MAX = 500, 2000                # report.ts LOG_MESSAGE_MAX / REPORT_DETAIL_MAX
+LOG_BURST, LOG_WINDOW = 20, 60.0                           # a socket says at most 20 lines a minute
+
+
+def _clip(text, most):
+    text = str(text)
+    return text if len(text) <= most else text[:most - 1] + "…"
+
+
+def log_line(level, message, code=None, subject=None, detail=None, now=None):
+    """(topic, payload) of one LogLine (schemaVersion 1) the library page says — None for a level the
+    contracts do not have. The source is this app's, whatever the page sent."""
+    if level not in LOG_LEVELS:
+        return None
+    stamp = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc)
+    ts = stamp.isoformat(timespec="milliseconds").replace("+00:00", "Z")   # report.ts isoNow: ISO-8601 UTC, Z
+    line = {"schemaVersion": 1, "ts": ts, "source": LOG_SOURCE, "level": level,
+            "message": _clip(message or code or "(empty)", LOG_MESSAGE_MAX)}
+    for key, value, most in (("code", code, 120), ("subject", subject, 200), ("detail", detail, LOG_DETAIL_MAX)):
+        if isinstance(value, str) and value.strip():
+            line[key] = _clip(value.strip(), most)
+    return f"APK.audio/System/Log/{LOG_SOURCE}/{level}", json.dumps(line, ensure_ascii=False)
+
+
 def ws_accept(key):
     return base64.b64encode(hashlib.sha1((key + WS_GUID).encode()).digest()).decode()
 
@@ -276,6 +312,21 @@ class Connection:
         except OSError:
             self.alive = False
             return False
+
+    def log(self, msg, say):
+        """A {"type": "log"} from the page: said at once (never queued behind a search, never replacing
+        one), within the socket's burst; → whether the bus took it."""
+        now = time.time()
+        self.said = [t for t in getattr(self, "said", []) if now - t < LOG_WINDOW]
+        made = log_line(msg.get("level"), msg.get("message"), msg.get("code"), msg.get("subject"), msg.get("detail"), now)
+        ok = bool(made and say and len(self.said) < LOG_BURST)
+        if ok:
+            self.said.append(now)
+            ok = bool(say(*made))
+        if msg.get("id") is not None:
+            self.send({"type": "logged", "id": msg.get("id"), "said": ok,
+                       **({} if made else {"error": f"level is one of {', '.join(LOG_LEVELS)}"})})
+        return ok
 
     def offer(self, msg):
         with self.wait:
@@ -362,6 +413,7 @@ class LibraryHandler(BaseHTTPRequestHandler):
     hub = None
     projects = None        # bim/projects.py (ROAD-3577): its reads here, its writes on 8150
     collection = None      # 🃏 what the bench owns (collection.py, ROAD-3574): read here, written only on 8150
+    say = None             # the BIM server's bus client: the page's LogLines (ROAD-3738); None = no bus
     server_version = "APK-BIM-Library/1"
     protocol_version = "HTTP/1.1"
 
@@ -448,7 +500,8 @@ class LibraryHandler(BaseHTTPRequestHandler):
             return self._error(404, "no such app file")
         lib.maybe_reload()
         if path == "/api/bim/health":
-            return self._send(200, {"ok": True, "parts": len(lib.parts), "app": "library", "socket": "/library/ws"})
+            return self._send(200, {"ok": True, "parts": len(lib.parts), "app": "library", "socket": "/library/ws",
+                                    "log": f"APK.audio/System/Log/{LOG_SOURCE}/<level>" if self.say else None})
         if path == "/api/bim/tree":
             return self._send(200, tree_body(lib))
         if path == "/api/bim/connectors":
@@ -503,7 +556,7 @@ class LibraryHandler(BaseHTTPRequestHandler):
             self.hub.add(conn)
         worker = threading.Thread(target=conn.work, daemon=True)
         worker.start()
-        conn.send({"type": "hello", "parts": len(self.library.parts), "read_only": True})
+        conn.send({"type": "hello", "parts": len(self.library.parts), "read_only": True, "log": bool(self.say)})
         try:
             while conn.alive:
                 op, data = ws_read(self.rfile)
@@ -520,7 +573,9 @@ class LibraryHandler(BaseHTTPRequestHandler):
                 except ValueError:
                     conn.send({"type": "error", "error": "a message is one JSON object"})
                     continue
-                if isinstance(msg, dict):
+                if isinstance(msg, dict) and msg.get("type") == "log":
+                    conn.log(msg, self.say)
+                elif isinstance(msg, dict):
                     conn.offer(msg)
         except (OSError, socket.timeout):
             pass
@@ -532,10 +587,12 @@ class LibraryHandler(BaseHTTPRequestHandler):
                 self.hub.drop(conn)
 
 
-def serve(library, port, host="0.0.0.0", every=2.0, collection=None, projects=None):
-    """Start the app on its own port; → (server, hub). Threads are daemons."""
+def serve(library, port, host="0.0.0.0", every=2.0, collection=None, projects=None, say=None):
+    """Start the app on its own port; → (server, hub). Threads are daemons. `say(topic, payload)` is the
+    BIM server's bus client (panels.BusPanels.publish): the page's LogLines go out through it."""
     hub = Hub(library, every, collection)
-    handler = type("BoundLibraryHandler", (LibraryHandler,), {"library": library, "hub": hub, "collection": collection, "projects": projects})
+    handler = type("BoundLibraryHandler", (LibraryHandler,), {"library": library, "hub": hub, "collection": collection,
+                                                               "projects": projects, "say": staticmethod(say) if say else None})
     if projects:   # every placement / import is pushed to open sockets as {"type": "projects", ...}
         projects.listeners.append(hub.broadcast)
     httpd = ThreadingHTTPServer((host, port), handler)

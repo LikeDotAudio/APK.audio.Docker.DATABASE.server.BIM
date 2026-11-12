@@ -87,6 +87,11 @@
         connect();
         return {
             get open() { return open; },
+            /* THE PAGE'S VOICE (ROAD-3738): one LogLine, said by BIM on System/Log/bim-library/<level> */
+            log(line) {
+                if (!open) return false;
+                try { ws.send(JSON.stringify(Object.assign({ type: 'log' }, line))); return true; } catch (err) { return false; }
+            },
             tree() {
                 return new Promise((resolve, reject) => { waiting.set('tree', { resolve, reject }); ws.send(JSON.stringify({ type: 'tree' })); });
             },
@@ -339,6 +344,16 @@
                 return rows.map((row) => row.map(cell).join(',')).join('\n') + '\n';
             },
             get kind() { return viaApi ? (sock && sock.open ? 'socket' : 'api') : 'snapshot'; },
+            /* say a line where the system log hears it (ROAD-3738): over this app's own socket (the BIM
+               server says it on the bus — :8160 has no /mqtt), else through the OS's bus when the page
+               runs inside it (apk-softapp.js), else nowhere — the toast still shows. → where it went */
+            log(level, message, o) {
+                const line = Object.assign({ level, message: String(message || '') }, o || {});
+                if (sock && sock.log(line)) return 'socket';
+                const S = typeof window !== 'undefined' && window.APKSoftapp;
+                if (S && typeof S.log === 'function' && S.log(level, line.message, Object.assign({ source: 'bim-library' }, o || {}))) return 'bus';
+                return null;
+            },
             /* the closed connector vocabulary (contracts/ifc/connectors.json): BIM's /connectors,
                or the snapshot's copy (ROAD-3587) */
             async connectors() {

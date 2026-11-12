@@ -172,10 +172,10 @@
                     const res = await fetch(`${opts.api}/collection/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
                                                                             body: JSON.stringify({ shelf: n }), credentials: 'same-origin' });
                     const body = await res.json().catch(() => ({}));
-                    if (!res.ok) { note(res.status === 401 || res.status === 403 ? 'counting a spare is a write: it wants the bench credential' : `not counted: ${body.error || `HTTP ${res.status}`}`); return; }
+                    if (!res.ok) { note(res.status === 401 || res.status === 403 ? 'counting a spare is a write: it wants the bench credential' : `not counted: ${body.error || `HTTP ${res.status}`}`, 'warn'); return; }
                     note(`${id}: ${body.owned} owned (bench ${body.bench} · shelf ${body.shelf})`);
                     if (browser.source !== 'socket') browser.lens({});   // the socket's push redraws it otherwise
-                } catch (err) { note(`not counted (${err.message})`); }
+                } catch (err) { note(`not counted (${err.message})`, 'warn'); }
             },
         };
         /* may this page write the shelf? BIM's 8150 answers /health as itself; the app's 8160 as `app: library` */
@@ -191,7 +191,11 @@
         toast.className = 'abl-toast';
         doc.body.appendChild(toast);
         let toastTimer = 0;
-        function note(text) {
+        /* a toast is also a LogLine (ROAD-3738): UTILITY.Log hears what this page told its user */
+        function note(text, level) {
+            if (browser.data && typeof browser.data.log === 'function') {
+                try { browser.data.log(level || 'info', text, { subject: lens ? `lens:${lens}` : undefined }); } catch (err) { /* the toast stands */ }
+            }
             toast.textContent = text;
             toast.classList.add('is-on');
             clearTimeout(toastTimer);
@@ -216,7 +220,7 @@
                 for (const v of Object.values(ctx.viz || {})) if (v && v.select) v.select([id]);
                 partPane.classList.add('is-over');
                 partPane.hidden = false;
-            } catch (err) { note(`could not open ${id} (${err.message})`); }
+            } catch (err) { note(`could not open ${id} (${err.message})`, 'warn'); }
         }
         const closer = doc.createElement('button');
         closer.type = 'button';

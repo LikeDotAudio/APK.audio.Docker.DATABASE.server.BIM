@@ -101,3 +101,24 @@ test('the snapshot leaves out what physical and exclude name, from the page and 
     assert.deepStrictEqual(Array.from(L.excludedOf({ physical: true, exclude: { category: ['Audio'] } }, scoped['tree.json']).category).sort(),
                            ['Audio', 'Concepts']);
 });
+
+test('a toast is said up the library socket, else through the OS bus, else nowhere (ROAD-3738)', async () => {
+    const sent = [];
+    class FakeSocket {
+        constructor() { setTimeout(() => this.onopen && this.onopen(), 0); }
+        send(text) { sent.push(JSON.parse(text)); }
+    }
+    globalThis.WebSocket = FakeSocket;
+    const data = L.source({ api: '/api/bim', socket: 'ws://x/library/ws' });
+    assert.strictEqual(data.log('warn', 'not counted'), null);   // the socket not open yet, no OS bus: not said
+    await new Promise((r) => setTimeout(r, 5));
+    assert.strictEqual(data.log('warn', 'not counted: HTTP 401', { subject: 'lens:collection' }), 'socket');
+    assert.deepStrictEqual(sent, [{ type: 'log', level: 'warn', message: 'not counted: HTTP 401', subject: 'lens:collection' }]);
+    delete globalThis.WebSocket;
+    const heard = [];
+    globalThis.window = { APKSoftapp: { log: (level, message, o) => (heard.push([level, message, o.source]), { topic: 't' }) } };
+    assert.strictEqual(L.source({ api: '/api/bim' }).log('info', 'hi'), 'bus');
+    assert.deepStrictEqual(heard, [['info', 'hi', 'bim-library']]);
+    delete globalThis.window;
+    assert.strictEqual(L.source({ snapshot: '/snap/' }).log('info', 'hi'), null);
+});

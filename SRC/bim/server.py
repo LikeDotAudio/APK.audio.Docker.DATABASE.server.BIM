@@ -586,7 +586,8 @@ def main(argv=None):
     # THE LIBRARY APP on its own port (ROAD-3570): read-only page + API + socket. 0 switches it off.
     app_port = int(os.environ.get("APK_BIM_LIBRARY_PORT", "8160") or 0)
     if app_port:
-        libraryapp.serve(Handler.library, app_port, args.host, projects=Handler.projects, collection=Handler.collection)
+        libraryapp.serve(Handler.library, app_port, args.host, projects=Handler.projects, collection=Handler.collection,
+                         say=Handler.panels.publish if Handler.panels else None)   # the page's LogLines (ROAD-3738)
         print(f"BIM library app on :{app_port}/library (read-only)", flush=True)
     print(f"BIM library: {len(Handler.library.parts)} parts from {args.library} on :{args.port}", flush=True)
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()

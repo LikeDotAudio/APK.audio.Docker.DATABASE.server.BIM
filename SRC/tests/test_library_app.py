@@ -206,6 +206,46 @@ class LibraryApp(unittest.TestCase):
         self.assertEqual(ws2.recv("results")["parts"][0]["model"], "Mixer 8")
         ws2.close()
 
+    def test_a_toast_is_said_as_a_logline_through_the_servers_bus(self):
+        # ROAD-3738: the page on :8160 has no /mqtt; it says its toast up the socket, BIM says it on the bus
+        heard = []
+        httpd, _hub = A.serve(self.lib, 0, "127.0.0.1", every=0.2, say=lambda topic, payload: heard.append((topic, payload)) or True)
+        try:
+            port = httpd.server_address[1]
+            health = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/bim/health", timeout=5).read())
+            self.assertEqual(health["log"], "APK.audio/System/Log/bim-library/<level>")
+            ws = WS(port)
+            self.assertTrue(ws.recv("hello")["log"])
+            ws.send({"type": "search", "id": 1, "q": "k-0"})     # a query waiting is not replaced by a line
+            ws.send({"type": "log", "id": 7, "level": "warn", "message": "not counted: HTTP 401",
+                     "subject": "lens:collection", "source": "spoofed", "topic": "APK.audio/elsewhere"})
+            got = {m["type"]: m for m in (ws.recv(), ws.recv())}   # either may come first
+            self.assertTrue(got["logged"]["said"])
+            self.assertEqual(got["results"]["id"], 1)
+            topic, payload = heard[0]
+            line = json.loads(payload)
+            self.assertEqual(topic, "APK.audio/System/Log/bim-library/warn")   # the server names topic and source
+            self.assertEqual((line["schemaVersion"], line["source"], line["level"], line["message"], line["subject"]),
+                             (1, "bim-library", "warn", "not counted: HTTP 401", "lens:collection"))
+            self.assertRegex(line["ts"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")
+            ws.send({"type": "log", "id": 8, "level": "shout", "message": "x"})
+            self.assertEqual(ws.recv("logged")["said"], False)
+            for i in range(A.LOG_BURST + 5):                      # a chatty page is held to its burst
+                ws.send({"type": "log", "level": "info", "message": f"n{i}"})
+            ws.send({"type": "log", "id": 9, "level": "info", "message": "last"})
+            self.assertEqual(ws.recv("logged")["said"], False)
+            self.assertEqual(len(heard), A.LOG_BURST)
+            ws.close()
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+        # no bus (this suite's own app): the line is not said, and the page is told so
+        ws = WS(self.port)
+        self.assertFalse(ws.recv("hello")["log"])
+        ws.send({"type": "log", "id": 1, "level": "info", "message": "x"})
+        self.assertFalse(ws.recv("logged")["said"])
+        ws.close()
+
     def test_a_newer_query_supersedes_one_still_waiting(self):
         conn = A.Connection(None, self.lib)
         conn.offer({"type": "search", "id": 1})

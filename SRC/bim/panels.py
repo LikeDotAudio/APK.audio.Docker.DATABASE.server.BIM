@@ -44,6 +44,7 @@ class BusPanels:
         self.by_key = {}
         self.connected = False
         self.error = None
+        self.client = None
 
     # ---- the bus ---------------------------------------------------------------
     def start(self):
@@ -75,7 +76,18 @@ class BusPanels:
         except Exception as exc:  # noqa: BLE001
             self.error = str(exc)[:200]
             return False
+        self.client = client
         return True
+
+    def publish(self, topic, payload, retain=False):
+        """Say one message on the bus this client is already on (the library page's LogLines,
+        libraryapp.py, ROAD-3738) — False when there is no bus to say it on."""
+        if not (self.client and self.connected):
+            return False
+        try:
+            return self.client.publish(topic, payload, qos=0, retain=retain).rc == 0
+        except Exception:  # noqa: BLE001 — a line not said is never an error of the page that said it
+            return False
 
     def feed(self, topic, payload):
         """One retained panel: keep its identity; an empty payload is the device leaving."""
