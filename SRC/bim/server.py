@@ -92,6 +92,9 @@ the path whole); the same routes answer without the prefix for a hand run.
   PUT    /api/bim/projects/<id>                  import a device list {name, devices: [{make, model, name, location}]} | {name, csv}
   PUT    /api/bim/projects/<id>/assignments/<i>  {drawing, sheet, placement?}: placed (409 when on another drawing)
   DELETE /api/bim/projects/<id>/assignments/<i>[?drawing=]   freed; each change pushed over the 8160 socket
+  GET|PUT|DELETE /api/bim/projects/<id>/instances/<i>/ports   ONE instance's own ports {ports, port_connectors}
+                                                 — a connector dropped on it in the CAD, never its part type
+                                                 (bim/instance_ports.py, ROAD-3688; writes on 8150)
 
   GET    /api/bim/ui/<file>                      the library app's own files (ui/); the picker every page loads is
                                                  /library/picker.js (APKLibrary.pick → [{bim, ref}], liveDevices …)
@@ -115,7 +118,7 @@ import threading
 from . import ifc, part as P, render
 from .bench import Bench
 from .collection import Collection
-from . import libraryapp, projects
+from . import instance_ports, libraryapp, projects
 from .instances import Instances
 from .panels import BusPanels, _key as fold
 from .store import Library
@@ -246,6 +249,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"source": None, "source_ok": None, "total": 0, "items": []})
             states = tuple(v for raw in qs.get("state", ["online,graveyard"]) for v in raw.split(",") if v)
             return self._send(200, self.instances.listing(states))
+        hit = instance_ports.read(self.projects, path)
+        if hit:   # one instance's own ports (bim/instance_ports.py, ROAD-3688)
+            return self._send(*hit)
         hit = projects.read(self.projects, path, qs)
         if hit:   # /projects… (bim/projects.py, ROAD-3577)
             return self._send(hit[0], hit[1], *([hit[2]] if hit[2] else []))
@@ -413,7 +419,8 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 return self._error(422, str(exc))
         if path.startswith("/projects"):   # a project's import, an occurrence placed (bim/projects.py, ROAD-3577)
-            hit = projects.write(self.projects, "PUT", path, self._json_body())
+            body = self._json_body()
+            hit = instance_ports.write(self.projects, "PUT", path, body) or projects.write(self.projects, "PUT", path, body)
             if hit:
                 return self._send(*hit)
         m = BENCH_SYSTEM_RE.match(path)
@@ -526,7 +533,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         path, qs = self._route()
-        hit = projects.write(self.projects, "DELETE", path, None, qs) if path.startswith("/projects") else None
+        hit = (instance_ports.write(self.projects, "DELETE", path, None)
+               or projects.write(self.projects, "DELETE", path, None, qs)) if path.startswith("/projects") else None
         if hit:   # an occurrence freed (bim/projects.py, ROAD-3577)
             return self._send(*hit)
         if path == "/instance":

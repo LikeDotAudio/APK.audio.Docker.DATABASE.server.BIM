@@ -83,6 +83,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import lenses
+from . import instance_ports as IP
 from . import projects as PR
 from . import part as P
 from . import render
@@ -444,6 +445,9 @@ class LibraryHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return None
+        hit = IP.read(self.projects, path[len("/api/bim"):]) if path.startswith("/api/bim/projects") else None
+        if hit:   # one instance's own ports (bim/instance_ports.py, ROAD-3688)
+            return self._send(*hit)
         hit = PR.read(self.projects, path[len("/api/bim"):], parse_qs(url.query)) if path.startswith("/api/bim/projects") else None
         if hit:   # a project's occurrences and where each is placed (ROAD-3577)
             return self._send(hit[0], hit[1], *([hit[2]] if hit[2] else []))

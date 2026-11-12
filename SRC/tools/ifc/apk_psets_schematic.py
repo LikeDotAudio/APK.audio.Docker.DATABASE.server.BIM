@@ -32,6 +32,7 @@ APK_SCHEMATIC = {
         ("ToPlacement", S, I, "An unjoined wire's to end: its placement id."),
         ("ToPort", S, ID, "An unjoined wire's to end: its port id."),
         ("Cable", S, TX, "An unjoined wire's cable, as JSON (a joined one is the IfcCableSegment realizing it)."),
+        ("Net", S, L, "The net the wire is on (flow/wires.ts): every pin joined by wires, named by its oldest wire."),
     ]),
     "APK_SchematicGroup": ("IfcGroup,IfcElementAssembly", [
         ("GroupId", S, I, "The CAD group id."),
@@ -53,5 +54,7 @@ APK_SCHEMATIC_EXTEND = {
     "APK_Placement": ("IfcElement", [
         ("DefinitionId", S, ID, "A catalogue block's Flow definition id (also its ObjectType); a BIM block's is its part."),
         ("Extra", S, TX, "Placement fields the drawing has no property for, as JSON."),
+        ("Ports", S, TX, "The ports THIS device gained beyond its type's (a connector dropped on it), as JSON: the CAD's Port shape. The instance's, never the part type's (ROAD-3688)."),
+        ("PortConnectors", S, TX, "The connector this device has at a port its type left unknown or guessed, by port id, as JSON (ROAD-3688)."),
     ]),
 }
