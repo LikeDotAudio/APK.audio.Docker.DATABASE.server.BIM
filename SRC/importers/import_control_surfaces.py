@@ -11,7 +11,7 @@ occurrence typed by the library part (GlobalId part/<id>), as a speaker or a met
         GANG_1 / GANG_2 / GANG_3   class "Wall Station"      physical width_mm, height_mm (the plate)
         TABLETOP_8                 class "Control Surface"   physical width_mm, height_mm
         RACK_1U                    class "Control Surface"   + rack_units 1, mount rack (EIA-310 19 in)
-    EDITORS.TouchPanelBuilder js/touchPanelApp.js SCREEN_PRESETS  -> generic/touch-panel-<id>
+    EDITORS.TouchPanelBuilder js/touchPanel/screens.js SCREEN_PRESETS  -> generic/touch-panel-<id>
                                    class "Touch Panel"       its glass in px in the description (no mm known)
 
 contracts ifc/mapping.json types all three classes IfcUnitaryControlElementType CONTROLPANEL (verified in
@@ -39,12 +39,12 @@ from bim import twin  # noqa: E402
 LIBRARY = SRC / "library"
 EDITORS = SRC.parents[2] / "POD.THIN" / "Softapps" / "EDITORS"
 SURFACE = EDITORS / "EDITORS.SurfaceDesigner" / "js" / "surfaceModel.js"
-TOUCH = EDITORS / "EDITORS.TouchPanelBuilder" / "js" / "touchPanelApp.js"
+TOUCH = EDITORS / "EDITORS.TouchPanelBuilder" / "js" / "touchPanel" / "screens.js"
 MAKER, MANUFACTURER = "generic", "Generic"
 OWN = {"surface-designer", "touch-panel-builder"}
 
-# node reads the two constants: surfaceModel.js is a plain module; SCREEN_PRESETS sits in the app module
-# (which needs a DOM), so its array literal is cut out and evaluated alone
+# node reads the two constants: surfaceModel.js is a plain module; SCREEN_PRESETS sits in js/touchPanel/screens.js (ROAD-3766)
+# and its array literal is cut out and evaluated alone
 READ = r"""
 const [surface, touch] = process.argv.slice(1);
 const fs = require('node:fs');
@@ -123,7 +123,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--library", default=str(LIBRARY))
     ap.add_argument("--surface", default=str(SURFACE), help="EDITORS.SurfaceDesigner js/surfaceModel.js")
-    ap.add_argument("--touch", default=str(TOUCH), help="EDITORS.TouchPanelBuilder js/touchPanelApp.js")
+    ap.add_argument("--touch", default=str(TOUCH), help="EDITORS.TouchPanelBuilder js/touchPanel/screens.js")
     ap.add_argument("--check", action="store_true", help="exit 1 when a part or its twin differs")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
