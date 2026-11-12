@@ -46,6 +46,14 @@ From this repository's own commits (the commit message is the record):
 - bump SRC/library: trendnet/teg-240ws (ROAD-3719); 6 powered parts' RatedVoltage from their own inlet labels (ROAD-3707) (`9afccd9`)
 - ROAD-3704: the pass-through serves .jsx as JavaScript (the frame host's comMQTT/topicMaker.jsx came as octet-stream; :8080 says text/javascript) (`b13c466`)
 - chore: bump submodules (`b77ac7b`)
+- wiki: lanes, README and smoke result refreshed (wiki.py + smoke.py) (`7befd2a`)
+- ROAD-3737: an unnamed roster row is named by its own model string (`0058794`)
+- ROAD-3735: the suite's own pinned test environment — IFC tests run by default (`cf97bfe`)
+- ROAD-3738: the library page on :8160 says its toasts as LogLines (`a7a400d`)
+- import_control_surfaces: SCREEN_PRESETS now live in TouchPanelBuilder js/touchPanel/screens.js (ROAD-3766) (`c3b2074`)
+- ROAD-3771: ifc_read.py split along its two layers (`19e09c8`)
+- ROAD-3771: bench_ifc.py split; _Model cut by what it writes (`49e6994`)
+- ROAD-3782: the control-surface importer imports screens.js whole; a fit-the-window preset makes no part (`ce247a2`)
 
 ## Releases
 - **Released `2.0.0`, tag `v2.0.0`** (2026-11-05, ROAD-3452, the owner's V2) — no SDK pin; every manifest says 2.0.0; GitHub release `v2.0.0`.
