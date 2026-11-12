@@ -2324,9 +2324,21 @@
   "APK_SheetSeat": {
    "applicable": "IfcAnnotation",
    "props": {
+    "AssignedAt": [
+     "P_SINGLEVALUE",
+     "IfcDateTime"
+    ],
+    "Drawing": [
+     "P_SINGLEVALUE",
+     "IfcLabel"
+    ],
     "Height": [
      "P_SINGLEVALUE",
      "IfcLengthMeasure"
+    ],
+    "Placement": [
+     "P_SINGLEVALUE",
+     "IfcIdentifier"
     ],
     "Sheet": [
      "P_SINGLEVALUE",

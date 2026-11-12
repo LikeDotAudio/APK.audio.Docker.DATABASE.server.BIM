@@ -111,10 +111,15 @@ APK = {
     # The seat on the bench sheet (simulation-bench-5): an IfcAnnotation in the 'Annotation' / Plan / GRAPH_VIEW
     # subcontext, placed at (x, y) mm, assigned to its occurrence by IfcRelAssignsToProduct. A schematic seat,
     # never the device's room position (the occurrence's own ObjectPlacement is kept for that).
+    # A project's occurrence placed on a CAD drawing (ROAD-3690) is a seat too, one per drawing sheet: Drawing
+    # names the drawing, Sheet its sheet; no ObjectPlacement (the drawing's own IFC holds where it is drawn).
     "APK_SheetSeat": ("IfcAnnotation", [
-        ("Sheet", "P_SINGLEVALUE", "IfcLabel", "The sheet the seat is on ('Bench': the bench sheet)."),
+        ("Sheet", "P_SINGLEVALUE", "IfcLabel", "The sheet the seat is on ('Bench': the bench sheet; else the drawing sheet's name)."),
         ("Width", "P_SINGLEVALUE", "IfcLengthMeasure", "The seat's width on the sheet, mm (also its outline)."),
         ("Height", "P_SINGLEVALUE", "IfcLengthMeasure", "The seat's height on the sheet, mm (also its outline)."),
+        ("Drawing", "P_SINGLEVALUE", "IfcLabel", "The CAD drawing the occurrence is placed on (a project's assignment); empty for the bench sheet."),
+        ("Placement", "P_SINGLEVALUE", "IfcIdentifier", "The placement on that drawing, as the drawing names it."),
+        ("AssignedAt", "P_SINGLEVALUE", "IfcDateTime", "When the occurrence was assigned to the drawing sheet."),
     ]),
     "APK_Connection": ("IfcElement,IfcDistributionPort", [
         ("ConnectionId", "P_SINGLEVALUE", "IfcIdentifier", "The bench connection id (also the IfcRelConnectsPorts Name). On the cable, or on the a-end port of a bare link, since a relationship takes no property set."),

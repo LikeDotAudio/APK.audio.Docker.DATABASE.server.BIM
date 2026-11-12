@@ -26,7 +26,7 @@
     const doc = root.document;
     const TOKENS = { bg: '--abl-bg', panel: '--abl-panel', raise: '--abl-raise', line: '--abl-line', text: '--abl-text',
                      dim: '--abl-dim', accent: '--abl-accent', accentInk: '--abl-accent-ink' };
-    const KEEP = /^(api|socket|snapshot|mode|theme|tokens|k|cad|multiple|viewers|viewer_.+)$/;
+    const KEEP = /^(api|socket|snapshot|mode|theme|tokens|k|cad|tpb|multiple|viewers|viewer_.+)$/;
 
     /* --------------------------------------------------------------- theme */
     function theme(name, tokens) {
@@ -315,6 +315,21 @@
         }
         let tileMenu = null;
         const closeTileMenu = () => { if (tileMenu) { tileMenu.remove(); tileMenu = null; } };
+        /* ▶ OPEN / ✏️ EDIT TOUCH PANEL (ROAD-3687), first, as on the Discovery tile menu. The
+           Touch Panel Builder draws them — its run.html / index.html ?bim=<part>, the renderer
+           every device window's panel goes through, never a second copy here. Same origin, as
+           the CAD: the gateway and apk.audio serve it, and :8160 passes it through
+           (libraryapp.py PASS_PREFIXES); ?tpb= moves it. OPEN goes to the bench's own unit of
+           the part when one is online and presenting its panel and this page sits in the OS
+           shell (APKLibrary.openDefaultGui); otherwise the part's template, drawn with no unit
+           — nothing it shows is sent anywhere. */
+        const TPB_PATH = '/APK:Softapps/EDITORS/EDITORS.TouchPanelBuilder/';
+        const tpbUrl = (file, id) => {
+            const u = new URL(file, new URL(params.get('tpb') || TPB_PATH, root.location.href));
+            u.searchParams.set('bim', id);
+            return u.href;
+        };
+        const inShell = () => { try { return root.top !== root; } catch (_) { return true; } };
         lensPane.addEventListener('contextmenu', async (e) => {
             if (e.shiftKey) return;
             const tile = e.target.closest(TILES);
@@ -323,8 +338,19 @@
             closeTileMenu();
             const id = tile.dataset.part;
             const shown = (last && last.parts || []).find((p) => p.id === id) || { id };
-            const items = [['🗂', 'PROPERTIES', 'Its card: ports, schematic symbol, front panel', () => openPart(id)]];
+            const items = [];
             const api = opts.api;
+            if (api && shown.panel !== false) {
+                const lib = root.APKLibrary;
+                let unit = null;
+                if (lib && lib.defaultGuiFor && inShell()) lib.defaultGuiFor(id).then((d) => { unit = d; }).catch(() => {});
+                items.push(['▶', 'OPEN TOUCH PANEL', 'Its touch panel — the bench\'s unit when one is online, else the part\'s own template, drawn with no unit (nothing is sent)', () => {
+                    if (unit && lib.openDefaultGui(unit, shown.name || id)) return;
+                    root.open(tpbUrl('run.html', id), '_blank', 'noopener');
+                }]);
+                items.push(['✏️', 'EDIT TOUCH PANEL', 'The Touch Panel Builder, on this part\'s panel template', () => root.open(tpbUrl('index.html', id), '_blank', 'noopener')]);
+            }
+            items.push(['🗂', 'PROPERTIES', 'Its card: ports, schematic symbol, front panel', () => openPart(id)]);
             if (api && (shown.protocols === undefined || (shown.protocols && (shown.protocols.length || Object.keys(shown.protocols).length)))) {
                 items.push(['📘', 'API SPECIFICATIONS', 'The part as BIM keeps it — its protocols and commands, JSON',
                     () => root.open(`${api}/parts/${encodeURIComponent(id).replace(/%2F/g, '/')}`, '_blank', 'noopener')]);

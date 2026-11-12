@@ -37,7 +37,9 @@ same reads and pushes each change to open sockets ({"type": "projects", ...}, `l
     GET    /api/bim/projects                               every project with its placed / available counts
     GET    /api/bim/projects/<id>[?drawing=<name>]         its instances: part block, ref, occurrence, assignment;
                                                            counts per category (+ `here` on that drawing)
-    GET    /api/bim/projects/<id>.ifc                      the project as one IFC4X3_ADD2 model (bench: bench.ifc)
+    GET    /api/bim/projects/<id>.ifc                      the project as one IFC4X3_ADD2 model (bench: bench.ifc), each
+                                                           placed occurrence's drawing an IfcAnnotation 'SheetSeat' assigned
+                                                           to it (APK_SheetSeat Drawing / Sheet / Placement / AssignedAt)
     PUT    /api/bim/projects/<id>                          import {name, devices: [...]} or {name, csv}   (8150)
     PUT    /api/bim/projects/<id>/assignments/<instance>   {drawing, sheet, placement?}: placed            (8150)
     DELETE /api/bim/projects/<id>/assignments/<instance>   freed                                           (8150)
@@ -185,22 +187,31 @@ class Projects:
         return out
 
     def ifc_doc(self, pid):
-        """The apk.bim.bench/1 document bench_ifc.build projects this project from (bench: the stored bench)."""
+        """The apk.bim.bench/1 document bench_ifc.build projects this project from (bench: the stored bench).
+        Each placed instance carries `seats`: its assignment as a drawing-sheet seat (ROAD-3690), so the
+        project's IFC says which drawing and sheet each occurrence is on, not only projects.json."""
         if pid == BENCH:
             if not self.bench:
                 return None
             with self.bench.lock:
-                return json.loads(json.dumps({k: v for k, v in self.bench.doc.items() if k != "source"}))
-        rows = self.rows(pid)
-        if rows is None:
-            return None
-        insts = []
-        for r in rows:
-            inst = {"ref": r["id"], "name": r.get("name") or r["id"], "part": r.get("part"), "make": r.get("make") or None}
-            if r.get("location"):
-                inst["group"] = r["location"]
-            insts.append({k: v for k, v in inst.items() if v is not None})
-        return {"schema": bench_ifc.SCHEMA, "name": self.model_name(pid), "instances": insts, "connections": []}
+                doc = json.loads(json.dumps({k: v for k, v in self.bench.doc.items() if k != "source"}))
+        else:
+            rows = self.rows(pid)
+            if rows is None:
+                return None
+            insts = []
+            for r in rows:
+                inst = {"ref": r["id"], "name": r.get("name") or r["id"], "part": r.get("part"), "make": r.get("make") or None}
+                if r.get("location"):
+                    inst["group"] = r["location"]
+                insts.append({k: v for k, v in inst.items() if v is not None})
+            doc = {"schema": bench_ifc.SCHEMA, "name": self.model_name(pid), "instances": insts, "connections": []}
+        assigned = self._assigned(pid)
+        for inst in doc.get("instances") or []:
+            where = assigned.get(inst.get("ref"))
+            if where:
+                inst["seats"] = [{k: where[k] for k in ("drawing", "sheet", "placement", "at") if where.get(k) not in (None, "")}]
+        return doc
 
     def ifc(self, pid):
         doc = self.ifc_doc(pid)

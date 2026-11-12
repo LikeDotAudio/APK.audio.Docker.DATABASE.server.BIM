@@ -20,6 +20,10 @@ an IFC home, and tests/test_bench_ifc.py holds bench_from_ifc(build(doc)) == doc
                     subcontext: placed at (x, y, 0) mm relative to the space (not contained: the space holds
                     devices and cables), outlined w x h (Curve2D), APK_SheetSeat
                     (Sheet 'Bench', Width, Height), assigned to its occurrence by IfcRelAssignsToProduct
+    its drawing     `seats`: [{drawing, sheet, placement?, at?}] — a project's occurrence assigned to a CAD drawing
+     seats          sheet (projects.py, ROAD-3690): one IfcAnnotation 'SheetSeat' per drawing sheet, assigned to its
+                    occurrence the same way, APK_SheetSeat (Sheet = the sheet's name, Drawing, Placement, AssignedAt);
+                    no ObjectPlacement and no outline — where it is drawn is the drawing's own IFC
     each terminal   its own IfcDistributionPort nested on the occurrence (IfcRelNests, in order). IFC4X3 has
                     no port type and assign_type copies none, so the occurrence's ports are written here:
                     Name = terminal, Description = signal, FlowDirection from side, SystemType from domain
@@ -117,7 +121,8 @@ SHEET = "Bench"   # the sheet an instance's `sheet` seats it on (APK_SheetSeat.S
 
 # where each bench field lives (anything else is reported by unmapped() and fails the round-trip test)
 INSTANCE_KEYS = {"ref", "name", "part", "group", "kind", "identity", "make", "brand", "icon", "about",
-                 "no_live", "same_box_as", "declared", "sheet", "terminals", "mount"}
+                 "no_live", "same_box_as", "declared", "sheet", "terminals", "mount", "seats"}
+SEAT_KEYS = {"drawing", "sheet", "placement", "at"}   # instance.seats[]: its drawing sheets (ROAD-3690)
 MOUNT_KEYS = {"in", "ru", "face"}   # instance.mount: the rack it is in, its lowest U, its rail face
 IDENTITY_KEYS = {"serial", "mac", "uuid", "usb", "by_id", "read"}
 TERMINAL_KEYS = {"pin", "id", "side", "index", "terminal", "domain", "signal", "node", "status", "sheet",
@@ -167,7 +172,7 @@ def _number(v):
 def typed(measure, v):
     """IFCLABEL('x'), IFCINTEGER(3), IFCLENGTHMEASURE(1.5) ... for a template measure; None when v is not one."""
     m = measure.upper()
-    if m in ("IFCLABEL", "IFCIDENTIFIER", "IFCTEXT"):
+    if m in ("IFCLABEL", "IFCIDENTIFIER", "IFCTEXT", "IFCDATETIME"):
         return "%s(%s)" % (m, s(v)) if isinstance(v, str) else None
     if m == "IFCBOOLEAN":
         return "IFCBOOLEAN(%s)" % (".T." if v else ".F.") if isinstance(v, bool) else None
@@ -209,6 +214,8 @@ def unmapped(doc):
         out += ["%s.identity.%s" % (ref, k) for k in (inst.get("identity") or {}) if k not in IDENTITY_KEYS]
         out += ["%s.sheet.%s" % (ref, k) for k in (inst.get("sheet") or {}) if k not in ("x", "y", "w", "h")]
         out += ["%s.mount.%s" % (ref, k) for k in (inst.get("mount") or {}) if k not in MOUNT_KEYS]
+        for seat in inst.get("seats") or []:
+            out += ["%s.seats.%s" % (ref, k) for k in (seat if isinstance(seat, dict) else {"?": 0}) if k not in SEAT_KEYS]
         for t in inst.get("terminals") or []:
             out += ["%s.%s" % (t.get("pin"), k) for k in t if k not in TERMINAL_KEYS]
             out += ["%s.sheet.%s" % (t.get("pin"), k) for k in (t.get("sheet") or {}) if k not in ("dx", "dy")]
@@ -577,6 +584,8 @@ class _Model:
                                    ("SameBoxAs", inst.get("same_box_as")), ("Declared", inst.get("declared"))]),
         ])
         self.seat(occ, ref, sheet)
+        for seat in inst.get("seats") or []:
+            self.drawing_seat(occ, ref, seat)
         by_name, by_group = self.type_rows(part)
         ports = []
         for term in inst.get("terminals") or []:
@@ -727,6 +736,28 @@ class _Model:
         # placed in the space but not contained in it: what the space contains is its devices and cables
         self.add("IFCRELASSIGNSTOPRODUCT('%s',%s,'Sheet seat',$,(%s),$,%s)" % (gid("assigned"), self.oh, ann, occ))
         self.pset("APK_SheetSeat", [("Sheet", SHEET), ("Width", sheet.get("w")), ("Height", sheet.get("h"))], [ann],
+                  lambda *r: gid("APK_SheetSeat", *r))
+
+    def drawing_seat(self, occ, ref, seat):
+        """The occurrence's seat on one CAD drawing sheet (ROAD-3690): an IfcAnnotation 'SheetSeat' assigned to
+        its occurrence, as the bench seat is, naming the drawing and the sheet. Not placed and not outlined:
+        BIM keeps only the index (projects.json); the drawing's IFC carries the occurrence where it is drawn."""
+        drawing = str((seat or {}).get("drawing") or "").strip() if isinstance(seat, dict) else ""
+        if not drawing:
+            self.lost.append(("%s.seats" % ref, "a drawing seat names its drawing: %r" % (seat,)))
+            return
+        sheet = str(seat.get("sheet") or "").strip() or "Model"
+        at = seat.get("at")
+        if isinstance(at, str):   # 2026-11-11T18:00:00-0500 → IfcDateTime's 2026-11-11T18:00:00-05:00
+            at = re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", at.strip())
+        gid = lambda *r: self.g("inst", ref, "seat", drawing, sheet, *r)  # noqa: E731
+        ann = self.add("IFCANNOTATION('%s',%s,%s,%s,'SheetSeat',$,$,.USERDEFINED.)" % (
+            gid(), self.oh, s(ref), s("Its seat on %s, sheet %s: where the project places it" % (drawing, sheet))))
+        self.add("IFCRELASSIGNSTOPRODUCT('%s',%s,'Sheet seat',$,(%s),$,%s)" % (gid("assigned"), self.oh, ann, occ))
+        placement = seat.get("placement")
+        self.pset("APK_SheetSeat", [("Sheet", sheet), ("Drawing", drawing),
+                                    ("Placement", str(placement) if placement not in (None, "") else None),
+                                    ("AssignedAt", at or None)], [ann],
                   lambda *r: gid("APK_SheetSeat", *r))
 
     def terminal(self, ref, term, uses, conns, by_name, by_group):
@@ -1201,7 +1232,7 @@ def bench_from_ifc(text):
         """{x, y, w, h} of the occurrence's bench-sheet seat annotation, or None."""
         for a in seats.get(occ, []):
             S = sets.get(a, {}).get("APK_SheetSeat", {})
-            if S.get("Sheet") != SHEET:
+            if S.get("Sheet") != SHEET or S.get("Drawing"):
                 continue
             at = E[_rid(E[_rid(E[a].args[5])].args[1])]
             xyz = _plain(E[_rid(at.args[0])].args[0])
@@ -1210,6 +1241,16 @@ def bench_from_ifc(text):
 
     def drop_none(d):
         return {k: v for k, v in d.items() if v is not None}
+
+    def drawing_seats_of(occ):
+        """[{drawing, sheet, placement?, at?}] of the occurrence's drawing-sheet seats (ROAD-3690), or None."""
+        out = []
+        for a in seats.get(occ, []):
+            S = sets.get(a, {}).get("APK_SheetSeat", {})
+            if S.get("Drawing"):
+                out.append(drop_none({"drawing": S["Drawing"], "sheet": S.get("Sheet"), "placement": S.get("Placement"),
+                                      "at": S.get("AssignedAt")}))
+        return out or None
 
     project = next(i for i in sorted(E) if ty[i] == "IFCPROJECT")
     meta = sets.get(project, {}).get("APK_Bench", {})
@@ -1239,7 +1280,7 @@ def bench_from_ifc(text):
                           "kind": bi.get("Kind"), "identity": identity or None, "make": bi.get("Make"),
                           "brand": bi.get("Brand"), "icon": bi.get("Icon"), "about": e.args[3],
                           "no_live": bi.get("NoLive"), "same_box_as": bi.get("SameBoxAs"), "declared": bi.get("Declared"),
-                          "sheet": sheet or None})
+                          "sheet": sheet or None, "seats": drawing_seats_of(i)})
         terms = []
         for p in nested.get(i, []):
             T = sets.get(p, {}).get("APK_Terminal", {})

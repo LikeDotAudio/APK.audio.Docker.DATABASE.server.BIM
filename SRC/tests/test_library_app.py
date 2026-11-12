@@ -125,6 +125,48 @@ class LibraryApp(unittest.TestCase):
             urllib.request.urlopen(req)
         self.assertEqual(err.exception.code, 405)
 
+    def test_the_cad_and_the_touch_panel_builder_pass_through_and_nothing_else(self):
+        """ROAD-3687: a part's OPEN / EDIT TOUCH PANEL opens the builder here, from the same upstream as the CAD."""
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        seen = []
+
+        class Up(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(self.path)
+                body = b"<!doctype html>ok"
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        up = ThreadingHTTPServer(("127.0.0.1", 0), Up)
+        threading.Thread(target=up.serve_forever, daemon=True).start()
+        old = os.environ.get("APK_BIM_CAD")
+        os.environ["APK_BIM_CAD"] = f"http://127.0.0.1:{up.server_address[1]}"
+        try:
+            for path in ("/APK:Softapps/EDITORS/EDITORS.TouchPanelBuilder/run.html",
+                         "/APK:Softapps/EDITORS/EDITORS.CAD.Like.audio/dist/index.html"):
+                r = self.get(path)
+                self.assertEqual((r.status, r.read()), (200, b"<!doctype html>ok"))
+                self.assertIn("text/html", r.headers["Content-Type"])
+            self.assertEqual(seen, ["/APK%3ASoftapps/EDITORS/EDITORS.TouchPanelBuilder/run.html",
+                                    "/APK%3ASoftapps/EDITORS/EDITORS.CAD.Like.audio/dist/index.html"])
+            with self.assertRaises(urllib.error.HTTPError) as err:
+                self.get("/APK:Softapps/EDITORS/EDITORS.Other/index.html")
+            self.assertEqual(err.exception.code, 404)
+            self.assertEqual(len(seen), 2, "only the listed softapps are fetched")
+        finally:
+            up.shutdown()
+            up.server_close()
+            if old is None:
+                os.environ.pop("APK_BIM_CAD", None)
+            else:
+                os.environ["APK_BIM_CAD"] = old
+
     def test_the_socket_answers_queries_and_pushes_a_part_edit_and_reconnects(self):
         ws = WS(self.port)
         self.assertEqual(ws.recv("hello")["read_only"], True)

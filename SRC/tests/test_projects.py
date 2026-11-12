@@ -94,6 +94,33 @@ class Model(unittest.TestCase):
         self.assertEqual(again.view("stadium")["total"], 3, "projects.json persists")
 
 
+    def test_each_assignment_is_a_sheet_seat_in_the_project_ifc(self):
+        """ROAD-3690: the IFC says which drawing sheet each placed occurrence is on, not only projects.json."""
+        self.p.import_devices("stadium", {"devices": DEVICES})
+        self.p.assign("stadium", "D1", {"drawing": "FOH.dxf", "sheet": "Signal flow", "placement": 7})
+        self.p.assign("stadium", "AMP1", {"drawing": "Stage.dxf", "sheet": "Amps"})
+        self.p.assign("bench", "U1", {"drawing": "Bench wiring", "sheet": "Bench"})
+        doc = self.p.ifc_doc("stadium")
+        self.assertEqual(bench_ifc.unmapped(doc), [])
+        text = self.p.ifc("stadium")
+        gid = ifc.guid("bench", "stadium", "inst", "D1", "seat", "FOH.dxf", "Signal flow")
+        self.assertIn("IFCANNOTATION('%s'" % gid, text)
+        self.assertEqual(text.count("'SheetSeat'"), 2, "one seat per placed occurrence; D3 is not placed")
+        self.assertRegex(text, r"IFCPROPERTYSINGLEVALUE\('AssignedAt',\$,IFCDATETIME\('\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d'\)")
+        back = {i["ref"]: i for i in bench_ifc.bench_from_ifc(text)["instances"]}
+        self.assertEqual({k: v for k, v in back["D1"]["seats"][0].items() if k != "at"},
+                         {"drawing": "FOH.dxf", "sheet": "Signal flow", "placement": "7"})
+        self.assertEqual(back["AMP1"]["seats"][0]["sheet"], "Amps")
+        self.assertNotIn("seats", back["D3"])
+        self.assertNotIn("sheet", back["D1"], "a drawing seat is not the bench-sheet seat")
+        bench = {i["ref"]: i for i in bench_ifc.bench_from_ifc(self.p.ifc("bench"))["instances"]}
+        self.assertEqual(bench["U1"]["seats"][0]["drawing"], "Bench wiring",
+                         "a drawing sheet named Bench is still a drawing seat")
+        self.assertNotIn("seats", self.bench.doc["instances"][0], "the stored bench is never written into")
+        self.p.unassign("stadium", "D1")
+        self.assertNotIn("'%s'" % gid, self.p.ifc("stadium"), "freed: its seat leaves the model")
+
+
 class Doors(unittest.TestCase):
     """Writes on 8150 only; 8160 reads the same and pushes {"type": "projects"} over its socket."""
 
