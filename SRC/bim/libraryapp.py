@@ -125,7 +125,8 @@ PASS_PREFIXES = (CAD_PREFIX, "/APK:Softapps/EDITORS/EDITORS.TouchPanelBuilder/",
 # model tree, the families, one model's panel — never a live device, status or anything that sends
 OSAPI_ROUTES = frozenset(f"{p}/instrument/{r}" for p in ("/api", "/api/os") for r in ("api", "families", "panel"))
 CAD_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-             ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+             ".mjs": "text/javascript; charset=utf-8", ".jsx": "text/javascript; charset=utf-8",
+             ".css": "text/css; charset=utf-8",
              ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
              ".wasm": "application/wasm", ".woff2": "font/woff2", ".ico": "image/x-icon", ".map": "application/json"}
 PART_RE = re.compile(r"^/api/bim/parts/([a-z0-9-]+)/([a-z0-9-]+)(\.svg|\.json)?$")
