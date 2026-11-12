@@ -1,5 +1,9 @@
-# Test/tool stage only — the BIM server itself is Python standard library only and never imports these.
-# tests/test_ifc_oracle.py and tools/ifc/*.py need them; without them the oracle tests skip.
-ifcopenshell>=0.8.0     # schema + EXPRESS-rule validation, Pset templates (checked with 0.9.0.post1)
-ifctester>=0.8.0        # buildingSMART IDS checks of tools/ifc/apk-av.ids (checked with 0.9.0)
-pytest>=8               # IfcOpenShell's EXPRESS-rule executor imports it (checked with 9.2.0)
+# The pinned test environment (ROAD-3735): tests/run.sh builds SRC/.venv-test from this file and runs the whole
+# suite in it, so the IFC tests (test_ifc_oracle, test_ifc_vendored, …) RUN by default instead of skipping.
+# Test/tool stage only — the BIM server itself is Python standard library (+ paho-mqtt) and never imports these.
+# EXACT pins: a toolchain bump is a deliberate edit here, checked by a full run.sh pass. 0.9.0.post1, not 0.8.5:
+# under 0.8.5 test_ifc_oracle / test_ifc_read / test_apk_psets / test_bench_racks fail (2026-11-12). The COBie
+# worker's own tests run in a second venv from workers/ifcfm/requirements.txt (its matched 0.8.5 pair).
+ifcopenshell==0.9.0.post1   # schema + EXPRESS-rule validation, Pset templates
+ifctester==0.9.0            # buildingSMART IDS checks of tools/ifc/apk-av.ids
+pytest==9.2.0               # IfcOpenShell's EXPRESS-rule executor imports it

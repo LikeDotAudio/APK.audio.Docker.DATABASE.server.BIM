@@ -6,3 +6,5 @@ SRC/importers
 **/__pycache__
 **/*.pyc
 library.new
+SRC/.venv-test
+SRC/.venv-ifcfm

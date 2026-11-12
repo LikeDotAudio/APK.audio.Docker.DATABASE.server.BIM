@@ -158,7 +158,9 @@ SRC/importers/     import_all.py — folds every source into the library (allowl
                    fold_panels.py — moves each model's panel frames, .gui, .komand and roles INTO its part
                    generate_panels.py [--check] — writes the family repos' .gui/.komand/templates FROM the parts
 SRC/library/       THE DATA — its own git repository (one part per file)
-SRC/tests/         python3 -m unittest discover -s SRC/tests
+SRC/tests/         SRC/tests/run.sh — the whole suite in its own pinned venvs (tests/requirements-test.txt +
+                   workers/ifcfm/requirements.txt), IFC tests included; a toolchain skip fails the run (ROAD-3735).
+                   python3 -m unittest discover -s SRC/tests still runs bare, IFC tests skipped
 ```
 
 ## Run it

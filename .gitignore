@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 SRC/library.new/
 SRC/importers/sync_symbols_seeds.ini
+SRC/.venv-test/
+SRC/.venv-ifcfm/
