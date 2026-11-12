@@ -118,6 +118,10 @@ test('📖 Catalog draws the engineering face without ownership: grid by categor
     const r = await src.search({ view: 'table', sort: 'catalog' });
     const el = stubEl();
     const c = ctx({ state: () => ({ category: '' }), chooseCategory() {} });
+    assert.strictEqual(c.catalogMode, undefined);
+    Z.render(el, 'catalog', r, c);
+    assert.match(el.innerHTML, /Reading the library/, 'no category chosen: 🗂 Home first (23bd5fd), it reads the tree');
+    c.catalogMode = 'visual';
     Z.render(el, 'catalog', r, c);
     assert.match(el.innerHTML, /BIM Library<\/button> <span>›<\/span> <button[^>]*>Catalog<\/button>[\s\S]*🖼 Visual Catalog[\s\S]*Test &amp; Measurement › DMM[\s\S]*data-part="keysight\/34401a"/);
     assert.doesNotMatch(el.innerHTML, /owned|missing|data-own=/, 'no have / missing, no +1 / −1');

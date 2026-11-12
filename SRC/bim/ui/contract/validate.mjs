@@ -6,7 +6,8 @@
  * A small, dependency-free JSON Schema checker: enough of draft 2020-12 for
  * the schemas in this directory and no more — `type`, `const`, `enum`,
  * `required`, `properties`, `additionalProperties`, `items`, `minItems`,
- * `maxItems`, `minimum`, `anyOf` and local `$ref`s (`#/$defs/<name>`). A
+ * `maxItems`, `minimum`, `pattern` (a string's ECMAScript regex, unanchored
+ * as the standard says), `anyOf` and local `$ref`s (`#/$defs/<name>`). A
  * keyword it does not know is an error, so a schema can never quietly ask for
  * more than is being checked.
  *
@@ -31,7 +32,7 @@
 const KNOWN = new Set([
   '$schema', '$id', '$ref', '$defs', '$comment', 'title', 'description', 'examples',
   'type', 'const', 'enum', 'required', 'properties', 'additionalProperties',
-  'items', 'minItems', 'maxItems', 'minimum', 'anyOf',
+  'items', 'minItems', 'maxItems', 'minimum', 'pattern', 'anyOf',
 ]);
 
 const typeOf = (v) => {
@@ -63,6 +64,7 @@ function check(root, schema, value, path, out) {
   if ('const' in schema && JSON.stringify(value) !== JSON.stringify(schema.const)) out.push(`${path}: expected ${JSON.stringify(schema.const)}`);
   if (schema.enum && !schema.enum.some((e) => JSON.stringify(e) === JSON.stringify(value))) out.push(`${path}: expected one of ${schema.enum.map((e) => JSON.stringify(e)).join(', ')}`);
   if (schema.minimum !== undefined && typeof value === 'number' && value < schema.minimum) out.push(`${path}: below ${schema.minimum}`);
+  if (schema.pattern !== undefined && typeof value === 'string' && !new RegExp(schema.pattern, 'u').test(value)) out.push(`${path}: does not match /${schema.pattern}/`);
   if (schema.anyOf) {
     const fits = schema.anyOf.some((s) => { const o = []; check(root, s, value, path, o); return o.length === 0; });
     if (!fits) out.push(`${path}: matches none of anyOf`);
