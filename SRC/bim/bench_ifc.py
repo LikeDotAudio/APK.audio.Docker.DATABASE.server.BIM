@@ -83,6 +83,7 @@ inst/<first identity key>;
 types keep part/<id>. Nothing is a clock: the same document gives the same bytes. Standard library only.
 """
 import configparser
+import json
 import os
 import re
 from pathlib import Path
@@ -121,7 +122,8 @@ SHEET = "Bench"   # the sheet an instance's `sheet` seats it on (APK_SheetSeat.S
 
 # where each bench field lives (anything else is reported by unmapped() and fails the round-trip test)
 INSTANCE_KEYS = {"ref", "name", "part", "group", "kind", "identity", "make", "model", "brand", "icon", "about",
-                 "no_live", "same_box_as", "declared", "sheet", "terminals", "mount", "seats"}
+                 "no_live", "same_box_as", "declared", "sheet", "terminals", "mount", "seats",
+                 "ports", "port_connectors"}   # the instance's own ports (instance_ports.json, ROAD-3708)
 SEAT_KEYS = {"drawing", "sheet", "placement", "at"}   # instance.seats[]: its drawing sheets (ROAD-3690)
 MOUNT_KEYS = {"in", "ru", "face"}   # instance.mount: the rack it is in, its lowest U, its rail face
 IDENTITY_KEYS = {"serial", "mac", "uuid", "usb", "by_id", "read"}
@@ -203,6 +205,17 @@ def is_ip(text):
 def _mac(text):
     hexes = re.sub(r"[^0-9a-f]", "", str(text or "").lower())
     return ":".join(hexes[i:i + 2] for i in range(0, len(hexes), 2)) if len(hexes) in (12, 16) else None
+
+
+def _json_or_none(v):
+    return json.dumps(v, ensure_ascii=False, separators=(",", ":")) if v else None
+
+
+def _json_back(text):
+    try:
+        return json.loads(text) if text else None
+    except ValueError:
+        return None
 
 
 def untyped_object_type(inst):
@@ -592,6 +605,10 @@ class _Model:
             ("APK_BenchInstance", [("Part", pid), ("Kind", inst.get("kind")), ("Make", inst.get("make")),
                                    ("Model", inst.get("model")), ("Brand", inst.get("brand")), ("Icon", inst.get("icon")), ("NoLive", inst.get("no_live")),
                                    ("SameBoxAs", inst.get("same_box_as")), ("Declared", inst.get("declared"))]),
+            # what a connector dropped on THIS device gave it (instance_ports.json, ROAD-3688/3708): the CAD's
+            # own APK_Placement.Ports / PortConnectors, as JSON — the occurrence's, never its type's
+            ("APK_Placement", [("Ports", _json_or_none(inst.get("ports"))),
+                               ("PortConnectors", _json_or_none(inst.get("port_connectors")))]),
         ])
         self.seat(occ, ref, sheet)
         for seat in inst.get("seats") or []:
@@ -1290,7 +1307,9 @@ def bench_from_ifc(text):
                           "kind": bi.get("Kind"), "identity": identity or None, "make": bi.get("Make"),
                           "model": bi.get("Model"), "brand": bi.get("Brand"), "icon": bi.get("Icon"), "about": e.args[3],
                           "no_live": bi.get("NoLive"), "same_box_as": bi.get("SameBoxAs"), "declared": bi.get("Declared"),
-                          "sheet": sheet or None, "seats": drawing_seats_of(i)})
+                          "sheet": sheet or None, "seats": drawing_seats_of(i),
+                          "ports": _json_back(sets[i].get("APK_Placement", {}).get("Ports")),
+                          "port_connectors": _json_back(sets[i].get("APK_Placement", {}).get("PortConnectors"))})
         terms = []
         for p in nested.get(i, []):
             T = sets.get(p, {}).get("APK_Terminal", {})

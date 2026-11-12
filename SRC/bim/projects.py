@@ -149,6 +149,16 @@ class Projects:
         with self.lock:
             return {v["instance"]: v for v in self.doc["assignments"].values() if v.get("project") == pid}
 
+    def own_ports(self, pid):
+        """{instance: {ports?, port_connectors?}} — each occurrence's own ports (instance_ports.json,
+        ROAD-3688), for the project's IFC and the palette's rows (ROAD-3708). Only the non-empty ones."""
+        from . import instance_ports   # kept beside projects.json, keyed by the occurrence's GlobalId
+        ip = instance_ports.of(self)
+        with ip.lock:
+            recs = [r for r in (ip.doc.get("instances") or {}).values() if r.get("project") == pid]
+            return {r["instance"]: json.loads(json.dumps({k: r[k] for k in ("ports", "port_connectors") if r.get(k)}))
+                    for r in recs if r.get("instance") and (r.get("ports") or r.get("port_connectors"))}
+
     def view(self, pid, drawing=None, rows_too=True, base="/api/bim"):
         """A project as the palette shows it: every instance with its part's block, its BIM
         reference, its occurrence and where it is placed, and placed / available per category."""
@@ -156,6 +166,7 @@ class Projects:
         if rows is None:
             return None
         assigned = self._assigned(pid)
+        own = self.own_ports(pid) if rows_too else {}
         by_cat, items = {}, []
         for row in rows:
             part = self.library.get(row.get("part") or "") if row.get("part") else None
@@ -167,7 +178,7 @@ class Projects:
                 cat["here"] += 1
             if rows_too:
                 item = dict(row, assigned={k: where[k] for k in where if k not in ("project", "instance")} if where else None,
-                            occurrence=self.occurrence(pid, row["id"]))
+                            occurrence=self.occurrence(pid, row["id"]), **(own.get(row["id"]) or {}))
                 if part:
                     item["bim"] = P.block(part)
                     item["ref"] = P.ref(part, base)
@@ -208,7 +219,9 @@ class Projects:
                 insts.append({k: v for k, v in inst.items() if v is not None})
             doc = {"schema": bench_ifc.SCHEMA, "name": self.model_name(pid), "instances": insts, "connections": []}
         assigned = self._assigned(pid)
+        own = self.own_ports(pid)
         for inst in doc.get("instances") or []:
+            inst.update(own.get(inst.get("ref")) or {})   # what a connector dropped on it gave it (ROAD-3708)
             where = assigned.get(inst.get("ref"))
             if where:
                 inst["seats"] = [{k: where[k] for k in ("drawing", "sheet", "placement", "at") if where.get(k) not in (None, "")}]

@@ -62,6 +62,29 @@ class Model(unittest.TestCase):
         self.assertTrue(self.ip.delete("bench", "U1"))
         self.assertFalse(self.ip.delete("bench", "U1"))
 
+    def test_own_ports_are_the_occurrences_apk_placement_in_the_project_ifc(self):
+        """ROAD-3708: the record lands in projects/<id>.ifc as the occurrence's APK_Placement.Ports /
+        PortConnectors and reads back; an instance without own ports carries none."""
+        from bim import bench_ifc
+        self.p.import_devices("stadium", {"name": "Stadium", "devices": DEVICES})
+        self.ip.put("stadium", "D1", DROPPED)
+        text = self.p.ifc("stadium")
+        self.assertIn("IFCPROPERTYSET(", text)
+        self.assertIn("'Ports'", text)
+        self.assertIn("'PortConnectors'", text)
+        back = {i["ref"]: i for i in bench_ifc.bench_from_ifc(text)["instances"]}
+        self.assertEqual(back["D1"]["ports"], self.ip.get("stadium", "D1")["ports"])
+        self.assertEqual(back["D1"]["port_connectors"], {"RECEIVER_0": "DANTE-RX2"})
+        self.assertNotIn("ports", back["D3"])
+        self.assertEqual(bench_ifc.unmapped(self.p.ifc_doc("stadium")), [])
+        rows = {r["id"]: r for r in self.p.view("stadium")["instances"]}   # the palette's Project view
+        self.assertEqual((rows["D1"]["ports"][0]["id"], rows["D1"]["port_connectors"]), ("RECEIVER_1", {"RECEIVER_0": "DANTE-RX2"}))
+        self.assertNotIn("ports", rows["D3"])
+        bench = IP.of(PR.Projects(self.lib, Path(self.tmp.name) / "state", self.bench))   # a restart reads it from disk
+        self.assertEqual(bench.get("stadium", "D1")["port_connectors"], {"RECEIVER_0": "DANTE-RX2"})
+        self.ip.delete("stadium", "D1")
+        self.assertNotIn("'PortConnectors'", self.p.ifc("stadium"))
+
     def test_refuses_what_is_not_a_port_or_an_instance(self):
         with self.assertRaises(LookupError):
             self.ip.put("bench", "U9", DROPPED)
