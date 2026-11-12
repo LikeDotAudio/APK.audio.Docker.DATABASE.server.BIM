@@ -219,6 +219,57 @@ class BenchSeed(unittest.TestCase):
         self.assertEqual(again.doc["source"], "state")
         self.assertEqual(again.doc["instances"][1]["identity"], {"usb": "EQAKb2A8J14"})
 
+    def test_seed_terminals_and_geometry_reach_a_saved_bench_never_over_a_persons_change(self):
+        """ROAD-3717: the seed later gives U1 a new terminal and a bigger box; the state keeps what a
+        person changed (U1's x, a terminal they removed from U3) and takes the rest."""
+        bench = Bench(self.lib, self.state, self.seed)
+        bench.put_connection("P1", {"a": {"ref": "U1", "pin": "U1:O1"}, "b": {"ref": "U3", "pin": "U3:I1"}, "domain": "signal"})
+        self.assertTrue(bench.seed_base.is_file(), "the first save records the seed it took in")
+        u1 = next(i for i in bench.doc["instances"] if i["ref"] == "U1")
+        u3 = next(i for i in bench.doc["instances"] if i["ref"] == "U3")
+        self.assertTrue(u3["terminals"], "U3 has a terminal to remove")
+        u1.setdefault("sheet", {"x": 0, "y": 0, "w": 96, "h": 96})["x"] = 1234.5          # a person moved it
+        gone = u3["terminals"].pop()["pin"]                                                 # and removed one
+        bench._save()
+        doc = json.loads(self.seed.read_text())
+        s1 = next(i for i in doc["instances"] if i["ref"] == "U1")
+        s3 = next(i for i in doc["instances"] if i["ref"] == "U3")
+        s1["sheet"] = {**(s1.get("sheet") or {"x": 0, "y": 0}), "x": 10.0, "w": 200.0, "h": 150.0}
+        s1["terminals"].append({"pin": "U1:E31", "id": "E31", "side": "input", "index": 31, "terminal": "EDAC 2 pin 31",
+                                "domain": "signal", "signal": "analog"})
+        s1["terminals"][0]["connector"] = "BNC female"   # a field the state's terminal never had
+        s3["terminals"][-1]["signal"] = "changed in the seed"
+        self.seed.write_text(json.dumps(doc))
+        again = Bench(self.lib, self.state, self.seed)
+        self.assertEqual(again.doc["source"], "state")
+        a1 = next(i for i in again.doc["instances"] if i["ref"] == "U1")
+        a3 = next(i for i in again.doc["instances"] if i["ref"] == "U3")
+        self.assertEqual((a1["sheet"]["x"], a1["sheet"]["w"], a1["sheet"]["h"]), (1234.5, 200.0, 150.0))
+        self.assertIn("U1:E31", [t["pin"] for t in a1["terminals"]])
+        self.assertEqual(a1["terminals"][0].get("connector"), "BNC female")
+        self.assertNotIn(gone, [t["pin"] for t in a3["terminals"]], "a terminal a person removed stays removed")
+        self.assertIn("P1", [c["id"] for c in again.doc["connections"]])
+        self.assertIn("U1:E31", json.loads(self.state.joinpath("bench.json").read_text())["instances"][0]["terminals"][-1]["pin"])
+        third = Bench(self.lib, self.state, self.seed)   # nothing new: nothing arrives twice
+        self.assertEqual(third.seed_arrived, [])
+        self.assertEqual([t["pin"] for t in third.doc["instances"][0]["terminals"]].count("U1:E31"), 1)
+
+    def test_a_state_without_a_seed_base_takes_only_what_it_lacks(self):
+        bench = Bench(self.lib, self.state, self.seed)
+        bench.put_connection("P1", {"a": {"ref": "U1", "pin": "U1:O1"}, "b": {"ref": "U3", "pin": "U3:I1"}, "domain": "signal"})
+        bench.seed_base.unlink()   # a state written before ROAD-3717
+        doc = json.loads(self.seed.read_text())
+        s1 = doc["instances"][0]
+        s1["sheet"] = {**(s1.get("sheet") or {"x": 0, "y": 0, "w": 96}), "w": 300.0}
+        s1["terminals"].append({"pin": "U1:N1", "id": "N1", "side": "input", "index": 9, "terminal": "new", "domain": "signal", "signal": "x"})
+        self.seed.write_text(json.dumps(doc))
+        again = Bench(self.lib, self.state, self.seed)
+        a1 = again.doc["instances"][0]
+        self.assertIn("U1:N1", [t["pin"] for t in a1["terminals"]], "a new terminal arrives")
+        self.assertEqual(a1.get("sheet", {}).get("w"), bench.doc["instances"][0].get("sheet", {}).get("w", 300.0),
+                         "with no base a value the state has is never replaced")
+        self.assertTrue(again.seed_base.is_file(), "the base is recorded for next time")
+
     def test_a_decided_part_replaces_a_placeholder_and_a_box_drawn_twice_has_one_live_node(self):
         bench = Bench(self.lib, self.state, self.seed)
         bench.doc["instances"][2]["part"] = "unidentified/visa-instrument"

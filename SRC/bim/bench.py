@@ -46,7 +46,12 @@ THE SEED AND THE STATE. `SRC/bench/seed.bench.json` (written once by
 importers/import_bench.py from the retired OS/Simulation/Bench.json) is what a
 fresh node starts from. Once anything is written — a patch from the Simulation
 — the whole document lives in APK_BIM_STATE/bench.json, the bench's own
-history, never the library repo.
+history, never the library repo. A later seed still reaches it on load: a
+device it newly declares joins whole, an identity fills one the state lacks,
+and a device the state has takes the seed's new terminals and geometry
+(`sheet`, `mount`) three-way against APK_BIM_STATE/bench.seed-base.json — the
+seed as the state last took it in — so a value a person changed (it differs
+from the base) and a terminal a person removed stay as they are (ROAD-3717).
 
 `GET /api/bim/bench` merges each instance with the live registry
 (instances.py): `live` { key, state } when the Discovery Engine knows a device
@@ -84,6 +89,68 @@ class TerminalInUse(PermissionError):
 
 
 BACKUP = "bench.pre-one-cable.json"
+SEED_BASE = "bench.seed-base.json"   # the seed as the state last took it in (ROAD-3717's merge base)
+GEOMETRY = ("sheet", "mount")        # an instance's box on the sheet and its place in a rack
+
+
+def _same(a, b):
+    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
+
+def merge_fields(have, base, seed):
+    """Three-way, one level of keys: a key the seed has and the state lacks arrives unless the base had
+    it too (then a person removed it); a key whose state value is still the base's takes the seed's.
+    With no base (a state written before ROAD-3717) only missing keys arrive. → [changed keys]"""
+    changed = []
+    for k, v in seed.items():
+        if k not in have:
+            if base is None or k not in base:
+                have[k] = json.loads(json.dumps(v))
+                changed.append(k)
+        elif base is not None and k in base and _same(have[k], base[k]) and not _same(v, base[k]):
+            have[k] = json.loads(json.dumps(v))
+            changed.append(k)
+    return changed
+
+
+def merge_seed_device(inst, base, seed):
+    """A seed change to a device the state already has (ROAD-3717): its new terminals and its geometry
+    (`sheet`, `mount`), never over what a person changed. Terminals are matched by pin: one the seed
+    added (not in the base) joins unless the state already has its pin or id (a split C<n>); one the
+    person removed (in the base, gone from the state) stays gone; a terminal both have takes the seed's
+    field changes the state never made. `base` is the device as the state last took the seed in, None
+    when unknown. → ['<ref>.<what>', …] of what arrived."""
+    ref, out = inst.get("ref"), []
+    for key in GEOMETRY:
+        if isinstance(seed.get(key), dict):
+            b = (base or {}).get(key) if base is not None else None
+            if key not in inst:
+                if base is None or key not in base:
+                    inst[key] = json.loads(json.dumps(seed[key]))
+                    out.append("%s.%s" % (ref, key))
+            elif isinstance(inst[key], dict):
+                out += ["%s.%s.%s" % (ref, key, k) for k in merge_fields(inst[key], b if isinstance(b, dict) else None, seed[key])]
+    seed_terms = [x for x in seed.get("terminals") or [] if isinstance(x, dict) and x.get("pin")]
+    if not seed_terms:
+        return out
+    terms = inst.setdefault("terminals", [])
+    by_pin = {x.get("pin"): x for x in terms if isinstance(x, dict)}
+    ids = {x.get("id") for x in terms if isinstance(x, dict)}
+    base_pins = None if base is None else {x.get("pin"): x for x in base.get("terminals") or [] if isinstance(x, dict)}
+    for st in seed_terms:
+        pin = st["pin"]
+        if pin in by_pin:
+            bt = None if base_pins is None else base_pins.get(pin)
+            if base_pins is not None and bt is None:
+                bt = {}   # the state made this pin itself; the seed's values arrive only where it has none
+            got = merge_fields(by_pin[pin], bt if base_pins is not None else None, st)
+            out += ["%s.%s" % (pin, k) for k in got]
+        elif (base_pins is None or pin not in base_pins) and st.get("id") not in ids:
+            terms.append(json.loads(json.dumps(st)))
+            by_pin[pin] = terms[-1]
+            ids.add(st.get("id"))
+            out.append(pin)
+    return out
 MAX_SHELF = 999   # spares of one part on the shelf (each is an occurrence in the twin)
 TERMINAL_ORDER = ("pin", "id", "side", "index", "terminal", "group", "domain", "signal", "bay", "node", "point",
                   "topic", "status", "link", "sheet")
@@ -165,8 +232,14 @@ class Bench:
         self.state = Path(state_dir) / "bench.json"
         self.seed = Path(seed) if seed else None
         self.lock = threading.RLock()
+        self.seed_arrived = []
         self.doc = self._load()
-        self._one_cable_per_terminal()
+        if not self._one_cable_per_terminal() and self.doc.get("source") == "state":
+            if self.seed_arrived:
+                self._save()   # what arrived from the seed is the state's now (and the base moves on)
+                print("bench: from the seed — %s" % ", ".join(self.seed_arrived), flush=True)
+            elif not self.seed_base.is_file():
+                self._save_seed_base()
 
     def _one_cable_per_terminal(self):
         """A stored bench written before one-cable-per-terminal held everywhere (its assumed fabric
@@ -205,6 +278,20 @@ class Bench:
         except ValueError:
             return
         by_ref = {i.get("ref"): i for i in seed.get("instances") or []}
+        self._seed_doc = seed
+        try:
+            base_doc = json.loads(self.seed_base.read_text("utf-8")) if self.seed_base.is_file() else None
+        except ValueError:
+            base_doc = None
+        base_by_ref = None if base_doc is None else {i.get("ref"): i for i in base_doc.get("instances") or []}
+        # a seed change to a device the state has — new terminals, its box — reaches it (ROAD-3717)
+        arrived = []
+        for inst in doc.get("instances") or []:
+            src = by_ref.get(inst.get("ref"))
+            if src:
+                base = None if base_by_ref is None else base_by_ref.get(inst.get("ref"), {})
+                arrived += merge_seed_device(inst, base, src)
+        self.seed_arrived = arrived
         # A device DECLARED in the seed after the state was first written (the L2042
         # console, 2026-11-06) joins the bench: appended, never over a ref the state has.
         have = {i.get("ref") for i in doc.get("instances") or []}
@@ -219,6 +306,25 @@ class Bench:
             if str(inst.get("part") or "").startswith("unidentified/") and src.get("part") \
                     and not str(src["part"]).startswith("unidentified/"):
                 inst["part"] = src["part"]
+
+    @property
+    def seed_base(self):
+        """APK_BIM_STATE/bench.seed-base.json: the seed as the state last took it in — what tells a
+        seed change (state still has the base's value) from a person's (ROAD-3717)."""
+        return self.state.with_name(SEED_BASE)
+
+    def _save_seed_base(self):
+        seed = getattr(self, "_seed_doc", None)
+        if seed is None and self.seed and self.seed.is_file():
+            try:
+                seed = json.loads(self.seed.read_text("utf-8"))
+            except ValueError:
+                seed = None
+        if seed is None:
+            return
+        tmp = self.seed_base.with_suffix(".tmp")
+        tmp.write_text(json.dumps(seed, indent=1, ensure_ascii=False) + "\n", "utf-8")
+        os.replace(tmp, self.seed_base)
 
     @property
     def twin(self):
@@ -256,6 +362,7 @@ class Bench:
         finally:
             for p in (tmp, tmp_ifc):
                 p.unlink(missing_ok=True)
+        self._save_seed_base()   # the state now holds this seed: the next merge's base
         self.doc["source"] = "state"
 
     # ---- reading -------------------------------------------------------------

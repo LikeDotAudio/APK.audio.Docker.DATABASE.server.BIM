@@ -249,7 +249,7 @@ class BenchIfc(unittest.TestCase):
             twin = Path(tmp, "bench.ifc").read_text("utf-8")
             self.assertNotIn("IFCCABLESEGMENT(", twin)
             self.assertEqual(B.bench_from_ifc(twin), json.loads(Path(tmp, "bench.json").read_text("utf-8")))
-            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["bench.ifc", "bench.json"])
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["bench.ifc", "bench.json", "bench.seed-base.json"])
 
     def test_a_twin_that_cannot_be_built_writes_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
