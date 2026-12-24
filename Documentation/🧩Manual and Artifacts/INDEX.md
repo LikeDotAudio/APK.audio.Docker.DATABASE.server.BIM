@@ -8,5 +8,6 @@ How to use it and how it is built.
 | Page | What |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture — DATABASE.server.BIM |
+| [INTERFACES.md](INTERFACES.md) | APK.audio.Docker.DATABASE.server.BIM — interfaces and deployment |
 | [SMOKE.md](SMOKE.md) | Smoke test — DATABASE.server.BIM |
 <!-- /wiki:index -->
