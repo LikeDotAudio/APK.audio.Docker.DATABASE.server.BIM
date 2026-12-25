@@ -142,3 +142,29 @@ ISO 16739-1:2024 (IFC4X3_ADD2), COBie 2.4, IDS (`tools/ifc/apk-av.ids`), RFC 645
 | `tools/ifc/census.py` | `--library --express --psets --ids --limit --jobs --json --strict` |
 | `tools/ifc/write_twins.py` | `--library --check --jobs --limit --json` |
 | `tests/run.py` | `[modules] -k --except -v` |
+
+## Messages between frames, and browser state
+
+| Protocol or key | Direction and messages | Kept at |
+|---|---|---|
+| `apk.bim.library@1` | library page to host: `ready {source}`, `results {title, page, pages, total, parts, schematic?}`, `part {part, bim, ref}`, `wide {on}`; host to page: `theme {theme, tokens{bg, panel, raise, line, text, dim, accent, accentInk}}` | `SRC/bim/ui/library.html:12-35`, `:78`; `apk-bim-lens-page.js:19-48` |
+| `cad.like.audio/host@1` | the block lens drives the CAD frame: `session`, `tool`, `layer`, `schematic`, `fit`, `open`; reads `ready`, `session`, `pick` | `SRC/bim/ui/apk-bim-lenses.js:297`, `:408-426` |
+| `viz.like.audio/host@1` | to the viewer: `data`, `select`; from it: `ready`, `pick`, `select`, `view` | `SRC/bim/ui/apk-bim-lenses.js:447-499` |
+| `{apkos: 'device', action: 'open-console', prefix, …}` | the picker asks the shell to open a device panel | `SRC/bim/ui/library-picker.js:289` |
+| `localStorage` `apk.bim.library.sash` | the dragged width of the library sash | `SRC/bim/ui/apk-bim-sash.js:16-22` |
+
+Query parameters of the library page: `api`, `socket`, `snapshot`, `mode` (`browse`, `pick`, `sheet`), `k`, `lens`, `page`, `pins` (at most 4), `theme`, `tokens`, `multiple`, `physical`, `q`, `category`, `maker`, `sort`, `connectors`, `face`, `sheet`, `own`, `cad`, `viewers`, `tpb` (`SRC/bim/ui/library.html:40-140`, `apk-bim-lens-page.js:44-435`).
+
+## Other routes and compose contracts
+
+- `GET /api/bim/ui/<file>` serves one file of `bim/ui/` (`SRC/bim/server.py:230-237`).
+- Containers: `Storage-BIM` (publishes `APK_BIM_LIBRARY_PORT`, default 8160) and `Storage-BIM-ifcfm` (8170, inside only). Compose project `apk-audio`. `APK_UID` and `APK_GID` (default 1000) set the user (`Docker/docker-compose.yml`).
+- Volume `apkaudio_bim-state` at `/srv/bim/state`; `SRC/library` is bound at `/srv/bim/library`.
+
+## Audit coverage
+
+Line-by-line audit, 2026-12-24.
+
+Files read: `Docker/docker-compose.yml` (comments filtered), route lines of `SRC/bim/server.py` (`do_GET`, `do_PUT` to the part route), and, by search only, the message, storage and query names in `SRC/bim/ui/`.
+
+First-party files not read: this audit did not read the source line by line. Not read in full: every `.py` in `SRC/bim/`, `SRC/importers/`, `SRC/tools/`, `SRC/tests/`, `SRC/workers/`; every `.js`, `.html`, `.css` in `SRC/bim/ui/`; `SRC/bim/config.ini`; the Dockerfiles; `README.md`; the data files in `SRC/bim/data/` and `SRC/bench/`. Entries of this page that come from those files were not checked again.
