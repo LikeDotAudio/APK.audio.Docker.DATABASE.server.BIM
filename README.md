@@ -1,5 +1,7 @@
 # 🏗️ DATABASE.server.BIM — the device library
 
+**Documentation:** [Manual](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/MANUAL.md) · [Contracts](Documentation/%F0%9F%A4%9DStandards%20and%20Protocols/CONTRACTS.md) · [Character](Documentation/%F0%9F%8F%9BPhilosophy/CHARACTER.md) · [Ideas](Documentation/%F0%9F%92%A1Notes%20and%20Ideas/DEVELOPMENT-IDEAS.md)
+
 **One place a device type lives.** Every tool that used to keep its own device list — PanelBuddy's and
 PatchPanel's patch-panel vendors (two identical copies), the Device editor's built-in five, BlockBuddy's
 catalogue, `OS/BIM/parts.json` (and Acoustic's copy of it), the microphone brands, the Symbols seed corpus —
@@ -7,7 +9,7 @@ now reads one library of **parts**, one file per model, from this container.
 
 | | |
 |---|---|
-| Parts | 18,383 from 1,184 makers — 7,155 fully described, 11,228 stubs (make/model/description only) |
+| Parts | 18,765 from 1,200 makers — 4,634 declared, 2,870 seeded (unverified), 11,261 stubs (counted 2026-12-24; `GET /api/bim/stats`) |
 | Format | `apk.bim.part/1` JSON, one file per model, `SRC/library/<maker>/<model>.bim.json` |
 | Views built on request | IFC4X3_ADD2 (`.ifc`, schema + EXPRESS-rule valid, `tests/test_ifc_oracle.py`), front panel in mm (`.svg`), OcaBin for the OS BIM window (`.oca`) |
 | Served at | `/api/bim/*` through the gateway (WEB.Traffic-Router) → `bim:8150`; no host port |
