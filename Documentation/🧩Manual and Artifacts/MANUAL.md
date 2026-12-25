@@ -33,7 +33,7 @@ The bus is optional. Set `APK_BIM_BROKER` to read the panels from the bus.
 
 ## Use the library app
 
-The library app is at `http://<host>:8160/library`. It is read-only.
+The library app is at `http://<host>:8160/library`. The app only reads data.
 
 1. Type a model, maker or name in the search box.
 2. Select a lens in the top bar: Part, Catalog, Collection, Blocks, Table, Cards, Connectors, Rack, Compare or Data quality.
