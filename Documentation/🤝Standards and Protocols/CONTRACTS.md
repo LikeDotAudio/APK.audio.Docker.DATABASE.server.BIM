@@ -118,3 +118,27 @@ The TypeScript side of the part and bench shapes is in `contracts/src/bim-part.t
 ## External standards
 
 ISO 16739-1:2024 (IFC4X3_ADD2), COBie 2.4, IDS (`tools/ifc/apk-av.ids`), RFC 6455. LGPL packages are isolated in the worker image (`workers/ifcfm/NOTICE.md`).
+
+## Additions: the `.oca` view, seed sync, part files and importer arguments
+
+| Contract | Detail | Kept at |
+|---|---|---|
+| `.oca` view of a part | an `OcaBin` document; its `BIMS` block is an `OcaTable` with `topic` `APK.audio/Gui/Simulation/BIMS`, headers `bim, ref, name, family, symbol, ports, inputs, outputs, connections, note, saved at`, and `refresh.source` `DATABASE.server.BIM` | `SRC/bim/render.py:95-121` |
+| Port text in the `.oca` view | `side:terminal:domain:count`, joined with `; `; `side` is `in`, `out`, `conn` or `pwr` | `SRC/bim/render.py:88-93` |
+| Part files | `library/<maker>/<model>.bim.json` with an IFC twin; a part and its twin are written together | `SRC/importers/sync_symbols_seeds.py:47`, `:72` |
+| `APK_SYMBOLS_SEEDS` | the seed folder for `sync_symbols_seeds.py`; the argument wins, then this, then `[symbols] seeds` in `importers/sync_symbols_seeds.ini` (git-ignored) | `SRC/importers/sync_symbols_seeds.py:58-67` |
+| `APK_BIM_LIBRARY` | also read by the importers | `SRC/importers/sync_symbols_seeds.py:52` |
+
+| Command | Arguments |
+|---|---|
+| `importers/sync_symbols_seeds.py` | `[seeds] --library --dry-run --relabel-symbols` |
+| `importers/enrich_from_pages.py` | `--library --used --limit --jobs --cache --dry-run --sitemaps --maker` |
+| `importers/fold_panels.py` | `--instruments --library --plugins --instances --dry-run` |
+| `importers/import_bench.py` | `--fold-family --one-cable --bench --library --out --dry-run` |
+| `importers/import_acoustic_speakers.py` | `--presets --acoustic --library --write-map --check --dry-run` |
+| `importers/import_control_surfaces.py` | `--library --surface --touch --check --dry-run` |
+| `importers/import_cad_catalog.py` | `--catalog` (required) `--library` |
+| `importers/canonical_connectors.py`, `reclassify_other.py` | `--library --dry-run` (the first also `--json`) |
+| `tools/ifc/census.py` | `--library --express --psets --ids --limit --jobs --json --strict` |
+| `tools/ifc/write_twins.py` | `--library --check --jobs --limit --json` |
+| `tests/run.py` | `[modules] -k --except -v` |
